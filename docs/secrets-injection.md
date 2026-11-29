@@ -23,8 +23,8 @@ Prod targets get the full `.env.tpl`; `require-dev` targets get
 
 | Variable | Template | Used by |
 |-|-|-|
-| `$(OP_RUN)` | `.env.tpl` (~40 refs) | `require-prod` targets |
-| `$(OP_RUN_DEV)` | `.env.dev.tpl` (~12 refs) | `require-dev` targets |
+| `$(OP_RUN)` | `.env.tpl` | `require-prod` targets |
+| `$(OP_RUN_DEV)` | `.env.dev.tpl` | `require-dev` targets |
 | `$(OP_RUN_ENV)` | follows `$(ENV)` | targets that work in both envs — `fpp-shell` |
 
 ## Why the dev stack needs its own template
