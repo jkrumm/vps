@@ -27,6 +27,7 @@ Internal networks (created by Docker Compose, not external):
 | Traefik dashboard | DNS-only A → Tailscale IP → Traefik (CGNAT unreachable from internet) |
 | OTel data from apps | app → clickstack:4319, unauthed (via monitoring-net) |
 | HyperDX UI | DNS-only A → Tailscale IP → Traefik → clickstack:8080 (CGNAT unreachable from internet) |
+| email-gateway mail UI (`/app`, `/api`, `/mcp`) | DNS-only A (`mail.DOMAIN`) → Tailscale IP → Traefik → email-gateway, `MAIL_HOST` gate (public host 404s these paths) |
 | OTel from browsers | Cloudflare → Traefik → clickstack:4318 (public, otel.DOMAIN) |
 | Postgres / Valkey | Internal Docker networks only — zero exposure |
 

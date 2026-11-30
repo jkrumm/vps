@@ -58,6 +58,8 @@ services:
       IMAP_TLS_INSECURE: "true"
       ADMIN_PASSWORD: ${EMAIL_GATEWAY_ADMIN_PASSWORD}
       API_KEY: ${EMAIL_GATEWAY_API_KEY}
+      # Host gate for the mail surface (/app, /api, /mcp): answers only on this host.
+      MAIL_HOST: mail.${DOMAIN}
       SY_SERENDIPITY_READ_KEY: ${EMAIL_GATEWAY_SY_SERENDIPITY_READ_KEY}
       # Traces + logs -> ClickStack (HyperDX). Unset disables the exporter entirely.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
@@ -79,6 +81,13 @@ services:
       - "traefik.http.routers.email-gateway.tls.certresolver=letsencrypt"
       - "traefik.http.services.email-gateway.loadbalancer.server.port=3010"
       - "traefik.http.routers.email-gateway.middlewares=rate-limit@file,security-headers@file"
+      - "traefik.http.routers.email-gateway.service=email-gateway"
+      # Mail surface on the tailnet-only host (DNS-only A record, docs/networks.md).
+      - "traefik.http.routers.email-gateway-mail.rule=Host(`mail.${DOMAIN}`)"
+      - "traefik.http.routers.email-gateway-mail.entrypoints=websecure"
+      - "traefik.http.routers.email-gateway-mail.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.email-gateway-mail.service=email-gateway"
+      - "traefik.http.routers.email-gateway-mail.middlewares=rate-limit@file,security-headers@file"
       # Active health check — Traefik stops routing to draining instance the
       # moment the container's HEALTHCHECK flips unhealthy.
       - "traefik.http.services.email-gateway.loadbalancer.healthcheck.path=/health"
