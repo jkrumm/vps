@@ -184,7 +184,8 @@ services:
       OTEL_SERVICE_NAME: fpp-analytics
       OTEL_DEPLOYMENT_ENVIRONMENT: prod
       OTEL_RESOURCE_ATTRIBUTES: service.namespace=free-planning-poker,deployment.environment.name=prod
-      EMAIL_GATEWAY_URL: https://email-gateway.${DOMAIN}
+      # Over proxy / monitoring-net: the public router does not admit /fpp-daily-analytics.
+      EMAIL_GATEWAY_URL: http://email-gateway:3010
       EMAIL_GATEWAY_SECRET_KEY: ${FPP_EMAIL_GATEWAY_SECRET_KEY}
     volumes:
       # Read-only — only the updater writes parquet snapshots.
@@ -323,7 +324,7 @@ services:
       FACTORY_FEEDBACK_TOKEN: ${FACTORY_FEEDBACK_TOKEN:-}
       # POST /api/contact → mail gateway, as fpp-server gets it: base URL with no path (the app
       # appends /fpp) and the same 1Password item. An empty secret = the route answers 503.
-      EMAIL_GATEWAY_URL: https://email-gateway.${DOMAIN:-}
+      EMAIL_GATEWAY_URL: http://email-gateway:3010
       EMAIL_GATEWAY_SECRET_KEY: ${FPP_EMAIL_GATEWAY_SECRET_KEY:-}
     extra_hosts:
       - "${MINI_TAILNET_NAME:-mini.invalid}:${MINI_TAILSCALE_IP:-192.0.2.1}"

@@ -63,7 +63,7 @@ services:
       DATABASE_URL: postgresql://shutterflow:${SHUTTERFLOW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
       # Mail: auth codes go through the email gateway (SES; it owns the template and the
       # noreply@shutterflow.app sender).
-      EMAIL_GATEWAY_URL: https://email-gateway.${DOMAIN}
+      EMAIL_GATEWAY_URL: http://email-gateway:3010
       EMAIL_GATEWAY_SECRET_KEY: ${SHUTTERFLOW_EMAIL_GATEWAY_SECRET_KEY}
       # SSO — Google only (GitHub skipped).
       GOOGLE_CLIENT_ID: ${SHUTTERFLOW_GOOGLE_CLIENT_ID}

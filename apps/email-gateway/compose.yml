@@ -1,8 +1,8 @@
 ---
 # email-gateway — Bun + Elysia + SES. Sends FPP contact-form,
 # daily-analytics, and SY Serendipity charter-request emails. Public via
-# Cloudflare Tunnel + Traefik at
-# email-gateway.${DOMAIN}. Deployed via RollHook on push to
+# Cloudflare Tunnel + Traefik at email-gateway.${DOMAIN} (the paths the router
+# below lists, no others). Deployed via RollHook on push to
 # jkrumm/email-gateway:master. SQLite (emails, AI enrichments, spam-filter
 # submissions) lives in /var/lib/email-gateway, owned by the image's app user
 # (uid 100 / gid 101) — WAL-safe for RollHook's brief two-container overlap.
@@ -76,7 +76,9 @@ services:
       retries: 5
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.email-gateway.rule=Host(`email-gateway.${DOMAIN}`)"
+      # Public door: ingestion only, exact paths. Anything else is Traefik's 404. VPS callers use
+      # http://email-gateway:3010 instead; /fpp stays public for free-planning-poker v1 on Vercel.
+      - "traefik.http.routers.email-gateway.rule=Host(`email-gateway.${DOMAIN}`) && (Path(`/health`) || Path(`/webhooks/ses`) || Path(`/jkrumm-contact`) || Path(`/sy-serendipity`) || Path(`/sy-serendipity/requests`) || Path(`/fpp`))"
       - "traefik.http.routers.email-gateway.entrypoints=websecure"
       - "traefik.http.routers.email-gateway.tls.certresolver=letsencrypt"
       - "traefik.http.services.email-gateway.loadbalancer.server.port=3010"

@@ -27,6 +27,8 @@ Internal networks (created by Docker Compose, not external):
 | Traefik dashboard | DNS-only A → Tailscale IP → Traefik (CGNAT unreachable from internet) |
 | OTel data from apps | app → clickstack:4319, unauthed (via monitoring-net) |
 | HyperDX UI | DNS-only A → Tailscale IP → Traefik → clickstack:8080 (CGNAT unreachable from internet) |
+| email-gateway public paths (`email-gateway.DOMAIN`) | Cloudflare → cloudflared → Traefik → email-gateway; only the paths in its router rule, every other path is Traefik's 404 |
+| email-gateway sends from VPS apps (fpp-api, fpp-analytics, shutterflow-share) | app → `http://email-gateway:3010` (shared `proxy` / `monitoring-net`), bypasses Traefik |
 | email-gateway mail UI (`/app`, `/api`, `/mcp`) | DNS-only A (`mail.DOMAIN`) → Tailscale IP → Traefik → email-gateway, `MAIL_HOST` gate (public host 404s these paths) |
 | OTel from browsers | Cloudflare → Traefik → clickstack:4318 (public, otel.DOMAIN) |
 | Postgres / Valkey | Internal Docker networks only — zero exposure |
@@ -45,4 +47,5 @@ Internal networks (created by Docker Compose, not external):
   (a tunnel request fails it) relies on the `:443` publish keeping tailnet
   source addresses. No router uses one today. Unverified live: confirm with a
   tailnet request before building on it.
+- **A new public email-gateway route needs a `Path(...)` in its router rule** (`apps/email-gateway/compose.yml`), or the internet gets a 404. The public door is for outside callers only: `/health` (Uptime Kuma), `/webhooks/ses` (SNS), `/jkrumm-contact` (the static site), `/sy-serendipity` and `/sy-serendipity/requests` (Netlify), `/fpp` (free-planning-poker v1 on Vercel; remove it once v1 stops sending). A VPS caller uses `http://email-gateway:3010`. It skips Traefik's active health check, so a send during an email-gateway rollout can hit the draining container; the caller reports a failure the user retries.
 - **The mail host (`mail.DOMAIN`) is tailnet-only by its DNS record alone.** The tunnel wildcard `*.DOMAIN` reaches `traefik:443` inside Docker, so a proxied (orange-cloud) record for `mail.DOMAIN` would hand Traefik the request and expose the mail router's `/app`, `/api` and `/mcp`. Keep that record DNS-only.
