@@ -24,9 +24,10 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
-      interval: 5s
+      interval: 30s
       timeout: 5s
       start_period: 5s
+      start_interval: 5s
       retries: 3
     labels:
       - "traefik.enable=true"
