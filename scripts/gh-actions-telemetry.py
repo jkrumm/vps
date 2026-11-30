@@ -17,8 +17,9 @@ Environment (launchd/gh-actions-telemetry.env.tpl resolves the first three throu
 Actions), DOMAIN (OTLP goes to https://otel.<DOMAIN>, the authed tier; OTEL_EXPORTER_OTLP_ENDPOINT overrides it),
 HYPERDX_API_KEY (the ingestion key, sent as the `authorization` header), GH_OWNER (default jkrumm), CI_POLLER_STATE,
 CI_POLLER_LOOKBACK_HOURS (default 24), CI_POLLER_VERSION (service.version; default the short git SHA of this checkout).
-Exit 0 on a tick that finished (a repo or a jobs call that failed is a warning on stderr and is retried), 1 when GitHub's
-list of repos, its rate limit or ClickStack failed (state is kept, the next tick retries), 64 on bad config.
+Exit 0 on a tick that finished (a repo or a jobs call that failed is a warning on stderr and is retried) and on a tick that
+waits for GitHub's rate limit to reset (no GitHub call until then, and nothing is lost), 1 when GitHub's list of repos or
+ClickStack failed (state is kept, the next tick retries), 64 on bad config.
 """
 
 import concurrent.futures
@@ -55,8 +56,25 @@ SPAN_OK, SPAN_ERROR = 1, 2
 ERROR_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
 
 
+RATE_LIMIT_FALLBACK = 60  # seconds to wait when GitHub names no time the limit lifts
+
+
 class RateLimited(Exception):
-    """GitHub refused with an exhausted primary or secondary limit."""
+    """GitHub refused with an exhausted primary or secondary limit; `until` is the epoch it lifts."""
+
+    def __init__(self, message, until):
+        super().__init__(message)
+        self.until = until
+
+
+def rate_limit_until(headers, now):
+    """When the limit lifts: GitHub's retry-after, else its reset epoch, else a short fallback."""
+    retry, reset = headers.get("retry-after"), headers.get("x-ratelimit-reset")
+    if retry and retry.isdigit():
+        return now + int(retry)
+    if reset and reset.isdigit():
+        return int(reset)
+    return now + RATE_LIMIT_FALLBACK
 
 
 # --------------------------------------------------------------------------- pure: payloads -> OTLP
@@ -424,7 +442,8 @@ def make_gh(token):
             if err.code == 304:
                 return 304, None, etag
             if err.code in (403, 429) and (err.headers.get("x-ratelimit-remaining") == "0" or err.headers.get("retry-after")):
-                raise RateLimited(f"GitHub rate limit (resets {err.headers.get('x-ratelimit-reset')}, retry-after {err.headers.get('retry-after')})")
+                message = f"GitHub rate limit (resets {err.headers.get('x-ratelimit-reset')}, retry-after {err.headers.get('retry-after')})"
+                raise RateLimited(message, rate_limit_until(err.headers, time.time()))
             raise
 
     return gh
@@ -467,6 +486,21 @@ def checkout_version():
     return out.stdout.strip() if out.returncode == 0 else "unknown"
 
 
+def tick_or_wait(cfg, state, gh, post, now):
+    """One tick, or none while GitHub's rate limit is spent. A wait is not a failure: no call is made before the reset,
+    and the runs that completed meanwhile are still in the run lists the next tick after it reads."""
+    until = state.get("rate_limited_until", 0)
+    if until > now:
+        return {"waiting_s": round(until - now)}
+    try:
+        stats = tick(cfg, state, gh, post, now)
+    except RateLimited as err:
+        state["rate_limited_until"] = err.until
+        return {"waiting_s": round(err.until - now)}
+    state.pop("rate_limited_until", None)
+    return stats
+
+
 def main():
     env = os.environ
     endpoint = env.get("OTEL_EXPORTER_OTLP_ENDPOINT") or (f"https://otel.{env['DOMAIN']}" if env.get("DOMAIN") else "")
@@ -485,9 +519,9 @@ def main():
     post = make_post(endpoint, {"authorization": env["HYPERDX_API_KEY"]})
     code = 0
     try:
-        stats = tick(cfg, state, gh, post, time.time())
+        stats = tick_or_wait(cfg, state, gh, post, time.time())
         print("tick " + " ".join(f"{k}={v}" for k, v in stats.items()))
-    except (RateLimited, urllib.error.URLError, OSError) as err:
+    except (urllib.error.URLError, OSError) as err:
         print(f"gh-actions-telemetry: {err}", file=sys.stderr)
         code = 1
     finally:

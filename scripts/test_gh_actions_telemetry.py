@@ -235,5 +235,43 @@ class Tick(unittest.TestCase):
         self.assertEqual(ghat.tick(CFG, self.state, flaky, self.sink, NOW + 10)["spans"], 1)
 
 
+class Spent(FakeGitHub):
+    """Every call is refused while `down` is set, as a spent quota refuses them."""
+
+    down = False
+
+    def __call__(self, path, etag=None):
+        if self.down:
+            raise ghat.RateLimited("GitHub rate limit", NOW + 600)
+        return super().__call__(path, etag)
+
+
+class RateLimit(unittest.TestCase):
+    def setUp(self):
+        self.gh = Spent({"jkrumm/rb": [run(1)]}, {1: [job(11)]})
+        self.sink, self.state = Sink(), ghat.new_state()
+
+    def wait(self, now):
+        return ghat.tick_or_wait(CFG, self.state, self.gh, self.sink, now)
+
+    def test_a_spent_quota_is_a_wait_until_the_reset_and_the_run_is_read_after_it(self):
+        self.gh.down = True
+        self.assertEqual(self.wait(NOW), {"waiting_s": 600})
+        self.assertEqual(self.state["rate_limited_until"], NOW + 600)
+        self.assertEqual(self.sink.sent, [])
+        self.gh.down, self.gh.calls = False, []
+        self.assertEqual(self.wait(NOW + 60), {"waiting_s": 540})
+        self.assertEqual(self.gh.calls, [])  # no call while it waits
+        stats = self.wait(NOW + 601)
+        self.assertEqual(stats["runs"], 1)
+        self.assertEqual(len(self.sink.spans()), 3)  # the run, its job, its queue
+        self.assertNotIn("rate_limited_until", self.state)
+
+    def test_the_wait_comes_from_retry_after_then_the_reset_header_then_a_fallback(self):
+        self.assertEqual(ghat.rate_limit_until({"retry-after": "120", "x-ratelimit-reset": "9999"}, NOW), NOW + 120)
+        self.assertEqual(ghat.rate_limit_until({"x-ratelimit-reset": "1796004680"}, NOW), 1796004680)
+        self.assertEqual(ghat.rate_limit_until({}, NOW), NOW + ghat.RATE_LIMIT_FALLBACK)
+
+
 if __name__ == "__main__":
     unittest.main()
