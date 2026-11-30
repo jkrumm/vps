@@ -24,14 +24,19 @@ maintained instance (`docs/mini-postgres.md`).
 `scripts/restore-pg.sh` and `apps/fpp/scripts/restore-mariadb.sh` refuse to run
 unless every gate passes:
 
-1. **No passwordless sudo.** If `sudo` needs no password (the VPS runs NOPASSWD
-   sudo), the script aborts. This blocks accidental runs on the server.
-2. **Real sudo password.** It runs `sudo -v`, forcing a human to authenticate.
-3. **Type the exact database name.** A final typed confirmation.
+1. **No passwordless sudo, unless `BREAK_GLASS=1`.** If `sudo` needs no password
+   (the VPS runs NOPASSWD sudo), the script aborts. This blocks accidental runs on
+   the server.
+2. **Sudo validation (`sudo -v`).** On a password-protected host it prompts for the
+   sudo password. On the VPS it succeeds without a prompt, so it adds no
+   interactive step there.
+3. **Type the exact database name.** A final typed confirmation. On the VPS this is
+   the only interactive gate.
 
 Because of gate 1, the normal path is blocked on the VPS. For a genuine
 on-server recovery (the prod DB physically lives on the VPS), set
-`BREAK_GLASS=1` to bypass gate 1 — you still face gates 2 and 3.
+`BREAK_GLASS=1` to bypass gate 1. Gates 2 and 3 still run: on the VPS gate 2 passes
+silently and gate 3 is the typed confirmation.
 
 ## Recovery procedure
 
@@ -81,7 +86,7 @@ BREAK_GLASS=1 op run --env-file=.env.tpl -- ./apps/fpp/scripts/restore-mariadb.s
 make fpp-mariadb-setup
 ```
 
-Answer the sudo prompt and type the database name when asked.
+On the VPS there is no sudo prompt (NOPASSWD sudo); type the database name when asked.
 
 ### 3. Verify
 
