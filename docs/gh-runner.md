@@ -20,7 +20,7 @@ One runner shared by all repos would need the repos in a GitHub organization.
 | CPU priority | all runner services run in `ghrunner.slice` (`CPUWeight=20`, no cap; `system.slice` with prod is 100) |
 | Docker | one rootless daemon in `gh-runner`'s user systemd (`systemctl --user` + linger) |
 | Code | `scripts/setup-gh-runner.sh`, `scripts/gh-runner-sync.sh`, `scripts/gh-runner-watchdog.sh`, `make gh-runner-{setup,remove,sync}` |
-| Disk hygiene | `cron/docker-prune` (daily 04:35: unused images and job volumes of the rootless daemon, build cache capped at 6 GB; `scripts/gh-runner-clean.sh` 04:40: runner self-update leftovers). Per-directory bounds: `docs/disk.md` |
+| Disk hygiene | `cron/docker-prune` (daily 04:35: unused images and job volumes of the rootless daemon, build cache capped at 3 GB; `scripts/gh-runner-clean.sh` 04:40: runner self-update leftovers; at 82 % disk use `scripts/disk-pressure.sh` also removes containers older than 24 h). Per-directory bounds: `docs/disk.md` |
 
 Each runner takes one job at a time, so a repo's parallel jobs queue behind each other. A repo
 with several jobs per push gets more instances: the count lives in `instances()` in

@@ -32,6 +32,9 @@ mk exp300 old     # unknown, idle   -> removed
 mk exp400 fresh   # unknown, fresh  -> kept
 mk exp500 fresh   # named by --closed -> removed
 mk expfoo old     # not an issue dir -> kept
+mk exp500y fresh  # suffixed dir of a closed Issue -> removed
+mk exp300x old    # suffixed, unknown, idle -> removed
+mk exp100-keep old # not an issue dir -> kept
 mkdir -p "$root/elsewhere"; ln -s "$root/elsewhere" "$root/home/exp600"   # symlink -> kept
 
 run() { EXP_ROOT="$root/home" EXP_SWEEP_FACTORY="$bin/factory" bash "$here/exp-sweep.sh" "$@" >"$root/out" 2>&1 || { echo "✗ exp-sweep exited non-zero" >&2; cat "$root/out" >&2; fail=1; }; }
@@ -42,6 +45,7 @@ expect() { # name present|gone
   if [ "$2" = present ] && [ ! -e "$root/home/$1" ]; then echo "✗ $1 should be kept" >&2; fail=1; fi
 }
 expect exp100 gone; expect agw100 gone; expect exp300 gone; expect exp500 gone
+expect exp500y gone; expect exp300x gone; expect exp100-keep present
 expect exp200 present; expect exp400 present; expect expfoo present; expect exp600 present
 [ -d "$root/elsewhere" ] || { echo "✗ a symlink's target was followed" >&2; fail=1; }
 grep -q "removed exp100 .*Issue 100 closed" "$root/out" || { echo "✗ no log line for exp100" >&2; fail=1; }

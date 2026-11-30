@@ -12,7 +12,7 @@
 # The VPS has no factory CLI today, so the third rule is what runs here; the software-factory host trim
 # can pass the closed Issue ids it knows: exp-sweep.sh --closed 2858 2860
 #
-# Only directories named exp<digits> or agw<digits> under EXP_ROOT are touched; a symlink is skipped.
+# Only directories named exp<digits> or agw<digits>, with an optional letter suffix, under EXP_ROOT are touched; a symlink is skipped.
 # Root removes what a container wrote. One line per dir, then a total.
 #
 # Usage: exp-sweep.sh [--closed <issue-number>...]
@@ -51,8 +51,9 @@ shopt -s nullglob
 for dir in "$EXP_ROOT"/exp[0-9]* "$EXP_ROOT"/agw[0-9]*; do
   name="${dir##*/}"
   [[ -d "$dir" && ! -L "$dir" ]] || continue
-  id="${name#exp}"; id="${id#agw}"
-  [[ "$id" =~ ^[0-9]+$ ]] || continue
+  # a lead's second dir for one Issue carries a letter suffix (exp2803x, exp2803y)
+  [[ "$name" =~ ^(exp|agw)([0-9]+)[a-z]*$ ]] || continue
+  id="${BASH_REMATCH[2]}"
 
   state=$(state_of "$id")
   case "$state" in

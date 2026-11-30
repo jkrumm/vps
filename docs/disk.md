@@ -16,7 +16,7 @@ no row covers.
 
 | Row | Path | Owner | Class | Cap | Held by |
 |-|-|-|-|-|-|
-| `containerd` | `/var/lib/containerd` | vps | data | 30 | Prod's image store: live images plus RollHook's 5 tags per app (`ROLLHOOK_IMAGE_KEEP_COUNT`); `cron/docker-prune` 04:30 removes unused images older than 48 h and caps build cache at 3 GB. |
+| `containerd` | `/var/lib/containerd` | vps | data | 30 | Prod's image store: live images plus RollHook's 5 tags per app (`ROLLHOOK_IMAGE_KEEP_COUNT`); `cron/docker-prune` 04:30 removes unused images older than 48 h and caps build cache at 3 GB; at 82 % used the pressure reclaim shortens that to 12 h. |
 | `docker` | `/var/lib/docker` | vps | data | 13 | Volumes are data and never pruned: ClickHouse 30 d TTL (7 d system logs), RollHook 5 tags per repo, the databases. |
 | `runner-docker` | `/home/gh-runner/.local` | vps | build | 12 | The runners' rootless daemon: images and volumes pruned daily 04:35, build cache capped at **3 GB** (was 6 until issue 2849). Peak is the day's churn plus the cap. |
 | `runners` | `/home/gh-runner/runners` | vps | build | 7 | One checkout per runner and repo (`actions/checkout` replaces it); `scripts/gh-runner-clean.sh` 04:40 drops self-update leftovers (1.3 GB per runner and update). |
@@ -24,7 +24,7 @@ no row covers.
 | `runner-tools` | `/home/gh-runner/{.bun,.cache,.npm,.docker}` | vps | cache | 5 | Keyed by lockfile contents, 3.3 GB measured 2026-11-21, slow growth. |
 | `factory-steps` | `~/factory-steps` | software-factory | cache | 12 | The factory's own step-host trim (`trim.ts`, every 6 h, runs only with no step running): slot copies idle 7 days go, the bun cache is capped at 3 GiB; bare repos (0.5 GB) stay. Worst case 4 projects × slots × up to 2 GB, bounded by the 7 days. |
 | `orb-capture` | `~/orb-capture` | weatherorb | history | 16 | WeatherOrb's 7-day retention, the prune of confirmed captures started 2026-11-22; about 20 GiB measured that day (mosmix, wis2, truth), steady state about 15 GiB. Over it files a signal to weatherorb. |
-| `exp` | `~/exp<issue>`, `~/agw<issue>` | vps | build | 6 | `scripts/exp-sweep.sh` 04:45 (root: containers leave root-owned files): removed once the Issue is closed, kept while the factory says it is open, else removed after 2 idle days (`EXP_DAYS`). |
+| `exp` | `~/exp<issue>`, `~/agw<issue>` | vps | build | 6 | `scripts/exp-sweep.sh` 04:45 (root: containers leave root-owned files): (a letter suffix counts too: `exp2803x`) removed once the Issue is closed, kept while the factory says it is open, else removed after 2 idle days (`EXP_DAYS`). |
 | `home-other` | `~/{cache,orb-sites,orb-corpus,sizing-probe,shutterflow-releases,photo-gallery-dist,vps,backups}` | vps | data | 3 | Small and named; a path that grows past its share gets its own row. |
 | `rest` | everything else | vps | data | 10 | `/usr` 3.5, swap 1.9, `/var` outside the rows 2.9 (journald capped at 1 GB, `config/journald-vps.conf`), `/tmp` 0.7, `/boot`; measured as df used minus the rows above. |
 | | **Sum** | | | **129** | 72 % of 178 GiB; the line is 133.5. |
@@ -39,6 +39,7 @@ All in `cron/docker-prune` (`make prune-cron-install`), each logs one line per s
 | 04:35 | runners' daemon: images, volumes, build cache to 3 GB | the gh-runner home's `docker-prune.log` |
 | 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, old toolchains, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
 | 04:45 | `scripts/exp-sweep.sh`: closed Issues' scratch | `/var/log/exp-sweep.log` |
+| every 15 min | `scripts/disk-pressure.sh`, only at 82 % used or over (below) | `/var/log/disk-pressure.log` |
 | 05:00 | `scripts/disk_budget.py`: sum check, measure every row, unknown paths over 5 GiB, status file `/var/tmp/disk-budget.json`, one signal per over-cap owner (refiled every 7 days while over) | `/var/log/disk-budget.log` |
 
 The signal is `factory signal file --repo <owner>` when the factory CLI is on the host; this host has none, so
@@ -52,6 +53,21 @@ as signals to software-factory (a read path from this host) and dotfiles (pass t
 - 2026-11-20 (issues 2627, 2637, 2676): 147 GB, 86 to 87 %; weatherorb's cargo cache 27 GB (3 runners × 8 GB + stale toolchains), `~/orb-capture` 17 GB, `~/factory-steps` 16 GB, `~/exp*` 13 to 24 GB, containerd 28 GB, runners' Docker 14 GB, volumes 12 GB.
 - 2026-11-21 (issue 2849): 140 GB used, 82 %, 31 GB free. `/home/gh-runner` 47 GB (Docker 19, cache 19, runners 5.6), `/var/lib` 43 (containerd 30, docker 12), `~/orb-capture` 21, `~/factory-steps` 17, `~/exp*` 7. Over their caps that day: `runner-docker`, `runner-cache`, `factory-steps`, `orb-capture`.
 - 2026-11-22 (issue 2895): `~/orb-capture` about 20 GiB (mosmix 10.2, wis2 5.5, truth 2.6: 18.3 named, the rest unlisted). The prune started that day; its 7-day steady state is about 15 GiB, so the row is 16 (was 12).
+
+## Between the daily runs
+
+The caps describe what the daily runs leave; a busy day adds on top. 2026-11-30 (issue 3897): 69 % after the
+04:30 runs, 88 % by 21:00, about +16 GiB prod images and cache, +8 runners' Docker, +6 `factory-steps` and +7
+`exp` (the budget's reads at 05:02 and 21:08), and the 85 % alert paged. `scripts/disk-pressure.sh` (cron, every
+15 min, root) does nothing below 82 % used. At or over, it drops only what can be pulled or rebuilt:
+
+- prod daemon: build cache to 3 GB, unused images created over 12 h ago (a rollback pulls from RollHook's
+  registry again);
+- runners' daemon: containers created over 24 h ago (a job's default limit is 6 h; two hung shutterflow test
+  containers had lived 13 days and pinned a 4.6 GB volume), build cache to 3 GB. A buildx builder stays, and
+  so do the images and volumes until 04:35: a job in flight may be about to use them.
+
+One block per acting run in `/var/log/disk-pressure.log`. It never touches a prod volume or container.
 
 ## Why a size cap, not an age filter
 

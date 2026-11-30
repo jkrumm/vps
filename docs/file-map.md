@@ -36,6 +36,7 @@ scripts/setup-gh-runner.sh    Idempotent per-repo Actions runner for private rep
 scripts/gh-runner-sync.sh     Registers the runner(s) of every private repo with workflows, per-repo count in instances() (make gh-runner-sync, runs where gh is authenticated)
 scripts/gh-runner-clean.sh    Trims a runner's old bin/externals and _work/_update left by self-updates, old toolchain caches, pytest leftovers, the apt cache (cron/docker-prune, root, daily)
 scripts/exp-sweep.sh         Removes ~/exp<issue> and ~/agw<issue> scratch of closed Issues, else idle 2 days (cron/docker-prune 04:45, root; test: scripts/test_exp_sweep.sh)
+scripts/disk-pressure.sh     At 82 % disk use or over: build caches to 3 GB, unused prod images >12 h, runner containers >24 h (cron/docker-prune every 15 min, root; test: scripts/test_disk_pressure.sh)
 scripts/disk_budget.py       Daily disk budget check: sum of caps under 75 %, measure every row, one signal per over-cap owner (cron/docker-prune 05:00; test: scripts/test_disk_budget.py)
 config/disk-budget.json      The budget table as data: row, paths, owner, cap_gib, class, enforced_by (docs/disk.md has the same table)
 scripts/gh-runner-watchdog.sh Restarts runners stuck in reconnect back-off — installed by setup as a 5-min systemd timer
@@ -65,7 +66,7 @@ cron/pg-health.env.tpl        op template for the seeded pg-health cron env (mat
 cron/fpp-mariadb-backup       MariaDB backup, daily 03:30
 cron/email-gateway-backup     email-gateway SQLite backup, daily 03:45
 cron/fpp-cert-sync            MariaDB TLS cert sync, every 6h
-cron/docker-prune             Daily prune: 04:30 prod daemon (images >48h unused, build cache capped 3 GB, never volumes), 04:35 gh-runner rootless daemon (images, volumes, cache capped 3 GB — `--filter until=` matches nothing on this engine), 04:40 scripts/gh-runner-clean.sh, 04:45 scripts/exp-sweep.sh, 05:00 scripts/disk_budget.py (make prune-cron-install; budget table: docs/disk.md)
+cron/docker-prune             Daily prune: 04:30 prod daemon (images >48h unused, build cache capped 3 GB, never volumes), 04:35 gh-runner rootless daemon (images, volumes, cache capped 3 GB — `--filter until=` matches nothing on this engine), 04:40 scripts/gh-runner-clean.sh, 04:45 scripts/exp-sweep.sh, 05:00 scripts/disk_budget.py; every 15 min scripts/disk-pressure.sh (acts only at >=82 %) (make prune-cron-install; budget table: docs/disk.md)
 cron/disk-watch               Root-disk alert every 15 min: ntfy `alerts` at >= 80 % (scripts/disk-watch.sh, env seeded from cron/disk-watch.env.tpl)
 config/journald-vps.conf      journald SystemMaxUse=1G (setup.sh, make journald-install)
 README.md → Secrets           All secret variable names with setup instructions (no values in repo)
