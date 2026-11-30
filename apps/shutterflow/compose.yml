@@ -117,7 +117,8 @@ services:
       - /home/jkrumm/shutterflow-releases:/releases:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:4100/health"]
-      # Every 5 s until the first success, then every 30 s. RollHook waits for that first one.
+      # Every 30 s, but every 5 s inside start_period until the first success, which RollHook waits
+      # for. A boot slower than start_period is probed only every 30 s.
       interval: 30s
       timeout: 5s
       start_period: 20s
