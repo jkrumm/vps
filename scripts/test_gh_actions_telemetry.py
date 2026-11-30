@@ -1,9 +1,11 @@
 """Tests of scripts/gh-actions-telemetry.py through its two ports: a fake GitHub and a recording OTLP sink."""
 
+import email.message
 import importlib.util
 import os
 import unittest
 import urllib.error
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("ghat", os.path.join(HERE, "gh-actions-telemetry.py"))
@@ -271,6 +273,25 @@ class RateLimit(unittest.TestCase):
         self.assertEqual(ghat.rate_limit_until({"retry-after": "120", "x-ratelimit-reset": "9999"}, NOW), NOW + 120)
         self.assertEqual(ghat.rate_limit_until({"x-ratelimit-reset": "1796004680"}, NOW), 1796004680)
         self.assertEqual(ghat.rate_limit_until({}, NOW), NOW + ghat.RATE_LIMIT_FALLBACK)
+
+
+class QuotaHeaders(unittest.TestCase):
+    def test_a_403_with_an_exhausted_quota_raises_rate_limited_until_its_reset(self):
+        headers = email.message.Message()
+        headers["x-ratelimit-remaining"] = "0"
+        headers["x-ratelimit-reset"] = str(int(NOW + 900))
+        refusal = urllib.error.HTTPError("https://api.github.com/x", 403, "Forbidden", headers, None)
+
+        def refuse(*args, **kwargs):
+            raise refusal
+
+        original, urllib.request.urlopen = urllib.request.urlopen, refuse
+        try:
+            with self.assertRaises(ghat.RateLimited) as caught:
+                ghat.make_gh("token")("/repos/jkrumm/rb/actions/runs")
+        finally:
+            urllib.request.urlopen = original
+        self.assertEqual(caught.exception.until, NOW + 900)
 
 
 if __name__ == "__main__":
