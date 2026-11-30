@@ -275,7 +275,7 @@
             "aggFn": "count",
             "alias": "Errors",
             "valueExpression": "",
-            "where": "ServiceName = 'shutterflow-share' AND SpanKind = 'Server' AND (StatusCode = 'Error' OR SpanAttributes['http.response.status_code'] >= '500' OR SpanAttributes['http.status_code'] >= '500')",
+            "where": "ServiceName = 'shutterflow-share' AND ((SpanKind = 'Server' AND (StatusCode = 'Error' OR SpanAttributes['http.response.status_code'] >= '500' OR SpanAttributes['http.status_code'] >= '500')) OR (SpanName = 'db.check' AND StatusCode = 'Error'))",
             "whereLanguage": "sql"
           }
         ],
