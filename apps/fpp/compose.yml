@@ -134,6 +134,7 @@ services:
       - "${MINI_TAILNET_NAME:-mini.invalid}:${MINI_TAILSCALE_IP:-192.0.2.1}"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3003/health"]
+      # 5 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
       interval: 30s
       timeout: 5s
       start_period: 10s
@@ -332,6 +333,7 @@ services:
     healthcheck:
       # Same probe as the image's own HEALTHCHECK (alpine: wget, no curl). 503 while draining.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7740/api/health"]
+      # 5 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
       interval: 30s
       timeout: 5s
       start_period: 20s

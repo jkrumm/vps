@@ -20,6 +20,7 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
+      # 5 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
       interval: 30s
       timeout: 5s
       start_period: 5s
