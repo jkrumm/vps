@@ -7,9 +7,13 @@
 # reaches these routers. That is what makes `cf-connecting-ip` trustworthy for the share
 # server's per-IP rate limits (TRUSTED_PROXY_HEADERS below).
 #
-# No `rate-limit@file` on either router, deliberately: behind cloudflared every request
-# arrives from the tunnel's one source IP, so Traefik's per-IP limiter would be a single global
-# bucket. The share server limits per client IP itself (better-auth, keyed on cf-connecting-ip).
+# The three share routers carry `rate-limit@file` (100/s, burst 200 per Cf-Connecting-Ip, so each
+# client has its own bucket although all of them arrive through the one tunnel; each router counts
+# separately). Measured on the share server's spans 2026-11-01..30: visitors and the desktop app
+# peak at 29 requests in a second, a scanner probing for secrets at about 330. The share server
+# also limits sign-in per client itself (better-auth, same header).
+# The two CDN routers have no limiter: one gallery loads many images per client and Traefik's
+# spans carry only the tunnel's address, so no per-client peak is known to size one against.
 #
 # Bootstrap order on a fresh server:
 #   1. make postgres-setup                    (creates the shutterflow role + schema)
@@ -113,9 +117,11 @@ services:
       - /home/jkrumm/shutterflow-releases:/releases:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:4100/health"]
-      interval: 5s
+      # Every 5 s until the first success, then every 30 s. RollHook waits for that first one.
+      interval: 30s
       timeout: 5s
       start_period: 20s
+      start_interval: 5s
       retries: 5
     labels:
       - "traefik.enable=true"
@@ -125,7 +131,7 @@ services:
       # Second zone: its own wildcard cert via DNS-01 (the static tls.domains covers DOMAIN only).
       - "traefik.http.routers.shutterflow.tls.domains[0].main=shutterflow.app"
       - "traefik.http.routers.shutterflow.tls.domains[0].sans[0]=*.shutterflow.app"
-      - "traefik.http.routers.shutterflow.middlewares=security-headers@file"
+      - "traefik.http.routers.shutterflow.middlewares=rate-limit@file,security-headers-strict@file"
       # Paths that carry secrets in the URL get their own router with Traefik's tracing and access
       # log off — Traefik records url.path/url.full/url.query and has no per-router redaction:
       # share links (bearer token in the path, 0019; `/share/<slug>-<key>` is the canonical form, 0024),
@@ -136,7 +142,7 @@ services:
       - "traefik.http.routers.shutterflow-links.priority=100"
       - "traefik.http.routers.shutterflow-links.entrypoints=websecure"
       - "traefik.http.routers.shutterflow-links.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.shutterflow-links.middlewares=security-headers@file"
+      - "traefik.http.routers.shutterflow-links.middlewares=rate-limit@file,security-headers-strict@file"
       - "traefik.http.routers.shutterflow-links.service=shutterflow"
       - "traefik.http.routers.shutterflow-links.observability.tracing=false"
       - "traefik.http.routers.shutterflow-links.observability.accesslogs=false"
@@ -145,12 +151,12 @@ services:
       # the origin's routers stay as they are; priority 300 beats the host's old router
       # (photo-gallery, default priority = rule length). Tracing and access logs off for the whole
       # host: 0037 keeps custom hostnames out of telemetry, and it covers the share-token paths.
-      # The share server still traces these requests with host.kind. No rate-limit (one tunnel IP).
+      # The share server still traces these requests with host.kind.
       - "traefik.http.routers.shutterflow-custom.rule=Host(`photos.${DOMAIN}`)"
       - "traefik.http.routers.shutterflow-custom.priority=300"
       - "traefik.http.routers.shutterflow-custom.entrypoints=websecure"
       - "traefik.http.routers.shutterflow-custom.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.shutterflow-custom.middlewares=security-headers@file"
+      - "traefik.http.routers.shutterflow-custom.middlewares=rate-limit@file,security-headers-strict@file"
       - "traefik.http.routers.shutterflow-custom.service=shutterflow"
       - "traefik.http.routers.shutterflow-custom.observability.tracing=false"
       - "traefik.http.routers.shutterflow-custom.observability.accesslogs=false"

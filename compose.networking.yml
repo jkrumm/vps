@@ -115,6 +115,7 @@ services:
       - "traefik.http.routers.dashboard.entrypoints=websecure"
       - "traefik.http.routers.dashboard.tls.certresolver=letsencrypt"
       - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.middlewares=security-headers@file"
       # Request wildcard certs via DNS-01 — Docker Compose substitutes ${DOMAIN} in labels ✓
       # Two wildcards: jkrumm.com (primary stack) + free-planning-poker.com (FPP public endpoints).
       # Both zones live in the same CF account and the API token has DNS:Edit across them.

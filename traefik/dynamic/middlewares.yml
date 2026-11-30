@@ -1,5 +1,10 @@
 ## Traefik dynamic configuration — middlewares
 ## Applied via labels: traefik.http.routers.<name>.middlewares=rate-limit@file,security-headers@file
+##
+## The websecure entrypoint applies security-headers-base (traefik/traefik.yml). Referrer-Policy
+## and X-Frame-Options come only from a router's own middleware: a headers middleware replaces
+## what the server sent, and an entrypoint one also replaces what a router middleware set. So
+## every router carries security-headers or security-headers-strict (bare redirects need none).
 
 http:
   middlewares:
@@ -18,7 +23,17 @@ http:
         sourceCriterion:
           requestHeaderName: Cf-Connecting-Ip
 
-    # Security headers — HSTS + browser security hardening.
+    # The entrypoint's set: only what no router may differ on.
+    security-headers-base:
+      headers:
+        contentTypeNosniff: true
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
+
+    # Security headers — HSTS + browser security hardening. The default for a router.
     security-headers:
       headers:
         contentTypeNosniff: true
@@ -29,3 +44,16 @@ http:
         stsPreload: true
         forceSTSHeader: true
         customFrameOptionsValue: "SAMEORIGIN"
+
+    # security-headers with the stricter referrer and frame values the shutterflow share server
+    # sets itself (no referrer from a share link, never framed), on every response class.
+    security-headers-strict:
+      headers:
+        contentTypeNosniff: true
+        referrerPolicy: "no-referrer"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
+        customFrameOptionsValue: "DENY"

@@ -219,6 +219,7 @@ services:
       - "traefik.http.routers.clickstack.entrypoints=websecure"
       - "traefik.http.routers.clickstack.tls.certresolver=letsencrypt"
       - "traefik.http.routers.clickstack.service=clickstack"
+      - "traefik.http.routers.clickstack.middlewares=security-headers@file"
       - "traefik.http.services.clickstack.loadbalancer.server.port=8080"
       # OTel HTTP — public (browser SDKs, session replay, external instrumentation)
       - "traefik.http.routers.clickstack-otel.rule=Host(`otel.${DOMAIN}`)"

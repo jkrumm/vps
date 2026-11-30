@@ -25,7 +25,9 @@ entryPoints:
         # Wildcard domain is requested via tls.domains labels on the dashboard router.
         # See compose.networking.yml: traefik.http.routers.dashboard.tls.domains[0].*
       middlewares:
-        - security-headers@file
+        # Base set only: an entrypoint headers middleware overrides every router's, so referrer
+        # and frame policy are left to the routers (traefik/dynamic/middlewares.yml).
+        - security-headers-base@file
 
 certificatesResolvers:
   letsencrypt:
