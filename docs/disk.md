@@ -57,7 +57,7 @@ as signals to software-factory (a read path from this host) and dotfiles (pass t
 ## Between the daily runs
 
 The caps describe what the daily runs leave; a busy day adds on top. 2026-11-30 (issue 3897): 69 % after the
-04:30 runs, 88 % by 21:00, about +9 GiB prod images and cache, +8 runners' Docker, +6 `factory-steps` and +7
+04:30 runs, 88 % by 21:00, about +9 GiB prod images and cache, +8 runners' Docker, +5.5 `factory-steps` and +7
 `exp` (the budget's reads at 05:02 and 21:08), and the 85 % alert paged. `scripts/disk-pressure.sh` (cron, every
 15 min, root) does nothing below 82 % used. At or over, it drops only what can be pulled or rebuilt:
 
