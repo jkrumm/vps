@@ -45,3 +45,4 @@ Internal networks (created by Docker Compose, not external):
   (a tunnel request fails it) relies on the `:443` publish keeping tailnet
   source addresses. No router uses one today. Unverified live: confirm with a
   tailnet request before building on it.
+- **The mail host (`mail.DOMAIN`) is tailnet-only by its DNS record alone.** The tunnel wildcard `*.DOMAIN` reaches `traefik:443` inside Docker, so a proxied (orange-cloud) record for `mail.DOMAIN` would hand Traefik the request and expose the mail router's `/app`, `/api` and `/mcp`. Keep that record DNS-only.
