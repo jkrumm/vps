@@ -42,7 +42,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 # The daily disk budget (config/disk-budget.json): measures every row, writes /var/tmp/disk-budget.json and files one
 # signal per owner over a cap (an ntfy push while this host has no factory CLI). Env as disk-watch's, when seeded.
 0 5 * * * root /bin/bash -c '[ ! -r /etc/vps/disk-watch.env ] || { set -a; . /etc/vps/disk-watch.env; set +a; }; /usr/bin/python3 -I /home/jkrumm/vps/scripts/disk_budget.py' >> /var/log/disk-budget.log 2>&1
-# Between the daily runs: at 82 % used or over, below the 85 % alert, scripts/disk-pressure.sh drops
+# Between the daily runs: at 82 % used or over, below the 85 % HyperDX alert (disk-watch pushes at 80 %), scripts/disk-pressure.sh drops
 # rebuildable data (both build caches to 3 GB, unused prod images older than 12 h, runner containers
 # older than 24 h). Silent below the line. Minutes avoid the 04:30-04:45 runs (one prune per daemon).
 7,22,37,52 * * * * root /home/jkrumm/vps/scripts/disk-pressure.sh >> /var/log/disk-pressure.log 2>&1

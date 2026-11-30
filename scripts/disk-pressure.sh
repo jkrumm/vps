@@ -5,8 +5,8 @@
 #
 # The daily prune (04:30-04:45) bounds what a night leaves, not what a day adds: on 2026-11-30 the
 # disk went from 69 % after the prune to 88 % by 21:00 (+16 GB prod images and cache, +8 GB runners'
-# Docker) and paged at 85 % (issue_3897). At PRESSURE_PCT or over, below the alert line, this drops
-# only what can be pulled or rebuilt:
+# Docker) and paged at 85 % (issue_3897). At PRESSURE_PCT or over (below the 85 % HyperDX alert;
+# disk-watch already pushes at 80 %), this drops only what can be pulled or rebuilt:
 #   - prod daemon: build cache down to 3 GB; images no container uses, created over 12 h ago
 #     (RollHook keeps 5 tags per app in its registry, so a rollback pulls again)
 #   - runners' daemon: containers created over STALE_HOURS ago (a job's default limit is 6 h; two
