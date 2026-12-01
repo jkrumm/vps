@@ -58,9 +58,10 @@ scripts/seed-cron-env.sh      Materializes cron/*.env.tpl → /etc/vps/*.env, ch
 scripts/hyperdx-agent-setup.sh  Prod — idempotent HyperDX agent user + accessKey setup, MCP smoke test (make hyperdx-agent-setup)
 scripts/hyperdx-dev-bootstrap.sh  Dev — idempotent local HyperDX user + accessKey bootstrap, MCP smoke test (make hyperdx-dev-bootstrap)
 scripts/hyperdx-webhook-setup.sh  Prod — idempotent ntfy webhook ("ntfy alerts", topic `alerts`) setup, token from op://common/ntfy/TOKEN (make hyperdx-webhook-setup)
-scripts/hyperdx-sync.sh       Dashboards + alerts-as-code over REST v2 — export/apply (make hyperdx-export / hyperdx-apply)
+scripts/hyperdx-sync.sh       Dashboards + alerts-as-code over REST v2 — export/apply (make hyperdx-export / hyperdx-apply; test_hyperdx_sync.py)
+scripts/gen-standard-observability.py  Dashboard + two alerts of every registry entry marked standard (make gen-standard; test_gen_standard_observability.py)
 observability/dashboards/     Dashboard JSON source of truth — see observability/README.md
-observability/templates/      Template of the generated per-service dashboard and alerts (scripts/gen-standard-observability.py, make gen-standard)
+observability/templates/      Template of the generated per-service dashboard and alerts
 observability/services.yaml   Telemetry service registry — every service.name that emits, with namespace, host, env, repo, signals (contract: docs/observability.md)
 observability/alerts/         Alert JSON source of truth — same export/apply loop (docs/observability.md); every telemetry app has an error alert on the `Factory door` webhook, routed to its repo by a door route named after the alert (docs/observability.md → Per-app error alerts)
 cron/pg-backup                Postgres backup, daily 03:00

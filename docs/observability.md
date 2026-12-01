@@ -113,8 +113,8 @@ service.
 - **Reads.** Four read-only queries through `ssh vps` → `docker exec clickstack clickhouse-client` (Tailscale SSH, no
   1Password prompt on the mini). Each has a `LIMIT` and a time filter on the partition column (`TimestampTime` for
   `otel_logs` and `hyperdx_sessions`, `Timestamp` for `otel_traces`, `TimeUnix` for `otel_metrics_*`): 7 days for
-  existence and silence, 24 hours for attributes, bodies and volume. The drift rule reads the HyperDX REST API with the
-  agent key from `secrets-run` (offline cache) or `HYPERDX_PROD_ACCESS_KEY`. `TELEMETRY_LINT_SSH` replaces `ssh vps`.
+  existence and silence, 24 hours for attributes, bodies, volume and the standard names.
+  The drift rule reads the HyperDX REST API with the agent key from `secrets-run` (offline cache) or `HYPERDX_PROD_ACCESS_KEY`. `TELEMETRY_LINT_SSH` replaces `ssh vps`.
 - **Exit.** 0 clean; non-zero with one line per finding (rule, service, measured value, owning repo) and a summary table.
   The script itself exits 1 on findings and 2 when prod could not be read (a probe error, not a verdict); through
   `make` both show as 2.
@@ -162,7 +162,7 @@ adopts the standard, once it emits the names.
 | Generated | Name | File |
 |-|-|-|
 | Dashboard | `<service> (standard)` | `dashboards/<service>-standard.json` |
-| Error burst: 3 or more error spans or 5xx in 15 min | `<service> errors >= 3 (15m)` | `alerts/<service>-errors-3-15m.json` |
+| Error burst: 3 or more error spans (any kind, so a failed job or call counts) or 5xx in 15 min | `<service> errors >= 3 (15m)` | `alerts/<service>-errors-3-15m.json` |
 | Silence: no `process.uptime` sample in two 5 min windows | `<service> silent (10m)` | `alerts/<service>-silent-10m.json` |
 
 The dashboard shows requests per minute, error rate, p95 by route, the slowest database statements, job runs, uptime and
