@@ -19,6 +19,8 @@ make fpp-up      / make fpp-down   # fpp-up also runs fpp-api-up (skips while fp
 make fpp-api-up                  # the v9 beta service alone, pinned to its running image
 make weatherorb-up    / make weatherorb-down   # the one static page at weatherorb.com (apps/weatherorb/site, nginx, no RollHook)
 make imgproxy-up / make imgproxy-down
+make gen-standard             # write the dashboard + 2 alerts of every registry entry marked standard (docs/observability.md → Standard defaults)
+make gen-standard-check       # fail when a committed generated file differs (part of make check)
 make telemetry-lint           # registry vs prod ClickHouse (the factory's hygiene probe, docs/observability.md → Telemetry lint); keyless, read-only; non-zero on findings
 make edge-cache-status HOST=example.com   # ✓/✗ checklist for the edge-cache pattern (docs/edge-cache.md)
 make edge-cache-apply HOST=example.com    # idempotent provision — DNS, tunnel ingress, Cache Rule; DRY_RUN=1 to preview

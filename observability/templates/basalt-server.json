@@ -1,0 +1,224 @@
+{
+  "dashboard": {
+    "filters": [],
+    "name": "__SERVICE__ (standard)",
+    "savedFilterValues": [],
+    "savedQuery": null,
+    "savedQueryLanguage": null,
+    "tags": [
+      "generated"
+    ],
+    "tiles": [
+      {
+        "config": {
+          "configType": "sql",
+          "connection": "Local ClickHouse",
+          "displayType": "line",
+          "fillNulls": true,
+          "source": "Traces",
+          "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(count() * 60 / $__interval_s, 2) AS requests_per_min FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND SpanKind = 'Server' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
+        },
+        "h": 6,
+        "id": "requests",
+        "name": "Requests per minute",
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "config": {
+          "configType": "sql",
+          "connection": "Local ClickHouse",
+          "displayType": "line",
+          "fillNulls": true,
+          "source": "Traces",
+          "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(100 * countIf((StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))) / count(), 2) AS error_pct FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND SpanKind = 'Server' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
+        },
+        "h": 6,
+        "id": "error-rate",
+        "name": "Error rate (%): requests answered with a 5xx or an error",
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      {
+        "config": {
+          "configType": "sql",
+          "connection": "Local ClickHouse",
+          "displayType": "line",
+          "fillNulls": true,
+          "source": "Traces",
+          "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, SpanName AS Route, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND SpanKind = 'Server' AND $__filters AND SpanName IN (SELECT SpanName FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND SpanKind = 'Server' AND SpanAttributes['http.route'] != '' GROUP BY SpanName ORDER BY count() DESC LIMIT 8) GROUP BY ts, Route ORDER BY ts LIMIT 5000"
+        },
+        "h": 7,
+        "id": "p95-route",
+        "name": "p95 latency by route (ms), 8 busiest routes",
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      {
+        "config": {
+          "configType": "sql",
+          "connection": "Local ClickHouse",
+          "displayType": "table",
+          "source": "Traces",
+          "sqlTemplate": "SELECT coalesce(nullIf(SpanAttributes['db.query.text'], ''), nullIf(SpanAttributes['db.statement'], ''), SpanName) AS Statement, count() AS Calls, countIf(StatusCode = 'Error') AS Errors, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms, round(max(Duration) / 1e6, 1) AS max_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND SpanKind = 'Client' AND (SpanAttributes['db.system.name'] != '' OR SpanAttributes['db.system'] != '') AND $__filters GROUP BY Statement ORDER BY p95_ms DESC LIMIT 20"
+        },
+        "h": 8,
+        "id": "statements",
+        "name": "Slowest database statements (p95 ms)",
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      {
+        "config": {
+          "configType": "sql",
+          "connection": "Local ClickHouse",
+          "displayType": "table",
+          "source": "Traces",
+          "sqlTemplate": "SELECT SpanName AS Job, count() AS Runs, countIf(StatusCode = 'Error') AS Errors, round(quantile(0.95)(Duration) / 1e6) AS p95_ms, max(Timestamp) AS Last_run FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND SpanName LIKE 'job.%' AND $__filters GROUP BY Job ORDER BY Runs DESC LIMIT 30"
+        },
+        "h": 7,
+        "id": "jobs",
+        "name": "Job runs",
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      {
+        "config": {
+          "displayType": "line",
+          "fillNulls": false,
+          "numberFormat": {
+            "factor": 1,
+            "output": "duration"
+          },
+          "select": [
+            {
+              "aggFn": "max",
+              "alias": "Uptime",
+              "metricName": "process.uptime",
+              "metricType": "gauge",
+              "valueExpression": "",
+              "where": "ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__'",
+              "whereLanguage": "sql"
+            }
+          ],
+          "source": "Metrics"
+        },
+        "h": 5,
+        "id": "uptime",
+        "name": "Uptime of the process (a drop is a restart)",
+        "w": 12,
+        "x": 0,
+        "y": 28
+      },
+      {
+        "config": {
+          "color": "chart-success",
+          "colorRules": [
+            {
+              "color": "chart-error",
+              "label": "error burst",
+              "operator": "gte",
+              "value": 3
+            }
+          ],
+          "displayType": "number",
+          "numberFormat": {
+            "mantissa": 0,
+            "output": "number",
+            "thousandSeparated": true
+          },
+          "select": [
+            {
+              "aggFn": "count",
+              "alias": "Errors",
+              "valueExpression": "",
+              "where": "ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+              "whereLanguage": "sql"
+            }
+          ],
+          "source": "Traces"
+        },
+        "h": 5,
+        "id": "errors",
+        "name": "__SERVICE__ errors (error spans or 5xx; count)",
+        "w": 6,
+        "x": 12,
+        "y": 28
+      },
+      {
+        "config": {
+          "displayType": "number",
+          "select": [
+            {
+              "aggFn": "count",
+              "alias": "Samples",
+              "metricName": "process.uptime",
+              "metricType": "gauge",
+              "valueExpression": "",
+              "where": "ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__'",
+              "whereLanguage": "sql"
+            }
+          ],
+          "source": "Metrics"
+        },
+        "h": 5,
+        "id": "samples",
+        "name": "__SERVICE__ uptime samples (10m silence alert)",
+        "w": 6,
+        "x": 18,
+        "y": 28
+      }
+    ]
+  },
+  "alerts": [
+    {
+      "channels": [
+        {
+          "type": "webhook",
+          "webhook": "Factory door"
+        }
+      ],
+      "dashboard": "__SERVICE__ (standard)",
+      "displayName": "__SERVICE__ (standard) - __SERVICE__ errors (error spans or 5xx; count)",
+      "interval": "15m",
+      "message": null,
+      "name": "__SERVICE__ errors >= 3 (15m)",
+      "note": "Error burst of __SERVICE__ (__NAMESPACE__, repo __REPO__): 3 or more error spans or 5xx in 15 minutes.",
+      "numConsecutiveWindows": null,
+      "source": "tile",
+      "tags": [
+        "generated"
+      ],
+      "threshold": 3,
+      "thresholdType": "above",
+      "tile": "__SERVICE__ errors (error spans or 5xx; count)"
+    },
+    {
+      "channels": [
+        {
+          "type": "webhook",
+          "webhook": "Factory door"
+        }
+      ],
+      "dashboard": "__SERVICE__ (standard)",
+      "displayName": "__SERVICE__ (standard) - __SERVICE__ uptime samples (10m silence alert)",
+      "interval": "5m",
+      "message": null,
+      "name": "__SERVICE__ silent (10m)",
+      "note": "__SERVICE__ (__NAMESPACE__, repo __REPO__) sent no process.uptime sample for 10 minutes: the process is dead or wedged, or its export is broken.",
+      "numConsecutiveWindows": 2,
+      "source": "tile",
+      "tags": [
+        "generated"
+      ],
+      "threshold": 1,
+      "thresholdType": "below",
+      "tile": "__SERVICE__ uptime samples (10m silence alert)"
+    }
+  ]
+}

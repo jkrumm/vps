@@ -27,9 +27,9 @@ def act(service="svc", signal="traces", rows7d=700, rows24h=100, last=NOW - 60):
     return {"signal": signal, "service": service, "rows7d": rows7d, "rows24h": rows24h, "last": last}
 
 
-def run(entries, activity=(), attrs=(), logs=(), drift=None):
+def run(entries, activity=(), attrs=(), logs=(), drift=None, standard=()):
     registry = {e["name"]: e for e in entries}
-    snap = {"activity": list(activity), "attrs": list(attrs), "logs": list(logs)}
+    snap = {"activity": list(activity), "attrs": list(attrs), "logs": list(logs), "standard": list(standard)}
     return lint.evaluate(registry, snap, NOW, drift)
 
 
@@ -105,6 +105,25 @@ class Rules(unittest.TestCase):
         self.assertIn("'P' is in prod", found[0].measured)
         self.assertIn("'R' is in observability/", found[1].measured)
 
+    def test_standard_names_of_a_marked_service(self):
+        a = [act(), act(signal="logs")]
+        marked = entry(standard="basalt-server")
+        good = {"service": "svc", "server_spans": 50, "routed": 40, "uptime": 1440}
+
+        def found(rows, e=marked):
+            return [f for f in run([e], a, standard=rows) if f.rule == "standard-names"]
+
+        self.assertEqual(found([good]), [])
+        lacking = found([{"service": "svc", "server_spans": 50, "routed": 0, "uptime": 0}])
+        self.assertEqual([f.repo for f in lacking], ["owner", "owner"])
+        self.assertIn("(50 server spans)", lacking[0].measured)
+        self.assertIn("process.uptime", lacking[1].measured)
+        self.assertEqual(len(found([])), 2)
+        self.assertEqual(len(found([dict(good, uptime=0)])), 1)
+        self.assertEqual(found([], entry()), [])
+        self.assertEqual(found([], entry(standard="basalt-server", status="retired")), [])
+        self.assertEqual(found([], dict(marked, ignore={"standard-names": "moving next week"})), [])
+
     def test_ignore_silences_one_rule_for_one_service(self):
         attrs = [attr(env=""), attr(service="other", env="")]
         entries = [entry(), entry("other")]
@@ -151,6 +170,7 @@ class Registry(unittest.TestCase):
         for name, e in registry.items():
             for key in ("namespace", "host", "env", "repo", "signals"):
                 self.assertIn(key, e, f"{name} lacks {key}")
+            self.assertIn(e.get("standard", lint.STANDARD), (lint.STANDARD,), f"{name}: unknown standard")
             expected = e.get("expected", "all")
             self.assertTrue(expected in ("all", "none") or set(expected) <= set(lint.SIGNALS), f"{name}: bad expected")
             for rule, reason in (e.get("ignore") or {}).items():

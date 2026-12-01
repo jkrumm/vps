@@ -1,0 +1,135 @@
+"""Unit tests for scripts/gen-standard-observability.py over a fixture registry."""
+
+import contextlib
+import glob
+import importlib.util
+import io
+import json
+import os
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("gen_standard", os.path.join(HERE, "gen-standard-observability.py"))
+gen = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gen)
+
+MARKED = "  - { name: demo-server, namespace: demo, host: vps, env: prod, repo: demo-repo, signals: [traces], standard: basalt-server }\n"
+UNMARKED = "  - { name: other-server, namespace: demo, host: vps, env: prod, repo: demo-repo, signals: [traces] }\n"
+FILES = [
+    "alerts/demo-server-errors-3-15m.json",
+    "alerts/demo-server-silent-10m.json",
+    "dashboards/demo-server-standard.json",
+]
+
+
+class Generator(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        self.out = os.path.join(self.dir, "observability")
+        self.registry = self.write_registry(MARKED + UNMARKED)
+
+    def write_registry(self, entries):
+        path = os.path.join(self.dir, "services.yaml")
+        with open(path, "w") as f:
+            f.write("services:\n" + entries)
+        return path
+
+    def run_gen(self, *flags):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = gen.main(["--registry", self.registry, "--out", self.out, *flags])
+        return code, out.getvalue() + err.getvalue()
+
+    def written(self):
+        return {os.path.relpath(p, self.out): open(p, "rb").read() for p in glob.glob(os.path.join(self.out, "*", "*.json"))}
+
+    def load(self, path):
+        with open(os.path.join(self.out, path)) as f:
+            return json.load(f)
+
+    def test_marked_entry_yields_one_dashboard_and_two_alerts(self):
+        self.assertEqual(self.run_gen()[0], 0)
+        self.assertEqual(sorted(self.written()), FILES)
+        dashboard = self.load(FILES[2])
+        self.assertEqual(dashboard["name"], "demo-server (standard)")
+        tiles = {t["name"] for t in dashboard["tiles"]}
+        errors, silent = self.load(FILES[0]), self.load(FILES[1])
+        self.assertEqual(errors["name"], "demo-server errors >= 3 (15m)")
+        self.assertEqual(silent["name"], "demo-server silent (10m)")
+        for alert in (errors, silent):
+            self.assertEqual(alert["dashboard"], dashboard["name"])
+            self.assertIn(alert["tile"], tiles)
+        self.assertEqual(len({t["id"] for t in dashboard["tiles"]}), len(dashboard["tiles"]))
+        for content in self.written().values():
+            self.assertNotIn(b"__SERVICE__", content)
+            self.assertNotIn(b"__ENV__", content)
+            self.assertNotIn(b"other-server", content)
+
+    def test_two_runs_are_byte_identical(self):
+        self.run_gen()
+        first = self.written()
+        self.run_gen()
+        self.assertEqual(self.written(), first)
+
+    def test_unmarked_and_retired_entries_yield_nothing(self):
+        self.registry = self.write_registry(UNMARKED + MARKED.replace("env: prod", "env: prod, status: retired"))
+        self.assertEqual(self.run_gen()[0], 0)
+        self.assertEqual(self.written(), {})
+        self.assertEqual(self.run_gen("--check")[0], 0)
+
+    def test_check_fails_on_a_hand_edit_and_a_missing_file(self):
+        self.assertEqual(self.run_gen("--check")[0], 1)
+        self.run_gen()
+        self.assertEqual(self.run_gen("--check")[0], 0)
+        path = os.path.join(self.out, FILES[0])
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(text.replace('"threshold": 3', '"threshold": 30'))
+        code, output = self.run_gen("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("differs: " + FILES[0], output)
+        os.remove(path)
+        self.assertIn("missing: " + FILES[0], self.run_gen("--check")[1])
+
+    def test_unmarking_makes_the_files_stale_and_generate_removes_them(self):
+        self.run_gen()
+        self.registry = self.write_registry(UNMARKED)
+        code, output = self.run_gen("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("stale: " + FILES[2], output)
+        self.assertEqual(self.run_gen()[0], 0)
+        self.assertEqual(self.written(), {})
+
+    def test_hand_written_file_with_a_generated_name_is_never_overwritten(self):
+        os.makedirs(os.path.join(self.out, "alerts"))
+        path = os.path.join(self.out, "alerts", "by-hand.json")
+        with open(path, "w") as f:
+            json.dump({"name": "demo-server errors >= 3 (15m)", "tags": ["demo"]}, f)
+        code, output = self.run_gen()
+        self.assertEqual(code, 2)
+        self.assertIn("hand-written", output)
+        self.assertEqual(sorted(self.written()), ["alerts/by-hand.json"])
+
+    def test_unknown_standard_and_unsafe_value_are_refused(self):
+        for bad in (MARKED.replace("standard: basalt-server", "standard: other"),
+                    MARKED.replace("name: demo-server", 'name: "demo\'server"')):
+            self.registry = self.write_registry(bad)
+            self.assertEqual(self.run_gen()[0], 2, bad)
+
+    def test_routes_name_every_alert_and_the_repo(self):
+        output = self.run_gen("--routes")[1].splitlines()
+        self.assertEqual(output, [
+            'factory door route-set --source hyperdx --monitor "demo-server errors >= 3 (15m)" --repo demo-repo',
+            'factory door route-set --source hyperdx --monitor "demo-server silent (10m)" --repo demo-repo',
+        ])
+
+    def test_committed_files_match_the_shipped_registry(self):
+        self.assertEqual(gen.differences(gen.expected_files(gen.REGISTRY), gen.OUT), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

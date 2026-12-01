@@ -56,6 +56,7 @@ RULES = (
     "body-empty",  # empty log Body above EMPTY_BODY_SHARE
     "untraced-logs",  # logs without TraceId above budget.untraced_logs
     "volume",  # rows per day above budget.<signal>
+    "standard-names",  # marked `standard: basalt-server`, without a standard request span or the uptime gauge
     "drift",  # alert or dashboard on one side of prod / observability/ only
 )
 
@@ -97,7 +98,16 @@ SESSIONS = ("hyperdx_sessions", "sessions", "TimestampTime")
 
 
 # Row limits of the three queries; the queries ask for one more, so a truncated result is an error, not a quiet gap.
-LIMITS = {"activity": 2000, "attrs": 20000, "logs": 2000}
+LIMITS = {"activity": 2000, "attrs": 20000, "logs": 2000, "standard": 2000}
+
+# What a `standard: basalt-server` service emits: server spans named `{METHOD} {route template}` with the two
+# attributes of that name, and the uptime gauge.
+STANDARD = "basalt-server"
+UPTIME_METRIC = "process.uptime"
+STANDARD_SPAN = (
+    "SpanKind = 'Server' AND SpanAttributes['http.route'] != '' AND SpanName = "
+    "concat(SpanAttributes['http.request.method'], ' ', SpanAttributes['http.route'])"
+)
 
 
 def union(selects):
@@ -105,7 +115,7 @@ def union(selects):
 
 
 def build_queries():
-    """Three read-only queries; every row is tagged with its query name in column q."""
+    """Four read-only queries; every row is tagged with its query name in column q."""
     activity = union(
         f"SELECT '{sig}' AS signal, ServiceName AS service, count() AS rows7d, "
         f"countIf({col} > now() - INTERVAL 1 DAY) AS rows24h, toUnixTimestamp(max({col})) AS last "
@@ -121,6 +131,13 @@ def build_queries():
         f"FROM {table} WHERE {col} > now() - INTERVAL 1 DAY GROUP BY signal, service, env, ns, version, host"
         for table, sig, col in ALL_TABLES
     )
+    standard = union([
+        f"SELECT ServiceName AS service, countIf(SpanKind = 'Server') AS server_spans, "
+        f"countIf({STANDARD_SPAN}) AS routed, 0 AS uptime FROM otel_traces "
+        "WHERE Timestamp > now() - INTERVAL 1 DAY GROUP BY service",
+        "SELECT ServiceName AS service, 0 AS server_spans, 0 AS routed, count() AS uptime FROM otel_metrics_gauge "
+        f"WHERE TimeUnix > now() - INTERVAL 1 DAY AND MetricName = '{UPTIME_METRIC}' GROUP BY service",
+    ])
     return [
         "SELECT 'activity' AS q, signal, service, sum(rows7d) AS rows7d, sum(rows24h) AS rows24h, "
         f"max(last) AS last FROM ({activity}) GROUP BY signal, service ORDER BY service, signal LIMIT {LIMITS['activity'] + 1}",
@@ -129,6 +146,8 @@ def build_queries():
         "SELECT 'logs' AS q, ServiceName AS service, count() AS total, countIf(Body = '') AS empty_body, "
         "countIf(TraceId = '') AS untraced FROM otel_logs WHERE TimestampTime > now() - INTERVAL 1 DAY "
         f"GROUP BY service ORDER BY service LIMIT {LIMITS['logs'] + 1}",
+        "SELECT 'standard' AS q, service, sum(server_spans) AS server_spans, sum(routed) AS routed, sum(uptime) AS uptime "
+        f"FROM ({standard}) GROUP BY service ORDER BY service LIMIT {LIMITS['standard'] + 1}",
     ]
 
 
@@ -152,12 +171,12 @@ def clickhouse(ssh):
     return snap
 
 
-COUNTS = ("rows7d", "rows24h", "last", "rows", "total", "empty_body", "untraced")
+COUNTS = ("rows7d", "rows24h", "last", "rows", "total", "empty_body", "untraced", "server_spans", "routed", "uptime")
 
 
 def parse_rows(text):
     """JSONEachRow lines to {query name: [row]}; ClickHouse may quote 64-bit counts, so they are made ints."""
-    out = {"activity": [], "attrs": [], "logs": []}
+    out = {name: [] for name in LIMITS}
     for line in text.splitlines():
         if line.strip():
             row = json.loads(line)
@@ -221,7 +240,7 @@ class Finding:
         self.rule, self.service, self.measured, self.repo = rule, service, measured, repo
 
     def line(self):
-        return f"{self.rule:<13} {self.service}: {self.measured} (repo {self.repo})"
+        return f"{self.rule:<14} {self.service}: {self.measured} (repo {self.repo})"
 
 
 def pct(part, whole):
@@ -316,6 +335,17 @@ def evaluate(registry, snap, now, drift=None):
                 n = sum(bad_host.values())
                 shown = {("<unset>" if h == "" else h): c for h, c in bad_host.items()}
                 add("host", name, f"{top(shown)}: {n} of {total} rows ({pct(n, total)}, 24 h)")
+
+    standard = {row["service"]: row for row in snap.get("standard", [])}
+    for name, entry in sorted(registry.items()):
+        if not live(name) or entry.get("standard") != STANDARD:
+            continue
+        row = standard.get(name, {})
+        if not row.get("routed"):
+            add("standard-names", name,
+                f"no server span named '{{METHOD}} {{route}}' in 24 h ({row.get('server_spans', 0)} server spans)")
+        if not row.get("uptime"):
+            add("standard-names", name, f"no {UPTIME_METRIC} gauge in 24 h")
 
     for row in snap["logs"]:
         name, total = row["service"], row["total"]

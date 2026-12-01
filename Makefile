@@ -74,7 +74,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
-        check telemetry-lint deploy verify version logs _deploy-affected sql-postgres \
+        check gen-standard gen-standard-check telemetry-lint deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
 ## Show this help (default). Adapts to ENV — dims targets not available in the current env.
@@ -732,6 +732,9 @@ check:
 	$(PY_YAML) scripts/lint-compose.py || exit 1; \
 	$(PY_YAML) -I -m unittest discover -s scripts -p 'test_lint_compose.py' || exit 1; \
 	$(PY_YAML) -I -m unittest discover -s scripts -p 'test_telemetry_lint.py' || exit 1; \
+	$(PY_YAML) -I -m unittest discover -s scripts -p 'test_gen_standard_observability.py' || exit 1; \
+	python3 -I -m unittest discover -s scripts -p 'test_hyperdx_sync.py' || exit 1; \
+	$(MAKE) --no-print-directory gen-standard-check || exit 1; \
 	python3 -I -W ignore -m unittest discover -s scripts -p 'test_gh_actions_telemetry.py' || exit 1; \
 	[ ! -f $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts ] || ! command -v bun >/dev/null 2>&1 || bun $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts lint || exit 1; \
 	bash scripts/test_deploy_affected.sh || exit 1; \
@@ -740,6 +743,13 @@ check:
 	python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py' || exit 1; \
 	python3 -I scripts/disk_budget.py --table || exit 1
 	@echo "OK: local validation passed"
+
+## Write the dashboard and two alerts of every registry entry marked `standard:` into observability/
+## (docs/observability.md → Standard defaults). gen-standard-check fails when a committed file differs.
+gen-standard:
+	@$(PY_YAML) scripts/gen-standard-observability.py $(GEN_ARGS)
+gen-standard-check:
+	@$(PY_YAML) scripts/gen-standard-observability.py --check $(GEN_ARGS)
 
 ## Telemetry lint (factory hygiene probe): observability/services.yaml against what prod ClickHouse
 ## received — keyless over `ssh vps`, read-only. Exit 0 clean, 1 findings, 2 prod unreadable.

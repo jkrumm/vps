@@ -52,6 +52,9 @@ ALERT_DIR="${REPO_ROOT}/observability/alerts"
 # `export` skips dashboards and alerts carrying one of these tags: another repo owns and applies
 # them (weatherorb: ops/clickstack/alerts.json; agw: agent-workflows packages/hyperdx, `make hyperdx-apply`).
 OWNED_ELSEWHERE_TAGS="weatherorb agw"
+# Dashboards and alerts with this tag are written by scripts/gen-standard-observability.py: `export` never
+# overwrites them, and `apply` keeps the tile ids HyperDX assigned (a PUT with unknown ids drops the tiles' alerts).
+GENERATED_TAG="generated"
 
 usage() {
   echo "Usage: $0 export <dev|prod>" >&2
@@ -105,7 +108,7 @@ cmd_export() {
   source_resp=$(curl -fsS "${BASE}/api/api/v2/sources" -H "Authorization: Bearer ${KEY}")
   connection_resp=$(curl -fsS "${BASE}/api/api/v2/connections" -H "Authorization: Bearer ${KEY}")
 
-  HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_RESP="$dash_resp" HDX_SOURCE="$source_resp" HDX_CONNECTION="$connection_resp" HDX_DIR="$DASH_DIR" python3 <<'PY'
+  HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_RESP="$dash_resp" HDX_SOURCE="$source_resp" HDX_CONNECTION="$connection_resp" HDX_DIR="$DASH_DIR" python3 <<'PY'
 import json
 import os
 import re
@@ -190,6 +193,8 @@ count = 0
 for dash in dashboards:
     if OWNED_ELSEWHERE_TAGS & set(dash.get("tags") or []):
         continue  # owned and applied by another repo (see OWNED_ELSEWHERE_TAGS)
+    if os.environ["HDX_GENERATED_TAG"] in (dash.get("tags") or []):
+        continue  # the generator owns the file
     cleaned = strip(dash)
     cleaned = resolve_source_refs(cleaned, source_name_by_id, cleaned.get("name", "dashboard"))
     cleaned = resolve_connection_refs(cleaned, connection_name_by_id, cleaned.get("name", "dashboard"))
@@ -207,7 +212,7 @@ PY
   webhook_resp=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}")
   alert_resp=$(curl -fsS "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}")
 
-  HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_DASH="$dash_resp" HDX_SEARCH="$search_resp" HDX_WEBHOOK="$webhook_resp" \
+  HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_DASH="$dash_resp" HDX_SEARCH="$search_resp" HDX_WEBHOOK="$webhook_resp" \
     HDX_ALERT="$alert_resp" HDX_DIR="$ALERT_DIR" python3 <<'PY'
 import json
 import os
@@ -239,6 +244,8 @@ count = 0
 for alert in alerts:
     if OWNED_ELSEWHERE_TAGS & set(alert.get("tags") or []):
         continue  # owned and applied by another repo (see OWNED_ELSEWHERE_TAGS)
+    if os.environ["HDX_GENERATED_TAG"] in (alert.get("tags") or []):
+        continue  # the generator owns the file
     a = {k: v for k, v in alert.items() if k not in ALERT_STRIP_KEYS}
 
     dashboard_id = a.pop("dashboardId", None)
@@ -418,6 +425,15 @@ print(match['id'] if match else '')
 " <<<"$existing")
 
       if [[ -n "$existing_id" ]]; then
+        body=$(HDX_ID="$existing_id" HDX_EXISTING="$existing" HDX_GENERATED_TAG="$GENERATED_TAG" python3 -c "
+import json, os, sys
+d = json.load(sys.stdin)
+if os.environ['HDX_GENERATED_TAG'] in (d.get('tags') or []):
+    live = next(x for x in json.loads(os.environ['HDX_EXISTING'])['data'] if x['id'] == os.environ['HDX_ID'])
+    ids = {t.get('name'): t['id'] for t in live.get('tiles', [])}
+    for t in d['tiles']:
+        t['id'] = ids.get(t.get('name'), t['id'])
+print(json.dumps(d))" <<<"$body")
         curl -fsS -X PUT "${BASE}/api/api/v2/dashboards/${existing_id}" \
           -H "Authorization: Bearer ${KEY}" \
           -H "Content-Type: application/json" \
