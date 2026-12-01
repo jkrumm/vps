@@ -141,8 +141,8 @@ LIMITS = {"activity": 2000, "attrs": 20000, "logs": 2000, "standard": 2000, "err
 NAMES_PER_SERVICE = 200
 
 # What a `standard: basalt-server` service emits: server spans named `{METHOD} {route template}` with the two
-# attributes of that name, and the uptime gauge. standard-names asks for one such span (STANDARD_SPAN);
-# route-name judges every other server span (bad_span_name).
+# attributes of that name, and the uptime gauge. standard-names asks for at least one such span
+# (STANDARD_SPAN); route-name judges the name of each server span, and a conforming one passes (bad_span_name).
 STANDARD = "basalt-server"
 UPTIME_METRIC = "process.uptime"
 STANDARD_SPAN = (
