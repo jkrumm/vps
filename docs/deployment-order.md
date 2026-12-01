@@ -13,7 +13,7 @@ bash /home/jkrumm/vps/scripts/setup.sh
 6. `cd ~/vps && make networking-up` → wait for Traefik to issue `*.${DOMAIN}` cert (1–2 min, check `docker logs traefik | grep -i acme`)
 7. `make fpp-cert-sync` → extracts wildcard cert into `apps/fpp/certs/`
 8. `make up` → starts networking, infra, monitoring, fpp, email-gateway, photo-gallery, imgproxy (idempotent — re-runs networking-up too). weatherorb, shutterflow, basalt-ui-marketing and jkrumm-com are not in it: `make weatherorb-up`; bootstrap each of the others (`<app>-env` / `<app>-bootstrap-image`, see its compose header), then `make <app>-up`
-9. `make postgres-setup` → provision Postgres schemas/users (after a DR restore, run it again: roles/globals are not in the dump)
+9. `make pg-apply` from the mini → Postgres roles, schemas and grants (after a DR restore, run it again: roles/globals are not in the dump)
 10. `make fpp-mariadb-setup` → provision MariaDB fpp user + grants
 11. `make cron-env-seed` → materialize /etc/vps/*.env for cron jobs from 1Password (`make cron-install` re-installs `cron/*` into `/etc/cron.d` later)
 12. Add DNS-only A record `db.free-planning-poker.com` → VPS public IP (grey cloud — not proxied)

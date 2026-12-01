@@ -24,7 +24,7 @@
 #   4. make fpp-mariadb-setup       (provisions fpp user + grants)
 #   5. Manual one-shot: docker login rollhook.jkrumm.com, build+push initial
 #      fpp-server / fpp-analytics images so the registry has something to pull.
-#   6. fpp-api: make postgres-setup (role + schema fpp), make fpp-env, then `make fpp-api-up` once
+#   6. fpp-api: make pg-apply from the mini (role + schema fpp), make fpp-env, then `make fpp-api-up` once
 #      its first image is in the registry (`make fpp-up` runs it and skips while there is none).
 
 networks:

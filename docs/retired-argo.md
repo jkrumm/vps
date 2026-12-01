@@ -5,6 +5,6 @@ Argo moved off the VPS on 2026-10-30 and runs natively on the Mac mini (deployed
 What remains here:
 
 - **Stopped containers**, kept for rollback: the `argo-api` and `argo-dashboard` containers (not removed). Their compose file and `make argo-*` targets are gone.
-- **The `argo` Postgres schema and role**, untouched and still provisioned by `make postgres-setup`, pending the owner's decision to drop them. The final verified dump is at `homelab:~/argo-backups/` (`argo-schema-final-<timestamp>.dump` plus `.sums` and `.sha256`).
+- **The `argo` Postgres schema and role**, untouched and still declared in `config/postgres/cluster.yaml`, pending the owner's decision to drop them. The final verified dump is at `homelab:~/argo-backups/` (`argo-schema-final-<timestamp>.dump` plus `.sums` and `.sha256`).
 
 Rollback: flip the `argo.jkrumm.com` A record back to the VPS tailnet IP, then `docker start` the two stopped argo containers on the VPS; both Traefik routers return with them.

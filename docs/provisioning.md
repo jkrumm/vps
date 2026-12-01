@@ -81,7 +81,7 @@ Verify UFW on the server: `make firewall`
 make networking-up        # issues *.${DOMAIN} cert via DNS-01
 make fpp-cert-sync        # extracts wildcard cert for MariaDB TLS
 make up                   # full stack (networking → infra → monitoring → fpp)
-make postgres-setup       # provision Postgres schemas + users
+# from the mini: make pg-apply (Postgres roles, schemas, grants)
 make fpp-mariadb-setup    # provision MariaDB fpp user + grants
 ```
 

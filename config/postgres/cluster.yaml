@@ -1,0 +1,71 @@
+# The VPS's Postgres, declared: roles and their password refs, the database's grants, schemas,
+# extensions and default privileges. Converged by the dotfiles tool from the mini:
+# `make pg-plan` (what an apply would change) and `make pg-apply`. The format and the tool:
+# dotfiles docs/postgres.md. The model and how to add an app: docs/postgres-schema-model.md.
+#
+# What is not here: tables, sequences, types and their grants. Those are data and arrive with a
+# restore; each app role owns what its migrations create.
+#
+# An apply converges database and schema grants exactly: a grant made by hand is revoked by the
+# next one, so a grant an app needs belongs here. Passwords are 1Password refs; `vars` holds the
+# names this public file must not carry.
+
+vars:
+  SUPERUSER: op://vps/config/POSTGRES_USER
+  DB: op://vps/config/POSTGRES_DB
+
+server:
+  managed: container
+  superuser: ${SUPERUSER}
+  password: op://vps/postgres/PASSWORD
+  # Printed when a restart-only setting is pending, never run. None is declared.
+  restart: no make target yet, no restart-only setting is declared
+  tunnel:
+    ssh: vps
+    address: make -s --no-print-directory -C ~/vps pg-address
+  settings: {}
+
+roles:
+  umami: { password: op://vps/umami/DB_PASSWORD }
+  basalt_ui_playground: { password: op://vps/basalt-ui-playground/DB_PASSWORD }
+  # Retired: Argo runs on the mini. Kept with its schema until the owner decides on the drop (docs/retired-argo.md).
+  argo: { password: op://vps/argo/DB_PASSWORD }
+  shutterflow: { password: op://vps/shutterflow/DB_PASSWORD }
+  # Free Planning Poker v9 API. It keeps one UNLOGGED table: docs/postgres-schema-model.md.
+  fpp: { password: op://vps/fpp/DB_PASSWORD }
+
+databases:
+  # One database for every app: a schema and a role of the same name each.
+  ${DB}:
+    owner: ${SUPERUSER}
+    locale: { provider: libc, locale: en_US.utf8 }
+    # CREATE: a migration runs CREATE SCHEMA IF NOT EXISTS, and Postgres checks CREATE on the
+    # database before the IF NOT EXISTS short-circuit. PUBLIC keeps the server's defaults.
+    privileges:
+      PUBLIC: [CONNECT, TEMPORARY]
+      umami: [CONNECT]
+      basalt_ui_playground: [CONNECT, CREATE]
+      argo: [CONNECT, CREATE]
+      shutterflow: [CONNECT, CREATE]
+      fpp: [CONNECT, CREATE]
+    extensions:
+      # Umami's migration runs CREATE EXTENSION IF NOT EXISTS pgcrypto and must find it in its schema.
+      pgcrypto: { schema: umami }
+    schemas:
+      public: { owner: pg_database_owner, privileges: { PUBLIC: [USAGE] } }
+      umami: { owner: "${SUPERUSER}", privileges: { umami: [USAGE, CREATE] } }
+      basalt_ui_playground: { owner: "${SUPERUSER}", privileges: { basalt_ui_playground: [USAGE, CREATE] } }
+      argo: { owner: "${SUPERUSER}", privileges: { argo: [USAGE, CREATE] } }
+      shutterflow: { owner: "${SUPERUSER}", privileges: { shutterflow: [USAGE, CREATE] } }
+      fpp: { owner: "${SUPERUSER}", privileges: { fpp: [USAGE, CREATE] } }
+    default_privileges:
+      - { for: "${SUPERUSER}", schema: umami, on: tables, to: umami, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: umami, on: sequences, to: umami, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: basalt_ui_playground, on: tables, to: basalt_ui_playground, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: basalt_ui_playground, on: sequences, to: basalt_ui_playground, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: argo, on: tables, to: argo, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: argo, on: sequences, to: argo, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: shutterflow, on: tables, to: shutterflow, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: shutterflow, on: sequences, to: shutterflow, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: fpp, on: tables, to: fpp, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: fpp, on: sequences, to: fpp, grant: [ALL] }

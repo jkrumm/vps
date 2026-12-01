@@ -129,7 +129,7 @@ RollHook-managed images pull from `rollhook.jkrumm.com/<name>` unless noted (`..
 One-time bring-up: `scripts/setup.sh` (user, SSH hardening, UFW, Docker,
 networks, cron) → Tailscale (`--ssh`, note the IP, never rebind sshd to it) →
 1Password CLI service-account token → verify secrets (below) → `make
-networking-up` → `make fpp-cert-sync` → `make up` → `make postgres-setup` →
+networking-up` → `make fpp-cert-sync` → `make up` → `make pg-apply` (from the mini) →
 `make fpp-mariadb-setup` → Cloudflare tunnel ingress + DNS via the
 `/cloudflare` skill. Full narrated walkthrough, one step at a time, with the
 reasoning behind each: [docs/provisioning.md](docs/provisioning.md).
@@ -208,7 +208,7 @@ walkthrough + provisioning + verification: [docs/image-cdn.md](docs/image-cdn.md
 **shutterflow (share server + CDN)**
 
 All in `op://vps/shutterflow/*` via `apps/shutterflow/.env.tpl` (`make shutterflow-env`); only
-`SHUTTERFLOW_DB_PASSWORD` is also in the root `.env.tpl` (for `make postgres-setup`). Both B2
+`SHUTTERFLOW_DB_PASSWORD` is also in the root `.env.tpl`. Both B2
 keys are name-prefix-restricted to `shutterflow/prod/derivatives/` — they cannot reach `img/`,
 `backups/` or the desktop's `shutterflow/prod/masters/`. No masters key ever lives here.
 
@@ -332,7 +332,7 @@ Three daily backups, all stream to the same `jkrumm` B2 bucket under `backups/vp
 
 Manual triggers: `make backup` (Postgres), `make fpp-backup` (MariaDB). Pg and MariaDB dumps are verified before the Kuma ping.
 
-**Not backed up:** `shutterflow-key-broker-state` (only `purges.json`: closed accounts + grace periods; not rebuildable, a known gap) and `rollhook-data` (deploy history, rebuilt by re-running CI). Postgres roles/globals come from `make postgres-setup`.
+**Not backed up:** `shutterflow-key-broker-state` (only `purges.json`: closed accounts + grace periods; not rebuildable, a known gap) and `rollhook-data` (deploy history, rebuilt by re-running CI). Postgres roles/globals come from `make pg-apply` (`config/postgres/cluster.yaml`).
 Restoring PROD from S3 has **no make target by design** — gated, human-only DR
 tools only (`scripts/restore-pg.sh`, `apps/fpp/scripts/restore-mariadb.sh`),
 full procedure in `docs/disaster-recovery.md`. Dev seeding/DR-drill targets

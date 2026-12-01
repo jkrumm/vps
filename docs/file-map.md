@@ -27,7 +27,8 @@ traefik/traefik.yml           Static config: entrypoints, ACME (DNS-01/Cloudflar
 traefik/dynamic/middlewares.yml  rate-limit, security-headers (-base: entrypoint, -strict: share)
 traefik/acme.json             TLS certs — gitignored, chmod 600, auto-managed by Traefik
 scripts/setup.sh              Server provisioning (user, SSH, sysctl, UFW, Docker, networks, cron, fail2ban)
-scripts/setup-postgres.sh     Idempotent schema/user/grant setup (prod) — run via make postgres-setup
+config/postgres/cluster.yaml  The VPS's Postgres declared: roles, grants, schemas, default privileges — make pg-plan / pg-apply (dotfiles tool)
+scripts/pg-fresh-build.sh     Scratch cluster from that declaration + newest dump must plan in sync (make pg-fresh-build, mini)
 scripts/backup-pg.sh          pg_dump → S3 (verified before the Kuma push ping)
 scripts/backup-email-gateway.sh  SQLite `.backup` snapshots of email-gateway.sqlite + mail.sqlite → tar.gz → S3 `backups/vps/email-gateway/`; optional Kuma push via `EMAIL_GATEWAY_BACKUP_KUMA_PUSH_URL` (not yet in any template)
 scripts/health-pg.sh          SELECT 1 → Uptime Kuma push ping (per-minute liveness)

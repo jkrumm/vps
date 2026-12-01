@@ -72,7 +72,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         basalt-ui-marketing-up basalt-ui-marketing-down basalt-ui-marketing-bootstrap-image \
         jkrumm-com-up jkrumm-com-down jkrumm-com-bootstrap-image \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image \
-        postgres-setup db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
+        pg-plan pg-apply pg-fresh-build pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
         check telemetry-lint deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
@@ -393,12 +393,28 @@ jkrumm-com-down: require-prod ; $(OP_RUN) docker compose -f apps/jkrumm-com/comp
 jkrumm-com-bootstrap-image: require-prod
 	$(OP_RUN) ./apps/jkrumm-com/scripts/bootstrap-image.sh
 
-## Postgres schema/user provisioning — idempotent, prod only. The mini's Postgres (every
-## role, database, schema and grant, incl. `shared` and agent_workflows) is declared in
-## dotfiles config/postgres/cluster.yaml and applied by `make -C ~/SourceRoot/dotfiles pg-apply`.
-postgres-setup:
-	@[ "$(ENV)" = "prod" ] || { echo "postgres-setup is prod only. The mini's Postgres: edit dotfiles config/postgres/cluster.yaml, then make -C ~/SourceRoot/dotfiles pg-apply"; exit 1; }
-	$(OP_RUN) ./scripts/setup-postgres.sh
+## The VPS's Postgres is declared in config/postgres/cluster.yaml and converged by the dotfiles
+## tool over an ssh forward, so these run on the mini or the MacBook (not on the VPS) in either ENV.
+## The mini's own Postgres is dotfiles' declaration (`make -C ~/SourceRoot/dotfiles pg-apply`).
+DOTFILES ?= $(HOME)/SourceRoot/dotfiles
+PG_CLUSTER = bun $(DOTFILES)/scripts/pg-cluster.ts
+PG_CONFIG = $(CURDIR)/config/postgres/cluster.yaml
+
+## What pg-apply would change on the VPS's Postgres (reads only, no secrets shown).
+pg-plan:
+	@$(PG_CLUSTER) plan --config $(PG_CONFIG) $(PG_ARGS)
+
+## Converge the VPS's Postgres onto the declaration (idempotent, never drops; read pg-plan first).
+pg-apply:
+	@$(PG_CLUSTER) apply --config $(PG_CONFIG) $(PG_ARGS)
+
+## Prove the declaration: a scratch cluster here, built from it plus the newest nightly dump, is in sync.
+pg-fresh-build:
+	@DOTFILES=$(DOTFILES) ./scripts/pg-fresh-build.sh
+
+## Internal: the container's address and nothing else; pg-plan runs it on the VPS to forward to it.
+pg-address:
+	@docker inspect -f '{{(index .NetworkSettings.Networks "postgres-net").IPAddress}}' postgres
 
 ## Retired (dev): the `shared` database and argo_agw_ro are declared in dotfiles config/postgres/cluster.yaml.
 db-shared:

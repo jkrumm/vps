@@ -16,7 +16,7 @@
 # spans carry only the tunnel's address, so no per-client peak is known to size one against.
 #
 # Bootstrap order on a fresh server:
-#   1. make postgres-setup                    (creates the shutterflow role + schema)
+#   1. make pg-apply (from the mini)          (creates the shutterflow role + schema)
 #   2. make shutterflow-env                   (materializes apps/shutterflow/.env)
 #   3. make shutterflow-bootstrap-image       (seeds rollhook.jkrumm.com/shutterflow-share)
 #   4. make shutterflow-up                    (genesis start; migrations run on boot)

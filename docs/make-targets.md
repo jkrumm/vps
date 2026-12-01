@@ -28,7 +28,8 @@ make infra-upgrade       # postgres + valkey (run make backup first)
 make fpp-mariadb-upgrade # mariadb only (run make fpp-backup first)
 
 # DB schema/user provisioning — idempotent
-make postgres-setup      # prod only: run after make infra-up, before make monitoring-up (the mini's Postgres: dotfiles config/postgres/cluster.yaml + make -C ~/SourceRoot/dotfiles pg-apply)
+make pg-plan / pg-apply  # the VPS's Postgres vs config/postgres/cluster.yaml, from the mini or MacBook; apply after make infra-up, before make monitoring-up (the mini's own Postgres: make -C ~/SourceRoot/dotfiles pg-apply)
+make pg-fresh-build      # mini: scratch cluster from the declaration + newest dump must plan in sync
 make fpp-mariadb-setup   # run after make fpp-up
 make cron-env-seed       # materialize /etc/vps/*.env for cron jobs from 1Password (re-run after secret rotation)
 

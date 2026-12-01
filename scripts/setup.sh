@@ -410,7 +410,7 @@ log " 6. Start networking:     make networking-up   (issues *.\${DOMAIN} cert vi
 log " 7. Sync TLS cert:        make fpp-cert-sync   (extracts wildcard cert for MariaDB)"
 log " 8. Start all stacks:     make up"
 log "                          (networking → infra → monitoring → fpp in order)"
-log " 9. Provision DBs:        make postgres-setup && make fpp-mariadb-setup"
+log " 9. Provision DBs:        make pg-apply (from the mini), then make fpp-mariadb-setup"
 log "10. DNS A record:         db.free-planning-poker.com → VPS public IP (DNS-only / grey cloud)"
 log "11. Seed cron env:        make cron-env-seed   (pg-health and disk-watch crons stay broken until this runs)"
 log "============================================================"

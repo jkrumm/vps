@@ -2,11 +2,26 @@
 
 All apps share one database (`${POSTGRES_DB}`). Each app gets its own schema and a dedicated user with schema-only access. The superuser can JOIN across schemas natively.
 
+The server's roles, database grants, schemas, extensions and default privileges are declared in
+`config/postgres/cluster.yaml` (format and tool: dotfiles `docs/postgres.md`). `make pg-plan` shows what an apply
+would change, `make pg-apply` converges, both from the mini or the MacBook: they forward over `ssh vps` to the
+container, whose address the deployed checkout prints (`make pg-address`).
+
 Pattern for new apps:
-1. Add `APP_DB_PASSWORD` to 1Password `vps` vault, and the matching `<APP>_DB_PASSWORD` line to `.env.tpl`
-2. Add a setup block to `scripts/setup-postgres.sh` (CREATE SCHEMA + ROLE + GRANTs)
-3. Run `make postgres-setup`
+1. Add the password to the 1Password `vps` vault, and the matching `<APP>_DB_PASSWORD` line to `.env.tpl`
+   (compose reads it); check `secrets-run read op://…` on the mini
+2. In the declaration add a role with that ref, its database privileges (`CONNECT`, plus `CREATE` for a migration
+   that runs `CREATE SCHEMA IF NOT EXISTS`), its schema and two default privileges, as the other apps have
+3. `make pg-plan`, then `make pg-apply`; commit the file
 4. In compose: `DATABASE_URL: postgresql://app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=app`
+
+An apply converges database and schema grants exactly: a grant made by hand is revoked by the next one, so put what
+an app needs into the file. A rotated password reaches the server by `make pg-apply`, once the mini's secrets cache
+holds the new value. Grants on existing tables are data and are not touched: each app role owns its tables.
+
+**Proof.** `make pg-fresh-build` (mini; `BACKUP_FILE=<name>` for an older dump) builds a scratch cluster from the
+declaration, restores the newest nightly dump into it and requires `plan` to say in sync. One drift line is expected
+there: macOS spells the database locale `en_US.UTF-8`.
 
 **Migration journals — own schema, not the shared `drizzle` schema.** drizzle-kit
 (and Prisma) default the migration journal to a single `drizzle` schema owned by

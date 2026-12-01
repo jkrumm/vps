@@ -62,9 +62,9 @@ aws s3 cp "s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/${BACKUP_FILE}" "${TMPFILE}" \
 # Ownership is restored (no --no-owner): each schema-owning role must own its
 # schema, tables and migration journal again (docs/postgres-schema-model.md).
 # Roles are cluster-level and survive dropdb, but on a fresh cluster they must
-# exist BEFORE this runs — `make postgres-setup` first (docs/disaster-recovery.md).
-# --no-privileges: GRANTs are not taken from the dump; `make postgres-setup`
-# re-applies them (idempotent) afterwards.
+# exist BEFORE this runs — `make pg-apply PG_ARGS=--no-schemas` from the mini first
+# (docs/disaster-recovery.md). --no-privileges: GRANTs are not taken from the dump;
+# `make pg-apply` (config/postgres/cluster.yaml) sets them afterwards.
 echo "Restoring into ${POSTGRES_DB}..."
 docker run --rm \
   --network postgres-net \
@@ -78,4 +78,4 @@ docker run --rm \
   "
 
 echo "Restore complete: ${POSTGRES_DB}"
-echo "Next: make postgres-setup (re-applies grants), then check ownership — docs/disaster-recovery.md"
+echo "Next: make pg-apply from the mini (grants), then check ownership — docs/disaster-recovery.md"
