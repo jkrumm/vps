@@ -47,9 +47,9 @@ so nothing can log in over the network as one: a consumer brings a 1Password ref
 `pg_stat_statements` is preloaded and the extension is declared in the apps' database. `compute_query_id` is
 `auto`, `track` is `top` and `track_utility` is `off` (utility statements such as `ALTER ROLE ... PASSWORD` would be
 stored with their literals). The library loads at server start only: after a change `make pg-plan` names it as
-restart pending, and `make pg-restart` (on the server) loads it. Apps answer errors during the restart, so pick a
-quiet hour away from the 03:00 UTC dump and hold the deploy lock. The slowest statements, as the superuser
-(`make shell-postgres`):
+restart pending, and `make pg-restart` (on the server) loads it. Apps answer errors during the restart: take
+`make backup` first, pick a quiet hour away from the 03:00 UTC dump and have no deploy in flight. The slowest
+statements, as the superuser (`make shell-postgres`):
 
 ```sql
 SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time) AS mean_ms, left(query, 120)
@@ -58,7 +58,9 @@ SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time) AS mean_
 
 **Proof.** `make pg-fresh-build` (mini; `BACKUP_FILE=<name>` for an older dump) builds a scratch cluster from the
 declaration, restores the newest nightly dump into it and requires `plan` to say in sync. One drift line is expected
-there: macOS spells the database locale `en_US.UTF-8`.
+there: macOS spells the database locale `en_US.UTF-8`. The dump must be newer than the last declaration change that
+a dump carries (schemas, grants, extensions, default privileges): after such an apply run `make backup` on the server
+or wait for the nightly one.
 
 **Migration journals — own schema, not the shared `drizzle` schema.** drizzle-kit
 (and Prisma) default the migration journal to a single `drizzle` schema owned by

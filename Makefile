@@ -413,8 +413,7 @@ pg-apply:
 pg-ro-grants:
 	@$(VPS_SH) "docker exec -i postgres sh -c 'exec psql -X -q -v ON_ERROR_STOP=1 -U \"\$$POSTGRES_USER\" -d \"\$$POSTGRES_DB\"'" < scripts/pg-ro-grants.sql
 
-## Restart the Postgres container in place (same image) and wait until it is healthy: loads a restart-only
-## setting pg-plan names. Apps that use the server answer errors meanwhile.
+## Restart Postgres in place and wait for healthy (loads a pending setting; apps error meanwhile).
 pg-restart: require-prod
 	docker restart -t 60 postgres
 	@for i in $$(seq 120); do \
