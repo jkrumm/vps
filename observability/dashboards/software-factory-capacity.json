@@ -180,15 +180,6 @@
             "valueExpression": "",
             "where": "ResourceAttributes['service.name'] = 'software-factory'",
             "whereLanguage": "sql"
-          },
-          {
-            "aggFn": "max",
-            "alias": "base cap",
-            "metricName": "factory.seats.cap",
-            "metricType": "gauge",
-            "valueExpression": "",
-            "where": "ResourceAttributes['service.name'] = 'software-factory'",
-            "whereLanguage": "sql"
           }
         ],
         "source": "Metrics"
@@ -196,7 +187,7 @@
       "containerId": "placement",
       "h": 8,
       "id": "6afd5cc5ca2acb2dfa5c24d1",
-      "name": "Seats used vs base cap per account",
+      "name": "Leads per account",
       "w": 12,
       "x": 12,
       "y": 24
