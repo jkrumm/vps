@@ -40,6 +40,10 @@ EMAIL_GATEWAY_ADMIN_PASSWORD=op://vps/email-gateway/ADMIN_PASSWORD
 # /api/* bearer key (emails, stats, submissions); /api 404s when unset.
 EMAIL_GATEWAY_API_KEY=op://vps/email-gateway/API_KEY
 
+# Argo's bearer — read-only: GET /api/topics and /api/topics/:id on the mail host,
+# nothing else. Min 32 chars.
+EMAIL_GATEWAY_ARGO_READ_KEY=op://vps/email-gateway/ARGO_READ_KEY
+
 # GET /sy-serendipity/requests bearer key — read-only feed for the SY Serendipity
 # admin panel (Netlify). Opens nothing else; the route 404s when unset.
 EMAIL_GATEWAY_SY_SERENDIPITY_READ_KEY=op://vps/email-gateway/SY_SERENDIPITY_READ_KEY

@@ -53,6 +53,7 @@ services:
       IMAP_TLS_INSECURE: "true"
       ADMIN_PASSWORD: ${EMAIL_GATEWAY_ADMIN_PASSWORD}
       API_KEY: ${EMAIL_GATEWAY_API_KEY}
+      ARGO_READ_KEY: ${EMAIL_GATEWAY_ARGO_READ_KEY}
       # Host gate for the mail surface (/app, /api, /mcp): answers only on this host.
       MAIL_HOST: mail.${DOMAIN}
       SY_SERENDIPITY_READ_KEY: ${EMAIL_GATEWAY_SY_SERENDIPITY_READ_KEY}
