@@ -27,7 +27,6 @@ import math
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 
@@ -282,6 +281,7 @@ def parse_rows(text):
     return out
 
 
+TABLE_LIMIT = 200  # per database; the query asks for one more, so a truncated read is an error
 # Cumulative counters since the server's statistics were last reset, of tables scanned in the last day.
 # No row of any table is read: pg_stat_user_tables holds counts and names only.
 TABLES_SQL = (
@@ -290,7 +290,7 @@ TABLES_SQL = (
     "(SELECT stats_reset FROM pg_stat_database WHERE datname = current_database()), "
     "(SELECT stats_reset FROM pg_stat_bgwriter), pg_postmaster_start_time())) / 86400) "
     "FROM pg_stat_user_tables WHERE last_seq_scan > now() - INTERVAL '1 day' "
-    f"AND n_live_tup >= {SCAN_MIN_ROWS} ORDER BY seq_scan DESC LIMIT 200;"
+    f"AND n_live_tup >= {SCAN_MIN_ROWS} ORDER BY seq_scan DESC LIMIT {TABLE_LIMIT + 1};"
 )
 DATABASES_SQL = "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY 1 LIMIT 100;"
 READ_ONLY = "PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=30000'"
@@ -309,6 +309,8 @@ def psql(command, sql, what):
 
 
 def table_rows(lines, server, database):
+    if len(lines) > TABLE_LIMIT:
+        raise ProbeError(f"table query hit its limit of {TABLE_LIMIT} rows ({server}): raise TABLE_LIMIT")
     try:
         return [dict(json.loads(line), server=server, database=database) for line in lines]
     except (ValueError, TypeError) as exc:
@@ -340,7 +342,9 @@ def scan_rates(rows, state_path, now):
         state = {}
     for row in rows:
         key = f"{row['server']}:{row['database']}:{row['schema']}.{row['table']}"
-        readings = state.get(key, [])
+        # a reading from before the statistics were reset counts something else
+        reset = now - float(row["days"]) * 86400
+        readings = [r for r in state.get(key, []) if r[0] >= reset]
         if readings and row["scans"] < readings[-1][1]:
             readings = []
         old = [r for r in readings if now - r[0] >= 86400]
@@ -749,9 +753,10 @@ def main(argv=None):
     ap.add_argument("--registry", default=REGISTRY)
     ap.add_argument("--ssh", default=os.environ.get("TELEMETRY_LINT_SSH", "ssh vps"),
                     help="command that reaches the VPS shell (default: ssh vps)")
-    brew = "/opt/homebrew/bin/psql"  # a LaunchAgent's PATH may lack Homebrew
-    ap.add_argument("--psql", default=os.environ.get("TELEMETRY_LINT_PSQL", f"{shutil.which('psql') or brew} -h /tmp"),
-                    help="psql that reaches the mini's Postgres (default: psql -h /tmp)")
+    # the client binaries of the mini's server (PG_DEV_BIN as in scripts/lib-pg-dev.sh): a LaunchAgent's PATH may lack them
+    client = os.path.join(os.environ.get("PG_DEV_BIN", "/opt/homebrew/opt/postgresql@18/bin"), "psql")
+    ap.add_argument("--psql", default=os.environ.get("TELEMETRY_LINT_PSQL", f"{client} -h /tmp"),
+                    help="psql that reaches the mini's Postgres (default: PG_DEV_BIN/psql -h /tmp)")
     ap.add_argument("--scan-state", default=os.path.expanduser("~/.local/state/telemetry-lint/scans.json"),
                     help="where the sequential-scan readings are kept between runs")
     ap.add_argument("--no-drift", action="store_true", help="skip the alert/dashboard drift rule")

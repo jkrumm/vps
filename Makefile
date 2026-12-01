@@ -757,8 +757,8 @@ gen-standard-check:
 telemetry-lint:
 	@$(PY_YAML) scripts/telemetry-lint.py
 
-## The factory's findings probe (project.yaml → hygiene.probes): the same lint, but exit 0 with
-## findings, as the factory reads finding lines only from a probe that succeeded. Unreadable prod: non-zero.
+## The factory's findings probe: the telemetry lint with exit 0 on findings, non-zero if prod is unreadable.
+# The factory (project.yaml → hygiene.probes) reads finding lines only from a probe that succeeded.
 findings:
 	@$(PY_YAML) scripts/telemetry-lint.py --probe
 

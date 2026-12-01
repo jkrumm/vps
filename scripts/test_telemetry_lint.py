@@ -317,6 +317,14 @@ class Standing(unittest.TestCase):
             reset = [table(scans=300, days=0.5)]
             lint.scan_rates(reset, state, NOW + 8 * 86400)
             self.assertEqual(reset[0]["per_day"], 300)
+            # a reset the count has already passed is seen by the statistics' age
+            passed = [table(scans=2000, days=7)]
+            lint.scan_rates(passed, state, NOW + 15 * 86400 + 1)
+            self.assertAlmostEqual(passed[0]["per_day"], 2000 / 7)
+
+    def test_truncated_table_read_is_a_probe_error(self):
+        with self.assertRaises(lint.ProbeError):
+            lint.table_rows(["{}"] * (lint.TABLE_LIMIT + 1), "vps", "")
 
     def test_keys_stay_distinct_and_short(self):
         a, b = lint.finding_key("drift", "observability", "alert A B"), lint.finding_key("drift", "observability", "alert a-b")
