@@ -74,7 +74,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
-        check gen-standard gen-standard-check telemetry-lint deploy verify version logs _deploy-affected sql-postgres \
+        check gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
 ## Show this help (default). Adapts to ENV — dims targets not available in the current env.
@@ -756,6 +756,11 @@ gen-standard-check:
 ## Rules and how to silence one: docs/observability.md → Telemetry lint.
 telemetry-lint:
 	@$(PY_YAML) scripts/telemetry-lint.py
+
+## The factory's findings probe (project.yaml → hygiene.probes): the same lint, but exit 0 with
+## findings, as the factory reads finding lines only from a probe that succeeded. Unreadable prod: non-zero.
+findings:
+	@$(PY_YAML) scripts/telemetry-lint.py --probe
 
 # deploy is the config-apply half of shipping: run it ON THE VPS (ENV=prod)
 # after `git pull`. It dispatches to the app's existing <app>-up target, which

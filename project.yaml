@@ -6,10 +6,11 @@ deploy:
   targets:
     - { name: vps, host: vps, verify: make verify }
   hold: 5m
-# The registry held against what prod ClickHouse received (docs/observability.md → Telemetry lint): read-only, keyless over ssh vps.
+# The registry held against what prod ClickHouse received, plus three standing queries (docs/observability.md → Telemetry lint):
+# read-only, keyless over ssh vps; each finding line files in the repo that owns its subject.
 hygiene:
   probes:
-    - { name: telemetry-lint, target: telemetry-lint }
+    - { name: telemetry-lint, target: findings }
 ship:
   - { via: push }
 signals:

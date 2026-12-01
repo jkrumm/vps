@@ -21,7 +21,8 @@ make weatherorb-up    / make weatherorb-down   # the one static page at weathero
 make imgproxy-up / make imgproxy-down
 make gen-standard             # write the dashboard + 2 alerts of every registry entry marked standard (docs/observability.md → Standard defaults)
 make gen-standard-check       # fail when a committed generated file differs (part of make check)
-make telemetry-lint           # registry vs prod ClickHouse (the factory's hygiene probe, docs/observability.md → Telemetry lint); keyless, read-only; non-zero on findings
+make telemetry-lint           # registry vs prod ClickHouse + standing queries (docs/observability.md → Telemetry lint); mini only, keyless, read-only; non-zero on findings
+make findings                 # the same as the factory's hygiene probe runs it: finding lines, exit 0 with findings
 make edge-cache-status HOST=example.com   # ✓/✗ checklist for the edge-cache pattern (docs/edge-cache.md)
 make edge-cache-apply HOST=example.com    # idempotent provision — DNS, tunnel ingress, Cache Rule; DRY_RUN=1 to preview
 

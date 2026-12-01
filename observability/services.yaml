@@ -19,16 +19,18 @@
 #   status     active (default) | retired (no longer deployed; kept until its rows age out)
 #   standard   basalt-server: the service emits that package's names (server spans `{METHOD} {route template}`, the
 #              `process.uptime` gauge), so `make gen-standard` writes its dashboard and two alerts and the lint's
-#              `standard-names` rule holds it to them (docs/observability.md → "Standard defaults"). Mark a
+#              `standard-names`, `route-name` and `uptime` rules hold it to them (docs/observability.md → "Standard defaults"). Mark a
 #              service only once it emits them; `name`, `namespace` and `repo` must be lowercase words joined by `-`.
 #   notes      the open gap against the contract, or what is not obvious
 #   expected   which `signals` must not go silent for 24 h: all (default) | [traces, logs, ...] | none
 #              (intermittent emitters, and services that by design emit nothing: `signals: []`)
-#   budget     rows per day per signal, across every host (traces | logs | metrics: seeded 2026-11-17 at 3x the 7-day
-#              average, floor 100) and untraced_logs, the largest share (0-1) of logs without a TraceId.
-#              A key left out is no check.
+#   budget     ceilings a person sets: rows per day per signal, across every host (traces | logs | metrics) and
+#              untraced_logs, the largest share (0-1) of logs without a TraceId. A figure above its ceiling is a
+#              finding. A key left out is no check. First values: 3x the 7-day average, floor 100 (--seed-budgets).
 #   ignore     {<rule>: <reason>} silences one lint rule for this service; the reason is required.
 #              Rule names: docs/observability.md → "Telemetry lint".
+#
+# `postgres` (end of file) names the owners of Postgres schemas and databases for the seq-scan query.
 #
 # service.version (short git SHA) and the non-empty log Body apply to every active entry; a
 # violation known at seeding time is named in `notes`.
@@ -91,3 +93,13 @@ services:
   - { name: weatherorb-worker-ingest, namespace: weatherorb, host: mini, env: prod, repo: weatherorb, signals: [traces, logs, metrics], status: retired, notes: "V1; last seen 2026-11-13." }
   - { name: weatherorb-worker-round, namespace: weatherorb, host: mini, env: prod, repo: weatherorb, signals: [traces, logs, metrics], status: retired, notes: "V1; last seen 2026-11-13." }
   - { name: weatherorb-watchdog, namespace: weatherorb, host: mini, env: prod, repo: weatherorb, signals: [traces, logs, metrics], status: retired, notes: "V1; last seen 2026-11-13." }
+
+# Owners of a schema (or a mini database) that no service entry above names, for the seq-scan rule; an unmatched
+# one files in vps. Silence one table with `ignore: { "<vps|mini>:<database.>schema.table": <reason> }`.
+postgres:
+  owners:
+    factory: software-factory
+    factory_legacy: software-factory
+    usage: usage-tracker
+    modelpick: modelpick
+    basalt_reference: basalt-server

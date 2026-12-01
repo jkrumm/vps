@@ -77,5 +77,5 @@ README.md → Secrets           All secret variable names with setup instruction
 Makefile                      Operational shortcuts (`PIN_SH`/`pin_all` = the one image-pin helper every RollHook `<app>-up` uses)
 .github/workflows/ci.yml      CI: `make check` on every push/PR
 scripts/lint-compose.py       Compose-invariants linter (part of `make check`)
-scripts/telemetry-lint.py     Telemetry registry vs prod ClickHouse + alert/dashboard drift (make telemetry-lint; rules unit-tested in test_telemetry_lint.py, part of `make check`)
+scripts/telemetry-lint.py     Telemetry registry vs prod ClickHouse, alert/dashboard drift and three standing queries; prints factory finding lines (make telemetry-lint / findings; rules unit-tested in test_telemetry_lint.py, part of `make check`)
 ```

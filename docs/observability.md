@@ -106,37 +106,71 @@ the attributes (see Verification commands); an SDK that ignores the variable fai
 ## Telemetry lint
 
 `make telemetry-lint` holds the registry (`observability/services.yaml`) and the contract above against what prod
-ClickHouse actually received. The factory runs it as the project's hygiene probe (`project.yaml` →
-`hygiene.probes`): any finding is a red probe, and the weekly pass files it as an Issue on the repo that owns the
-service.
+ClickHouse actually received, and runs three standing queries. It is the factory's one findings probe
+(`project.yaml` → `hygiene.probes`, target `make findings`): each finding files in the repo that owns its subject.
 
-- **Reads.** Four read-only queries through `ssh vps` → `docker exec clickstack clickhouse-client` (Tailscale SSH, no
-  1Password prompt on the mini). Each has a `LIMIT` and a time filter on the partition column (`TimestampTime` for
-  `otel_logs` and `hyperdx_sessions`, `Timestamp` for `otel_traces`, `TimeUnix` for `otel_metrics_*`): 7 days for
-  existence and silence, 24 hours for attributes, bodies, volume and the standard names.
-  The drift rule reads the HyperDX REST API with the agent key from `secrets-run` (offline cache) or `HYPERDX_PROD_ACCESS_KEY`. `TELEMETRY_LINT_SSH` replaces `ssh vps`.
-- **Exit.** 0 clean; non-zero with one line per finding (rule, service, measured value, owning repo) and a summary table.
-  The script itself exits 1 on findings and 2 when prod could not be read (a probe error, not a verdict); through
-  `make` both show as 2.
+- **Reads.** ClickHouse through `ssh vps` → `docker exec clickstack clickhouse-client` (Tailscale SSH, no 1Password
+  prompt on the mini): each query has a `LIMIT` and a time filter on the partition column (`TimestampTime` for
+  `otel_logs` and `hyperdx_sessions`, `Timestamp` for `otel_traces`, `TimeUnix` for `otel_metrics_*`). 7 days for
+  existence, silence and a version's first appearance, 24 hours for the rest (the standard names included), 10 minutes
+  for the `uptime` rule.
+  `pg_stat_user_tables` in a read-only session on the VPS container (same ssh) and on every database of the mini's
+  server over its socket, so the lint runs on the mini (`TELEMETRY_LINT_PSQL` replaces `psql -h /tmp`). The drift rule
+  reads the HyperDX REST API with the agent key from `secrets-run` (offline cache) or `HYPERDX_PROD_ACCESS_KEY`.
+  `TELEMETRY_LINT_SSH` replaces `ssh vps`. Counts and names only: no row of a table, no log body, no query text, and
+  a path segment that looks like a value is printed as `{value}`.
+- **Output.** One line per finding in the factory's format (software-factory `docs/hygiene.md`, "A probe that finds
+  many things"), then the skipped findings with their reasons and a summary table:
+
+  ```
+  FACTORY-FINDING {"key":"volume.<service>.traces","repo":"<repo>","figure":{"value":9394,"unit":"rows/24h"},"fixed":{"op":"<=","value":3000},"evidence":"volume <service>: 9394 traces rows in 24 h, ceiling 3000/day"}
+  ```
+
+  The key is `<rule>.<service>[.<subject>]` (`seq-scan.<server>.<table>`), stable between runs; the repo is the registry's
+  `repo`, and `vps` for a service with none. A finding heals when a later run no longer prints it.
+- **Exit.** The script exits 0 clean, 1 on findings, 2 when prod could not be read (a probe error, not a verdict: no
+  finding line is printed). `make telemetry-lint` shows 1 and 2 as a failed recipe. `make findings` (`--probe`) exits
+  0 on findings, because the factory reads finding lines only from a probe that succeeded.
+- **Cap.** The factory files at most 3 probe findings per weekly pass; the rest wait, so a large first run spreads
+  over weeks.
 - **Not Weaver.** OpenTelemetry Weaver (`registry check`, `live-check`) was considered and left out: at about 30
   services a SQL lint against live data covers the need without a schema toolchain.
 
-| Rule | Finding when (last 24 h unless stated) |
-|-|-|
-| `unregistered` | a `service.name` emitted in 7 days that is not in the registry (add it in the change that makes it emit) |
-| `silent` | a signal the registry expects has no rows for more than 24 h (or none in 7 d) |
-| `environment` | `deployment.environment.name` is missing, not `prod`/`dev`, or differs from the registry's `env` |
-| `namespace` | `service.namespace` is missing |
-| `version` | `service.version` is missing or `local`, `dev`, `unknown`, `latest`, `0.0.0`, on a `prod` service |
-| `host` | `host.name` is missing or a 12–64 character hex string (a container ID); skipped for registry `host: client` |
-| `body-empty` | more than 1 % of a service's log records have an empty `Body` |
-| `untraced-logs` | the share of logs without a `TraceId` is above `budget.untraced_logs` |
-| `volume` | rows in 24 h of a signal are above `budget.<signal>` |
-| `standard-names` | a service marked `standard: basalt-server` has no server span named `{METHOD} {route}` (equal to its `http.request.method` and `http.route`), or no `process.uptime` gauge ("Standard defaults") |
-| `drift` | an alert or dashboard exists in prod but not in `observability/`, or the reverse (names compared; those tagged for another repo, `weatherorb` and `agw`, are left out as in `hyperdx-export`). Fix with `make hyperdx-export` or `make hyperdx-apply`, so it has no registry switch |
+| Rule | Finding when (last 24 h unless stated) | Fixed when |
+|-|-|-|
+| `unregistered` | a `service.name` emitted in 7 days that is not in the registry (add it in the change that makes it emit) | 0 rows in 7 d |
+| `silent` | a signal the registry expects has no rows for more than 24 h (or none in 7 d) | newest row ≤ 24 h old |
+| `environment` | `deployment.environment.name` is missing, not `prod`/`dev`, or differs from the registry's `env` | 0 rows |
+| `namespace` | `service.namespace` is missing | 0 rows |
+| `version` | `service.version` is missing or `local`, `dev`, `unknown`, `latest`, `0.0.0`, on a `prod` service | 0 rows |
+| `host` | `host.name` is missing or a 12–64 character hex string (a container ID); skipped for registry `host: client` | 0 rows |
+| `body-empty` | more than 1 % of a service's log records have an empty `Body` | share ≤ 1 % |
+| `untraced-logs` | the share of logs without a `TraceId` is above `budget.untraced_logs` | share ≤ ceiling |
+| `volume` | rows in 24 h of a signal are above `budget.<signal>` | rows ≤ ceiling |
+| `standard-names` | a service marked `standard: basalt-server` has no server span named `{METHOD} {route}` (equal to its `http.request.method` and `http.route`), or no `process.uptime` gauge ("Standard defaults") | ≥ 1 of each |
+| `drift` | an alert or dashboard exists in prod but not in `observability/`, or the reverse (names compared; those tagged for another repo, `weatherorb` and `agw`, are left out as in `hyperdx-export`). Fix with `make hyperdx-export` or `make hyperdx-apply`, so it has no registry switch | 0 |
+| `route-name` | a server span of a `standard: basalt-server` service is not named `{METHOD} {route template}` (the template of `http.route` where set), or holds a raw value (number, UUID, long token, query string). A method alone is accepted for an unmatched request (404, 405) | 0 spans |
+| `uptime` | a `standard: basalt-server` service has no `process.uptime` sample in the last 10 minutes | ≥ 1 sample |
+| `error-class` | standing query, below | 0 spans |
+| `seq-scan` | standing query, below | ≤ 100 scans a day |
+| `route-share` | standing query, below | share ≤ 0.5 |
 
 Retired registry entries are skipped by every rule. A violation shows for up to 24 h after its fix shipped, until the old rows
 leave the window.
+
+### Standing queries
+
+- **`error-class`**: spans with status `Error` in the last 24 h that did not start in the 30 minutes after any
+  `service.version` of their service first appeared (a deploy). The class is the exception type, else the HTTP status,
+  gRPC status or `error.type`. One finding per service: the count, the three largest classes and one span name.
+- **`seq-scan`**: a table of at least 1,000 rows, scanned in the last day, whose sequential scans read 500 rows or more
+  on average and run more than **100 times a day**. The rate is measured against this host's newest reading at least a
+  day old (`~/.local/state/telemetry-lint/scans.json`), so a fixed table drops out within two weekly passes; without a
+  reading it is the average since the server's statistics were reset. The owner is the database's or schema's product:
+  `postgres.owners` in the registry, else a service of that name; no match is `vps`.
+- **`route-share`**: one route holds more than half of a service's server spans in 24 h, for a service with at least
+  100 of them (health checks are not traced, so a dominant route is real work or a poll). A span name without a path
+  (a proxy's `GET`) names no route.
 
 ### Silencing a rule
 
@@ -144,13 +178,15 @@ Never edit the script. Say it in the service's registry entry:
 
 | Field | Effect |
 |-|-|
-| `ignore: { <rule>: "<reason>" }` | that rule stays quiet for that service; the reason is required (a test checks the rule name and that a reason exists) |
+| `ignore: { <rule>: "<reason>" }` | that rule stays quiet for that service and the run prints `skipped …` with the reason; the reason is required (a test checks the rule name and that a reason exists) |
+| `postgres: { ignore: { "<vps\|mini>:<database.>schema.table": "<reason>" } }` | the same for one table of `seq-scan` (the VPS server has no database part) |
 | `expected: none` or `expected: [logs]` | which `signals` must not go silent; `none` for intermittent emitters (a job that logs once per deploy) and for services that by design emit nothing (`signals: []`) |
-| `budget: { traces, logs, metrics, untraced_logs }` | rows per day per signal, and the largest untraced share (0–1). A key left out is no check, so a new service is unchecked until it has one |
+| `budget: { traces, logs, metrics, untraced_logs }` | the ceilings: rows per day per signal, and the largest untraced share (0–1). A key left out is no check, so a new service is unchecked until it has one |
 
-Budgets were seeded on 2026-11-17 at 3× the 7-day daily average with a floor of 100 rows (`host-agent` and `host-probe`, deployed 2026-11-14, from the 24 h rate). `python3 scripts/telemetry-lint.py
---seed-budgets` prints the same numbers from live data for a new service. A budget that a real, wanted growth exceeds is
-raised in the same change that causes the growth.
+A ceiling is a number a person sets in the registry. The first ones were set on 2026-11-17 at 3× the 7-day daily average
+with a floor of 100 rows (`host-agent` and `host-probe`, deployed 2026-11-14, from the 24 h rate). `python3 scripts/telemetry-lint.py
+--seed-budgets` prints the same numbers from live data as a starting point for a new service. A ceiling that a real,
+wanted growth exceeds is raised in the same change that causes the growth.
 
 ## Standard defaults
 

@@ -1,7 +1,11 @@
 """Unit tests for scripts/telemetry-lint.py: rules over a synthetic snapshot, no ClickHouse."""
 
+import contextlib
 import importlib.util
+import io
+import json
 import os
+import re
 import tempfile
 import unittest
 
@@ -161,6 +165,213 @@ class Parse(unittest.TestCase):
 
     def test_owned_elsewhere_tags_come_from_hyperdx_sync(self):
         self.assertEqual(lint.owned_elsewhere_tags(), {"weatherorb", "agw"})
+
+
+FIXTURE = """
+services:
+  - { name: std-api, namespace: std, host: vps, env: prod, repo: std-repo, signals: [traces], standard: basalt-server }
+  - { name: plain-api, namespace: plain, host: vps, env: prod, repo: plain-repo, signals: [traces] }
+postgres:
+  owners: { ledger: ledger-repo }
+"""
+
+
+def fixture():
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml") as f:
+        f.write(FIXTURE)
+        f.flush()
+        return lint.load_registry(f.name), lint.load_postgres(f.name)
+
+
+def span(name, route="", method="GET", status="200", rows=1, service="std-api"):
+    return {"service": service, "name": name, "route": route, "method": method, "status": status, "rows": rows}
+
+
+def table(**kw):
+    base = {"server": "vps", "database": "", "schema": "plain", "table": "orders", "scans": 5000, "read": 5_000_000,
+            "rows": 2000, "days": 10}
+    base.update(kw)
+    return base
+
+
+# JSONEachRow as ClickHouse answers the standing queries (64-bit counts quoted).
+RECORDED = "\n".join([
+    '{"q":"names","service":"std-api","name":"GET /orders/4711","route":"","method":"GET","status":"200","rows":"9"}',
+    '{"q":"uptime","service":"plain-api","rows":"3"}',
+    '{"q":"errors","service":"plain-api","class":"TimeoutError","name":"GET https://x.test/a","rows":"12"}',
+    '{"q":"errors","service":"plain-api","class":"HTTP 502","name":"GET /o","rows":"3"}',
+    '{"q":"routes","service":"plain-api","total":"1000","route":"GET /orders","rows":"700"}',
+]) + "\n"
+
+
+def findings(snap, skipped=None, registry=None, postgres=None):
+    reg, pg = fixture()
+    full = {"activity": [], "attrs": [], "logs": [], **snap}
+    return lint.evaluate(registry or reg, full, NOW, None, postgres or pg, skipped)
+
+
+def of(rule, found):
+    return [f for f in found if f.rule == rule]
+
+
+def parsed(finding):
+    """The finding line as the factory's contract reads it (software-factory docs/hygiene.md)."""
+    line = finding.line()
+    assert line.startswith("FACTORY-FINDING "), line
+    body = json.loads(line[len("FACTORY-FINDING "):])
+    assert set(body) == {"key", "repo", "figure", "fixed", "evidence"}, body
+    assert re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", body["key"]), body["key"]
+    assert body["repo"] and 0 < len(body["evidence"]) <= 240
+    assert set(body["figure"]) == {"value", "unit"} and 0 < len(body["figure"]["unit"]) <= 16
+    value, op, bound = body["figure"]["value"], body["fixed"]["op"], body["fixed"]["value"]
+    met = {"<": value < bound, "<=": value <= bound, ">": value > bound, ">=": value >= bound}[op]
+    assert not met, f"a printed finding must not meet its fixed value: {body}"
+    return body
+
+
+def figure(finding):
+    body = parsed(finding)
+    return body["repo"], body["figure"]["value"], body["fixed"]["op"], body["fixed"]["value"]
+
+
+class Standing(unittest.TestCase):
+    def snapshot(self, **extra):
+        return {**lint.parse_rows(RECORDED), **extra}
+
+    def test_standard_rules_do_nothing_without_the_marker(self):
+        registry, _ = fixture()
+        del registry["std-api"]["standard"]
+        found = findings(self.snapshot(), registry=registry)
+        self.assertEqual(of("route-name", found) + of("uptime", found), [])
+        self.assertEqual(lint.standard_services(registry), [])
+        self.assertEqual(len(lint.build_queries()), len(lint.build_queries(["std-api"])) - 2)
+
+    def test_route_name(self):
+        found = of("route-name", findings(self.snapshot()))
+        self.assertEqual([figure(f) for f in found], [("std-repo", 9, "<=", 0)])
+        self.assertIn("'GET /orders/{value}'", found[0].measured)
+        self.assertNotIn("4711", found[0].line())
+        for good in (span("GET /orders/:id", "/orders/:id"), span("POST /orders", "/orders", "POST"),
+                     span("GET", status="404"), span("GET /v1/x-y")):
+            self.assertIsNone(lint.bad_span_name(good), good)
+        for bad in (span("GET"), span("orders.list"), span("GET /orders?id=1"), span("GET /a", "/b"),
+                    span("GET /s/3f2b8c1d9e0a4b6c8d7e"), span("GET /u/someone@example.com")):
+            self.assertIsNotNone(lint.bad_span_name(bad), bad)
+        self.assertEqual(lint.mask("GET /s/abcDEF0123456789abcDEF01?t=1"), "GET /s/{value}")
+
+    def test_uptime(self):
+        found = of("uptime", findings(self.snapshot()))
+        self.assertEqual([(f.service, figure(f)) for f in found], [("std-api", ("std-repo", 0, ">=", 1))])
+        beating = self.snapshot(uptime=[{"service": "std-api", "rows": 10}])
+        self.assertEqual(of("uptime", findings(beating)), [])
+
+    def test_error_class(self):
+        found = of("error-class", findings(self.snapshot()))
+        self.assertEqual([figure(f) for f in found], [("plain-repo", 15, "<=", 0)])
+        self.assertIn("'TimeoutError' x 12", found[0].measured)
+        stranger = {"errors": [{"service": "nobody", "class": "E", "name": "n", "rows": 1}]}
+        self.assertEqual(of("error-class", findings(stranger))[0].repo, "vps")
+
+    def test_route_share(self):
+        found = of("route-share", findings(self.snapshot()))
+        self.assertEqual([figure(f) for f in found], [("plain-repo", 0.7, "<=", 0.5)])
+        for total, route, rows in ((1000, "GET /orders", 500), (99, "GET /orders", 99), (1000, "POST", 900)):
+            row = {"service": "plain-api", "total": total, "route": route, "rows": rows}
+            self.assertEqual(of("route-share", findings({"routes": [row]})), [], row)
+
+    def test_seq_scan_owners_and_thresholds(self):
+        rows = [table(per_day=500.0, window="w"),
+                table(server="mini", database="shared", schema="ledger", table="Records", per_day=101.0, window="w"),
+                table(server="mini", database="other", schema="other", per_day=200.0, window="w"),
+                table(table="quiet", per_day=100.0, window="w"),
+                table(table="small", rows=999, per_day=500.0, window="w"),
+                table(table="indexed", read=5000, per_day=500.0, window="w")]
+        found = findings({"tables": rows})
+        self.assertEqual([figure(f) for f in of("seq-scan", found)],
+                         [("plain-repo", 500.0, "<=", 100), ("ledger-repo", 101.0, "<=", 100), ("vps", 200.0, "<=", 100)])
+        self.assertEqual(len({f.key for f in found}), len(found))
+        self.assertEqual(of("seq-scan", found)[0].key, "seq-scan.vps.plain.orders")
+
+    def test_ignore_skips_with_its_reason(self):
+        registry, postgres = fixture()
+        registry["plain-api"]["ignore"] = {"error-class": "known upstream", "seq-scan": "tiny"}
+        postgres["ignore"] = {"mini:other.other.orders": "report table"}
+        skipped = []
+        rows = [table(per_day=500.0, window="w"),
+                table(server="mini", database="other", schema="other", per_day=500.0, window="w")]
+        found = findings(self.snapshot(tables=rows), skipped, registry, postgres)
+        self.assertEqual(of("error-class", found) + of("seq-scan", found), [])
+        self.assertEqual(skipped, ["skipped error-class plain-api: known upstream",
+                                   "skipped seq-scan vps:plain.orders: tiny",
+                                   "skipped seq-scan mini:other.other.orders: report table"])
+
+    def test_scan_rates_use_the_reading_a_day_old(self):
+        with tempfile.TemporaryDirectory() as d:
+            state = os.path.join(d, "s", "scans.json")
+            first = [table(scans=5000, days=10)]
+            lint.scan_rates(first, state, NOW)
+            self.assertEqual(first[0]["per_day"], 500)
+            week = [table(scans=5070, days=17)]
+            lint.scan_rates(week, state, NOW + 7 * 86400)
+            self.assertAlmostEqual(week[0]["per_day"], 10)
+            reset = [table(scans=300, days=0.5)]
+            lint.scan_rates(reset, state, NOW + 8 * 86400)
+            self.assertEqual(reset[0]["per_day"], 300)
+
+    def test_keys_stay_distinct_and_short(self):
+        a, b = lint.finding_key("drift", "observability", "alert A B"), lint.finding_key("drift", "observability", "alert a-b")
+        self.assertNotEqual(a, b)
+        long = [lint.finding_key("seq-scan", "mini", "x" * 80 + end) for end in "ab"]
+        self.assertEqual((len(set(long)), max(map(len, long))), (2, 64))
+
+    def test_volume_carries_figure_ceiling_and_window(self):
+        found = run([entry(budget={"traces": 1000})], [act(rows24h=1001), act(signal="logs")])
+        self.assertEqual(figure(found[0]), ("owner", 1001, "<=", 1000))
+        self.assertIn("24 h", found[0].measured)
+
+    def test_every_old_rule_prints_a_contract_line(self):
+        found = run([entry(budget={"traces": 1, "untraced_logs": 0.1}), entry("gone")],
+                    [act(last=NOW - 30 * 3600), act(service="stranger"), act("gone", last=NOW - 60)],
+                    [attr(env="", ns="", version="local", host=""), attr(env="dev")],
+                    [{"service": "svc", "total": 100, "empty_body": 50, "untraced": 60}], (({"A"}, set()), (set(), {"b c"})))
+        self.assertEqual({f.rule for f in found}, set(lint.RULES[:9]) | {"drift"})
+        marked = run([entry(standard="basalt-server")], [act(), act(signal="logs")])
+        self.assertEqual(sorted(parsed(f)["key"] for f in marked if f.rule == "standard-names"),
+                         ["standard-names.svc.gauge", "standard-names.svc.spans"])
+        self.assertEqual(len({parsed(f)["key"] for f in found}), len(found))
+
+
+class Exit(unittest.TestCase):
+    def main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = lint.main(list(args))
+        return code, out.getvalue()
+
+    def test_unreadable_prod_is_exit_2_and_no_finding(self):
+        for extra in ((), ("--probe",)):
+            code, out = self.main("--ssh", "false", "--no-drift", *extra)
+            self.assertEqual((code, out), (2, ""))
+
+    def test_unreadable_postgres_is_exit_2_and_no_finding(self):
+        # ssh answers ClickHouse with nothing; the mini's psql fails
+        code, out = self.main("--ssh", "sh -c 'cat >/dev/null'", "--psql", "false", "--no-drift")
+        self.assertEqual((code, out), (2, ""))
+
+    def test_clean_exits_0_without_a_finding_line_and_probe_exits_0_with_them(self):
+        with tempfile.TemporaryDirectory() as d:
+            registry = os.path.join(d, "services.yaml")
+            with open(registry, "w") as f:
+                f.write("services: []\n")
+            empty = ("--registry", registry, "--ssh", "sh -c 'cat >/dev/null'", "--psql", "true", "--no-drift",
+                     "--scan-state", os.path.join(d, "scans.json"))
+            code, out = self.main(*empty)
+            self.assertEqual((code, "FACTORY-FINDING" in out), (0, False))
+            with open(registry, "w") as f:
+                f.write(FIXTURE)
+            for extra, want in (((), 1), (("--probe",), 0)):
+                code, out = self.main(*empty, *extra)
+                self.assertEqual((code, "FACTORY-FINDING" in out), (want, True))
 
 
 class Registry(unittest.TestCase):
