@@ -135,13 +135,14 @@ SESSIONS = ("hyperdx_sessions", "sessions", "TimestampTime")
 
 # Row limits of the queries; they ask for one more, so a truncated result is an error, not a quiet gap.
 LIMITS = {"activity": 2000, "attrs": 20000, "logs": 2000, "standard": 2000, "errors": 2000, "routes": 2000,
-          "uptime": 2000, "names": 5000}
+          "uptime": 2000, "names": 40000}  # names: NAMES_PER_SERVICE rows for up to 200 standard services
 # Span names per service the route-name query returns, most frequent first: a service with raw paths has
 # thousands, and its count is then a lower bound rather than a failed run.
 NAMES_PER_SERVICE = 200
 
 # What a `standard: basalt-server` service emits: server spans named `{METHOD} {route template}` with the two
-# attributes of that name, and the uptime gauge.
+# attributes of that name, and the uptime gauge. standard-names asks for one such span (STANDARD_SPAN);
+# route-name judges every other server span (bad_span_name).
 STANDARD = "basalt-server"
 UPTIME_METRIC = "process.uptime"
 STANDARD_SPAN = (

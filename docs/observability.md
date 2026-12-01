@@ -115,7 +115,7 @@ ClickHouse actually received, and runs three standing queries. It is the factory
   existence, silence and a version's first appearance, 24 hours for the rest (the standard names included), 10 minutes
   for the `uptime` rule.
   `pg_stat_user_tables` in a read-only session on the VPS container (same ssh) and on every database of the mini's
-  server over its socket, so the lint runs on the mini (`TELEMETRY_LINT_PSQL` replaces `psql -h /tmp`). The drift rule
+  server over its socket, so the lint runs on the mini (`PG_DEV_BIN`'s `psql -h /tmp`; `TELEMETRY_LINT_PSQL` replaces it). The drift rule
   reads the HyperDX REST API with the agent key from `secrets-run` (offline cache) or `HYPERDX_PROD_ACCESS_KEY`.
   `TELEMETRY_LINT_SSH` replaces `ssh vps`. Counts and names only: no row of a table, no log body, no query text, and
   a path segment that looks like a value is printed as `{value}`.
