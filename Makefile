@@ -72,7 +72,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         basalt-ui-marketing-up basalt-ui-marketing-down basalt-ui-marketing-bootstrap-image \
         jkrumm-com-up jkrumm-com-down jkrumm-com-bootstrap-image \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image \
-        pg-plan pg-apply pg-fresh-build pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
+        pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
         check telemetry-lint deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
@@ -407,6 +407,24 @@ pg-plan:
 ## Converge the VPS's Postgres onto the declaration (idempotent, never drops; read pg-plan first).
 pg-apply:
 	@$(PG_CLUSTER) apply --config $(PG_CONFIG) $(PG_ARGS)
+
+## Give each <schema>_ro role SELECT on the tables and sequences that already exist (idempotent).
+## New ones come with the default privileges; run after pg-apply added a role or after a restore.
+pg-ro-grants:
+	@$(VPS_SH) "docker exec -i postgres sh -c 'exec psql -X -q -v ON_ERROR_STOP=1 -U \"\$$POSTGRES_USER\" -d \"\$$POSTGRES_DB\"'" < scripts/pg-ro-grants.sql
+
+## Restart the Postgres container in place (same image) and wait until it is healthy: loads a restart-only
+## setting pg-plan names. Apps that use the server answer errors meanwhile.
+pg-restart: require-prod
+	docker restart -t 60 postgres
+	@for i in $$(seq 120); do \
+	  if [ "$$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ] \
+	    && docker exec postgres sh -c 'pg_isready -q -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'; then \
+	    echo "✓ postgres: healthy"; exit 0; \
+	  fi; \
+	  sleep 1; \
+	done; \
+	echo "✗ postgres: not healthy after 120 s"; docker logs --tail=50 postgres; exit 1
 
 ## Prove the declaration: a scratch cluster here, built from it plus the newest nightly dump, is in sync.
 pg-fresh-build:

@@ -11,13 +11,50 @@ Pattern for new apps:
 1. Add the password to the 1Password `vps` vault, and the matching `<APP>_DB_PASSWORD` line to `.env.tpl`
    (compose reads it); check `secrets-run read op://…` on the mini
 2. In the declaration add a role with that ref, its database privileges (`CONNECT`, plus `CREATE` for a migration
-   that runs `CREATE SCHEMA IF NOT EXISTS`), its schema and two default privileges, as the other apps have
+   that runs `CREATE SCHEMA IF NOT EXISTS`), its schema, two default privileges and its `role_settings`, plus a
+   `<app>_ro` role (`password: none`) with `CONNECT`, `USAGE` and two default privileges, as the other apps have
 3. `make pg-plan`, then `make pg-apply`; commit the file
 4. In compose: `DATABASE_URL: postgresql://app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=app`
 
 An apply converges database and schema grants exactly: a grant made by hand is revoked by the next one, so put what
 an app needs into the file. A rotated password reaches the server by `make pg-apply`, once the mini's secrets cache
 holds the new value. Grants on existing tables are data and are not touched: each app role owns its tables.
+
+## Role timeouts
+
+`role_settings` gives every app role `statement_timeout` 30 s and `idle_in_transaction_session_timeout` 60 s, so a
+client that sets none is still bounded. They are defaults, not a cap: a startup parameter or `SET` wins, and `pg_dump`
+sets both to 0 itself. They apply to sessions opened after the apply. The superuser (backups, apply) has none.
+
+Sized from what the server held when they were set (2026-12): a database under 40 MB, no HTTP request of an
+instrumented app slower than 4 s, and the poker API already gives up on a statement after 10 s. No statement
+statistics existed yet, so check `pg_stat_statements` before raising or lowering a value.
+
+The settings are per database (`ALTER ROLE ... IN DATABASE`), so `pg_roles.rolconfig` stays empty; read them with
+`SELECT setrole::regrole, setconfig FROM pg_db_role_setting WHERE setrole <> 0;`.
+
+## Read-only roles
+
+Each schema has a `<schema>_ro` role: `CONNECT`, `USAGE` on the schema and `SELECT` on its tables and sequences.
+New objects get it from the default privileges (for what the app role creates); tables that already existed, and
+every table after a restore taken without privileges, get it from `make pg-ro-grants`. The roles have no password,
+so nothing can log in over the network as one: a consumer brings a 1Password ref first. As the superuser,
+`SET ROLE <schema>_ro` shows what such a login could do. Like every role here it may create temporary tables
+(`PUBLIC` keeps `TEMPORARY`).
+
+## Statement statistics
+
+`pg_stat_statements` is preloaded and the extension is declared in the apps' database. `compute_query_id` is
+`auto`, `track` is `top` and `track_utility` is `off` (utility statements such as `ALTER ROLE ... PASSWORD` would be
+stored with their literals). The library loads at server start only: after a change `make pg-plan` names it as
+restart pending, and `make pg-restart` (on the server) loads it. Apps answer errors during the restart, so pick a
+quiet hour away from the 03:00 UTC dump and hold the deploy lock. The slowest statements, as the superuser
+(`make shell-postgres`):
+
+```sql
+SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time) AS mean_ms, left(query, 120)
+  FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;
+```
 
 **Proof.** `make pg-fresh-build` (mini; `BACKUP_FILE=<name>` for an older dump) builds a scratch cluster from the
 declaration, restores the newest nightly dump into it and requires `plan` to say in sync. One drift line is expected

@@ -28,6 +28,7 @@ traefik/dynamic/middlewares.yml  rate-limit, security-headers (-base: entrypoint
 traefik/acme.json             TLS certs — gitignored, chmod 600, auto-managed by Traefik
 scripts/setup.sh              Server provisioning (user, SSH, sysctl, UFW, Docker, networks, cron, fail2ban)
 config/postgres/cluster.yaml  The VPS's Postgres declared: roles, grants, schemas, default privileges — make pg-plan / pg-apply (dotfiles tool)
+scripts/pg-ro-grants.sql      SELECT for the <schema>_ro roles on existing tables and sequences (make pg-ro-grants)
 scripts/pg-fresh-build.sh     Scratch cluster from that declaration + newest dump must plan in sync (make pg-fresh-build, mini)
 scripts/backup-pg.sh          pg_dump → S3 (verified before the Kuma push ping)
 scripts/backup-email-gateway.sh  SQLite `.backup` snapshots of email-gateway.sqlite + mail.sqlite → tar.gz → S3 `backups/vps/email-gateway/`; optional Kuma push via `EMAIL_GATEWAY_BACKUP_KUMA_PUSH_URL` (not yet in any template)

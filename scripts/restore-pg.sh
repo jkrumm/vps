@@ -78,4 +78,4 @@ docker run --rm \
   "
 
 echo "Restore complete: ${POSTGRES_DB}"
-echo "Next: make pg-apply from the mini (grants), then check ownership — docs/disaster-recovery.md"
+echo "Next: make pg-apply and make pg-ro-grants from the mini (grants), then check ownership — docs/disaster-recovery.md"

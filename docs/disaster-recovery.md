@@ -77,6 +77,10 @@ BREAK_GLASS=1 BACKUP_FILE=postgres_<db>_YYYYMMDD_HHMMSS.dump \
 #    and the restore takes none from the dump: an apply sets them, the schema grants
 #    and the default privileges. Then `make pg-plan` says in sync.
 make pg-apply
+#    The read-only roles' SELECT on the restored tables is data the restore did not take:
+make pg-ro-grants
+#    On a fresh cluster, `make pg-plan` also names a pending restart (statement statistics):
+#    `make pg-restart`, on the VPS.
 ```
 
 MariaDB (interactive filename prompt), then its grants:
