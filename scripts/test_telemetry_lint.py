@@ -83,6 +83,15 @@ class Rules(unittest.TestCase):
         found = run([entry(env="dev")], [act(), act(signal="logs")], [attr(env="dev", version="")])
         self.assertEqual(found, [])
 
+    def test_client_stale_bundles_count_by_share(self):
+        acts = [act(), act(signal="logs")]
+        trickle = [attr(env="", version="", host="", rows=10), attr(host="", rows=19530)]
+        self.assertEqual(run([entry(host="client")], acts, trickle), [])
+        wave = [attr(env="", version="", host="", rows=300), attr(host="", rows=700)]
+        self.assertEqual(rules(run([entry(host="client")], acts, wave)), [("environment", "svc"), ("version", "svc")])
+        server = [attr(env="", version="", rows=10), attr(rows=19530)]
+        self.assertEqual(rules(run([entry()], acts, server)), [("environment", "svc"), ("version", "svc")])
+
     def test_empty_body_threshold(self):
         base = {"service": "svc", "total": 1000, "untraced": 0}
         self.assertEqual(run([entry()], [act(), act(signal="logs")], [], [dict(base, empty_body=10)]), [])

@@ -42,6 +42,8 @@ SIGNALS = ("traces", "logs", "metrics")
 # The 1 % bound of the empty-Body rule and the silence window.
 EMPTY_BODY_SHARE = 0.01
 SILENCE_HOURS = 24
+# The share of a browser service's rows that may lack an environment or a version: a bundle cached before a fix stays reachable.
+CLIENT_STALE_SHARE = 0.01
 
 # --- the factory's finding line (software-factory docs/hygiene.md, "A probe that finds many things")
 FINDING_PREFIX = "FACTORY-FINDING "
@@ -525,6 +527,11 @@ def tally(rows, key, wanted):
     return out
 
 
+def stale_client_share(entry, bad, total):
+    """A host: client service: an old browser bundle keeps the keys it was built without, so a trickle of such rows is no finding."""
+    return entry.get("host") == "client" and bad <= CLIENT_STALE_SHARE * total
+
+
 def evaluate(registry, snap, now, drift=None, postgres=None, skipped=None):
     """Findings for one snapshot. `now` is epoch seconds; `drift` is ((prod dashboards, alerts), (exported ...));
     `postgres` is the registry's section of that name. A finding `ignore` silences goes to `skipped` with its reason."""
@@ -590,8 +597,9 @@ def evaluate(registry, snap, now, drift=None, postgres=None, skipped=None):
             parts.append(f"{top(shown)} of {total} rows (24 h); want exactly prod or dev")
         if wrong_env:
             parts.append(f"{top(wrong_env)} of {total} rows (24 h); registry says {want_env}")
-        if parts:
-            add("environment", name, "; ".join(parts), sum(bad_env.values()) + sum(wrong_env.values()), "rows/24h", 0)
+        bad_count = sum(bad_env.values()) + sum(wrong_env.values())
+        if parts and not stale_client_share(entry, bad_count, total):
+            add("environment", name, "; ".join(parts), bad_count, "rows/24h", 0)
 
         missing_ns = sum(tally(rows, "ns", lambda v: v == "").values())
         if missing_ns:
@@ -600,8 +608,8 @@ def evaluate(registry, snap, now, drift=None, postgres=None, skipped=None):
 
         if want_env == "prod":
             bad_ver = tally(rows, "version", lambda v: v == "" or v in BAD_VERSIONS)
-            if bad_ver:
-                n = sum(bad_ver.values())
+            n = sum(bad_ver.values())
+            if n and not stale_client_share(entry, n, total):
                 shown = {("<unset>" if v == "" else v): c for v, c in bad_ver.items()}
                 add("version", name, f"{top(shown)}: {n} of {total} rows ({pct(n, total)}, 24 h)", n, "rows/24h", 0)
 
