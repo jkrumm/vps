@@ -70,6 +70,6 @@ EMAIL_GATEWAY_IMAP_PASSWORD_4=op://vps/email-gateway/IMAP_PASSWORD_4
 
 # Gmail IMAP ingest (imap.gmail.com, app password): its All Mail mailbox. A
 # further account is GMAIL_IMAP_USER_2/GMAIL_IMAP_APP_PASSWORD_2 (up to _3): add
-# the field to the item first, an op:// ref to a missing field fails the inject.
+# the field to the item first: a reference to a missing field fails the inject.
 EMAIL_GATEWAY_GMAIL_IMAP_USER=op://vps/email-gateway/GMAIL_IMAP_USER
 EMAIL_GATEWAY_GMAIL_IMAP_APP_PASSWORD=op://vps/email-gateway/GMAIL_IMAP_APP_PASSWORD
