@@ -59,12 +59,14 @@ grep -h '\${' compose*.yml scripts/*.sh | grep -oE '\$\{[A-Z_]+\}' | sort -u
 - [ ] No Makefile targets that should be documented but aren't
 
 ### Manually-Managed Containers
-Services with `com.centurylinklabs.watchtower.enable=false` require manual upgrades. Currently:
-- `postgres` — documented in AGENTS.md and README Upgrade Procedures
-- `redis` (valkey) — documented in AGENTS.md and README Upgrade Procedures
-- `mariadb` (apps/fpp/compose.yml) — documented in AGENTS.md and README Upgrade Procedures (`make fpp-mariadb-upgrade`)
+Containers with `com.centurylinklabs.watchtower.enable=false` are skipped by Watchtower, so each needs another documented path to a new image. Read the current list rather than trusting a copy of it:
 
-If a new excluded container appears, flag it and prompt to add upgrade procedure.
+```bash
+grep -rn 'watchtower.enable=false' compose*.yml apps/*/compose.yml
+```
+
+- [ ] Every hit has a documented update path: RollHook (`image: ${IMAGE_TAG:-…}`, rolled by CI on push), a `make <app>-up` rebuild (`host-agent`, `host-probe` from `make monitoring-up`), or a pinned image with its own procedure in AGENTS.md → Upgrade Procedures / Security Invariants or README.md → Upgrading Postgres, Valkey or MariaDB (bump the tag or digest, then `make deploy`; `make infra-upgrade`; `make fpp-mariadb-upgrade`)
+- [ ] A hit with no path — a new pinned image, or a fixed digest where the app is otherwise RollHook-deployed — is flagged with the procedure it needs
 
 ### Security — No Sensitive Data in Repo
 Scan for real values that should be placeholders:

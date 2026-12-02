@@ -5,7 +5,7 @@ description: Full health audit of the VPS — system resources, containers, Clou
 
 # VPS Audit
 
-Run a full health audit of the VPS across 8 sequential phases, then offer to fix each issue found.
+Run a full health audit of the VPS across 9 sequential phases, then offer to fix each issue found.
 
 **Execution:** Always via `ssh vps "..."` — never local commands
 
@@ -13,7 +13,7 @@ Run a full health audit of the VPS across 8 sequential phases, then offer to fix
 
 ## Instructions
 
-Run all 8 phases first to gather data. Produce the structured report after all phases complete. Then, for each WARN/CRITICAL finding: auto-fix reversible remediations (container restart, dangling-image prune, log rotation, re-pull, service reload) and report what was done; confirm first only for irreversible or outward-facing changes (volume deletion, data-destroying prune, cert/DNS/tunnel changes, anything touching backups or a public endpoint).
+Run all 9 phases first to gather data. Produce the structured report after all phases complete. Then, for each WARN/CRITICAL finding: auto-fix reversible remediations (container restart, dangling-image prune, log rotation, re-pull, service reload) and report what was done; confirm first only for irreversible or outward-facing changes (volume deletion, data-destroying prune, cert/DNS/tunnel changes, anything touching backups or a public endpoint).
 
 ### Phase 1: System Resources
 
