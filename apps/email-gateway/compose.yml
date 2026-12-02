@@ -69,7 +69,15 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
       OTEL_SERVICE_NAME: email-gateway
       OTEL_RESOURCE_ATTRIBUTES: service.namespace=email-gateway,deployment.environment.name=prod
+      # Cleanup page (/app/cleanup) -> the mail core on the mini: its tailnet door (tailscale serve :8797,
+      # ACL tag:vps -> tag:devhost) and the bearer the core knows as the caller `session`. The URL keeps the
+      # tailnet name because the door only has a cert for it; extra_hosts below pins it (the VPS has no MagicDNS).
+      # The fallback host is a valid URL that never resolves, so an unset name fails the call, not the boot.
+      MAIL_CORE_URL: https://${MINI_TAILNET_NAME:-mini.invalid}:8797
+      MAIL_CORE_SESSION_TOKEN: ${EMAIL_GATEWAY_MAIL_CORE_SESSION_TOKEN}
       DATA_DIR: /data
+    extra_hosts:
+      - "${MINI_TAILNET_NAME:-mini.invalid}:${MINI_TAILSCALE_IP:-192.0.2.1}"
     volumes:
       - /var/lib/email-gateway:/data
     healthcheck:

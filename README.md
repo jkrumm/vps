@@ -189,7 +189,7 @@ Single-tenant DB for Free Planning Poker, quarantined in `apps/fpp/` because it'
 | `UPTIME_KUMA_FPP_ANALYTICS_UPDATER_PUSH_URL` | `https://...` | Heartbeat URL for the 10-min sync sidecar (separate Kuma monitor) |
 | `FPP_VISITOR_KEY` | `<generated>` | `openssl rand -hex 32` stored as `op://vps/fpp/VISITOR_KEY` — fpp-api's key for its visitor hash; the app refuses to start without it |
 | `FACTORY_FEEDBACK_TOKEN` | `<secret>` | Bearer token for the factory door's in-app feedback route (`op://vps/fpp-feedback/token`); fpp-server reads it with `FACTORY_FEEDBACK_URL` (built in compose) |
-| `MINI_TAILNET_NAME`, `MINI_TAILSCALE_IP` | `<tailnet-name>`, `<tailscale-ip>` | The mini's tailnet DNS name (no trailing dot) and first tailnet IP, in `op://vps/config/`. From `ssh vps 'tailscale status --json'` → the mini peer's `DNSName` and `TailscaleIPs[0]`. Not secrets; the VPS has no MagicDNS, so compose pins the name to the IP via `extra_hosts` |
+| `MINI_TAILNET_NAME`, `MINI_TAILSCALE_IP` | `<tailnet-name>`, `<tailscale-ip>` | Also read by email-gateway (`MAIL_CORE_URL`, the Cleanup page's route to the mail core on `:8797`; its token is `op://vps/email-gateway/MAIL_CORE_SESSION_TOKEN`, the same value as the mini's `MAIL_CORE_TOKEN_SESSION`). The mini's tailnet DNS name (no trailing dot) and first tailnet IP, in `op://vps/config/`. From `ssh vps 'tailscale status --json'` → the mini peer's `DNSName` and `TailscaleIPs[0]`. Not secrets; the VPS has no MagicDNS, so compose pins the name to the IP via `extra_hosts` |
 
 **imgproxy (image CDN)**
 
