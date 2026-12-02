@@ -59,3 +59,17 @@ EMAIL_GATEWAY_SHUTTERFLOW_SECRET_KEY=op://vps/email-gateway/SHUTTERFLOW_SECRET_K
 EMAIL_GATEWAY_IMAP_HOST=op://common/config/HOMELAB_TAILSCALE_IP
 EMAIL_GATEWAY_IMAP_USER=op://vps/email-gateway/IMAP_USER
 EMAIL_GATEWAY_IMAP_PASSWORD=op://vps/email-gateway/IMAP_PASSWORD
+# The other Bridge split-mode addresses (the same account's aliases), one user and
+# password each; they sync as their own accounts. Mailboxes are discovered.
+EMAIL_GATEWAY_IMAP_USER_2=op://vps/email-gateway/IMAP_USER_2
+EMAIL_GATEWAY_IMAP_PASSWORD_2=op://vps/email-gateway/IMAP_PASSWORD_2
+EMAIL_GATEWAY_IMAP_USER_3=op://vps/email-gateway/IMAP_USER_3
+EMAIL_GATEWAY_IMAP_PASSWORD_3=op://vps/email-gateway/IMAP_PASSWORD_3
+EMAIL_GATEWAY_IMAP_USER_4=op://vps/email-gateway/IMAP_USER_4
+EMAIL_GATEWAY_IMAP_PASSWORD_4=op://vps/email-gateway/IMAP_PASSWORD_4
+
+# Gmail IMAP ingest (imap.gmail.com, app password): its All Mail mailbox. A
+# further account is GMAIL_IMAP_USER_2/GMAIL_IMAP_APP_PASSWORD_2 (up to _3): add
+# the field to the item first, an op:// ref to a missing field fails the inject.
+EMAIL_GATEWAY_GMAIL_IMAP_USER=op://vps/email-gateway/GMAIL_IMAP_USER
+EMAIL_GATEWAY_GMAIL_IMAP_APP_PASSWORD=op://vps/email-gateway/GMAIL_IMAP_APP_PASSWORD
