@@ -390,7 +390,7 @@ services:
   # Not RollHook-managed: built by `make shutterflow-key-broker-image TAG=<sha>`, pinned here.
   # ---------------------------------------------------------------------------
   shutterflow-key-broker:
-    image: rollhook.jkrumm.com/shutterflow-key-broker:05f86118dd59d43c643e6ccf531dcc92170e3cb9
+    image: rollhook.jkrumm.com/shutterflow-key-broker:4d4a333d8d06042ae28109fce0c0e76878ea35a5
     restart: unless-stopped
     # basalt-server drains within 20 s and asks for 30 s; Docker's 10 s default SIGKILLs a slow drain.
     stop_grace_period: 30s
