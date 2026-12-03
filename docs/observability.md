@@ -97,9 +97,8 @@ it can reach, so a violation does not reach the tables ("Gateway normalisation",
 | namespace, version | `OTEL_RESOURCE_ATTRIBUTES=service.namespace=<product>`; version baked at build | not touched (a wrong version is the app's bug) |
 
 Set `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` in the compose env of a VPS service whose
-SDK reads them (Node `NodeSDK`, Python `Resource.create`, Go SDKs, Traefik, email-gateway's own
-parser). An app that builds its resource in code and ignores the variable (fpp-server,
-rollhook) is not patched around here: the violation is in the registry
+SDK reads them (Node `NodeSDK`, Python `Resource.create`, Go SDKs, Traefik). An app that builds its resource in code and ignores the variable (fpp-server,
+rollhook, email-gateway) is not patched around here: the violation is in the registry
 `notes` and filed as a signal on its repo. Confirm after any change that rows actually carry
 the attributes (see Verification commands); an SDK that ignores the variable fails silently.
 
@@ -346,8 +345,9 @@ land in `default.otel_metrics_*` tables for HyperDX.
 environment:
   OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
   OTEL_SERVICE_NAME: email-gateway
-  OTEL_RESOURCE_ATTRIBUTES: service.namespace=email-gateway,deployment.environment.name=prod
 ```
+
+email-gateway builds its resource in code: `service.namespace` is fixed and `deployment.environment.name` comes from `APP_ENV` (else `prod` under `NODE_ENV=production`), so it reads no `OTEL_RESOURCE_ATTRIBUTES`.
 
 No `OTEL_EXPORTER_OTLP_HEADERS`. The SDK in the app (typically
 `@opentelemetry/sdk-node`) appends `/v1/traces` and `/v1/logs` to the endpoint.
