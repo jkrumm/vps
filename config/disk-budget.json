@@ -68,7 +68,7 @@
         "/home/gh-runner/.docker"
       ],
       "owner": "vps",
-      "cap_gib": 5,
+      "cap_gib": 6,
       "class": "cache",
       "enforced_by": "keyed by lockfile contents; slow growth, signal when over"
     },

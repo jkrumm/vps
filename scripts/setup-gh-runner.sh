@@ -227,6 +227,23 @@ ensure_user_and_docker() {
     docker info --format '  ✓ rootless Docker {{.ServerVersion}} ({{.SecurityOptions}})'
 }
 
+# Browser tests: the system libraries headless Chromium links against (docs/gh-runner.md →
+# Browser tests). Jobs have no sudo, so `playwright install --with-deps` cannot do this itself.
+# The list is Playwright's own for ubuntu24.04 chromium (nativeDeps in playwright-core), plus its
+# base fonts; Firefox, WebKit and Xvfb (headed) are left out. NEEDRESTART_MODE=l: needrestart is
+# set to restart services on its own here, and an apt run on this host must never restart prod's.
+ensure_browser_libs() {
+  local pkgs=(
+    libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64
+    libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1
+    libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2
+    libfontconfig1 libfreetype6 fonts-liberation
+  )
+  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -qq \
+    --no-install-recommends --no-upgrade --no-remove "${pkgs[@]}" </dev/null >/dev/null
+  echo "  ✓ headless Chromium system libraries present"
+}
+
 setup() {
   # Read the token before anything else touches stdin (apt and installdependencies.sh would eat it).
   local token=""
@@ -235,6 +252,7 @@ setup() {
     assert_private
   fi
   ensure_user_and_docker
+  ensure_browser_libs
   ensure_watchdog
   ensure_ci_slice
 

@@ -21,13 +21,13 @@ no row covers.
 | `runner-docker` | `/home/gh-runner/.local` | vps | build | 12 | The runners' rootless daemon: images and volumes pruned daily 04:35, build cache capped at **3 GB** (was 6 until issue 2849). Peak is the day's churn plus the cap. |
 | `runners` | `/home/gh-runner/runners` | vps | build | 7 | One checkout per runner and repo (`actions/checkout` replaces it); `scripts/gh-runner-clean.sh` 04:40 drops self-update leftovers (1.3 GB per runner and update). |
 | `runner-cache` | `/home/gh-runner/cache` | weatherorb | build | 15 | WeatherOrb's cargo target, one dir per runner and toolchain, 5 to 10 GB each on 3 runners. WeatherOrb wipes one runner's target above `CORE_CACHE_LIMIT_GIB` (10, `core/core.mk`), so the worst case is 30 on 3 runners; measured 23 GB (2026-11-20) and 29 GB (2026-11-21), so the steady state is over the cap. The cap is **not held by the host**: over it files a signal to weatherorb (2 runners or a lower wipe cap). `gh-runner-clean.sh` drops superseded toolchains. |
-| `runner-tools` | `/home/gh-runner/{.bun,.cache,.npm,.docker}` | vps | cache | 5 | Keyed by lockfile contents, 3.3 GB measured 2026-11-21, slow growth. |
+| `runner-tools` | `/home/gh-runner/{.bun,.cache,.npm,.docker}` | vps | cache | 6 | Keyed by lockfile contents, 4.4 GB measured 2026-12-03, slow growth. Includes the Playwright browsers (`.cache/ms-playwright`; Playwright drops revisions no checkout uses). |
 | `factory-steps` | `~/factory-steps` | software-factory | cache | 12 | The factory's own step-host trim (`trim.ts`, every 6 h, runs only with no step running): slot copies idle 7 days go, the bun cache is capped at 3 GiB; bare repos (0.5 GB) stay. Worst case 4 projects × slots × up to 2 GB, bounded by the 7 days. |
 | `orb-capture` | `~/orb-capture` | weatherorb | history | 16 | WeatherOrb's 7-day retention, the prune of confirmed captures started 2026-11-22; about 20 GiB measured that day (mosmix, wis2, truth), steady state about 15 GiB. Over it files a signal to weatherorb. |
 | `exp` | `~/exp<issue>`, `~/agw<issue>` | vps | build | 6 | `scripts/exp-sweep.sh` 04:45 (root: containers leave root-owned files): (a letter suffix counts too: `exp2803x`) removed once the Issue is closed, kept while the factory says it is open, else removed after 2 idle days (`EXP_DAYS`). |
 | `home-other` | `~/{cache,orb-sites,orb-corpus,sizing-probe,shutterflow-releases,photo-gallery-dist,vps,backups}` | vps | data | 3 | Small and named; a path that grows past its share gets its own row. |
 | `rest` | everything else | vps | data | 10 | `/usr` 3.5, swap 1.9, `/var` outside the rows 2.9 (journald capped at 1 GB, `config/journald-vps.conf`), `/tmp` 0.7, `/boot`; measured as df used minus the rows above. |
-| | **Sum** | | | **129** | 72 % of 178 GiB; the line is 133.5. |
+| | **Sum** | | | **130** | 73 % of 178 GiB; the line is 133.5. |
 
 ## The daily jobs
 
