@@ -36,7 +36,7 @@ scripts/health-pg.sh          SELECT 1 → Uptime Kuma push ping (per-minute liv
 scripts/db-counts.sh          Exact per-table COUNT(*) (Postgres + MariaDB) — read-only, diff-friendly verification (make db-counts)
 scripts/setup-gh-runner.sh    Idempotent per-repo Actions runner for private repos — gh-runner user, rootless Docker, headless Chromium libraries, systemd unit (make gh-runner-setup / gh-runner-remove REPO=…, docs/gh-runner.md)
 scripts/gh-runner-sync.sh     Registers the runner(s) of every private repo with workflows, per-repo count in instances() (make gh-runner-sync, runs where gh is authenticated)
-scripts/gh-runner-clean.sh    Trims a runner's old bin/externals and _work/_update left by self-updates, old toolchain caches, pytest leftovers, the apt cache (cron/docker-prune, root, daily)
+scripts/gh-runner-clean.sh    Trims a runner's old bin/externals and _work/_update left by self-updates, pytest leftovers, the apt cache (cron/docker-prune, root, daily)
 scripts/exp-sweep.sh         Removes ~/exp<issue> and ~/agw<issue> scratch of closed Issues, else idle 2 days (cron/docker-prune 04:45, root; test: scripts/test_exp_sweep.sh)
 scripts/disk-pressure.sh     At 82 % disk use or over: build caches to 3 GB, unused prod images >12 h, runner containers >24 h (cron/docker-prune every 15 min, root; test: scripts/test_disk_pressure.sh)
 scripts/disk_budget.py       Daily disk budget check: sum of caps under 75 %, measure every row, one signal per over-cap owner (cron/docker-prune 05:00; test: scripts/test_disk_budget.py)

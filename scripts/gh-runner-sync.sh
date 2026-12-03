@@ -13,13 +13,13 @@ set -euo pipefail
 
 OWNER="jkrumm"
 DRY_RUN="${DRY_RUN:-0}"
-# Runners per repo (default one). A repo whose workflows run several jobs per push (weatherorb:
-# four CI jobs plus deploys) otherwise serializes them on one runner. Lowering a count does not
-# remove instances — that is `make gh-runner-remove N=<n>`. At most 9 (setup-gh-runner.sh's
-# limit). A function, not an associative array: macOS ships bash 3.2.
+# Runners per repo (default one). A repo whose workflows run several jobs per push gets more,
+# or they serialize on one runner; 0 keeps a repo off this host although it has workflows.
+# Lowering a count does not remove instances — that is `make gh-runner-remove N=<n>`. At most 9
+# (setup-gh-runner.sh's limit). A function, not an associative array: macOS ships bash 3.2.
 instances() {
   case "$1" in
-    weatherorb) echo 3 ;;
+    weatherorb) echo 0 ;; # retired from this host 2026-12-03
     *) echo 1 ;;
   esac
 }
@@ -34,6 +34,8 @@ ok=0 added=0 failed=0
 # path below returns explicitly.
 sync_repo() {
   local name="$1" repo="${OWNER}/$1" files runners n r added=0 failed=0
+  # Checked here, not by the loop below: BSD `seq 1 0` counts down and would register two.
+  [[ "$(instances "${name}")" -gt 0 ]] || return 3
   if ! files="$(gh api "repos/${repo}/contents/.github/workflows" --jq '.[].name' 2>&1)"; then
     grep -q 'HTTP 404' <<<"${files}" && return 3
     echo "  ✗ ${repo}: could not list workflows: ${files}" >&2

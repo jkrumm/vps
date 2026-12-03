@@ -2,8 +2,9 @@
 #
 # WeatherOrb V1 (the nginx edge, the account service, the alert egress proxy and the /v1 probe) was
 # taken off this server on 2026-11-17: it was stopped on 2026-11-12 and had no users, and V2 is a
-# rewrite that serves nothing public before its product stage. The apex stays up because the V2
-# capture jobs name https://weatherorb.com as their contact to MET Norway and others.
+# rewrite that serves nothing public before its product stage. weatherorb's capture units and CI
+# runners left this server on 2026-12-03; the apex stays up: its fetch jobs name
+# https://weatherorb.com as their contact to upstreams.
 #
 # Same shape as photo-gallery (nginx:alpine, a read-only bind mount, no registry, no RollHook), with
 # the content in this repo: a change to site/ ships with `make deploy APP=weatherorb`, and the

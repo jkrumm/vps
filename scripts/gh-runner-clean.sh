@@ -12,22 +12,17 @@
 #   - bin.* / externals.* directories the two symlinks do not point at
 #   - _work/_update
 # only when untouched for a day, so an update in flight (it writes both) is never cut.
-#   - the per-toolchain build caches of a toolchain bump (`$CACHE_DIR/<repo>/<runner>/<toolchain>`):
-#     every toolchain dir but the newest one per runner, once untouched for a day. weatherorb's
-#     cargo target is 7.5 to 8 GB per runner and toolchain, so a bump left 3 x 1.3 GB behind
-#     (measured 2026-11-20, issue_2627); the bumped toolchain never reads the old target again.
 #   - host scratch that nothing bounds (measured 2026-11-20, issue_2637): /tmp/pytest-of-gh-runner
 #     (CI test leftovers, 1.1 GB) once untouched for a day, and the apt package cache (1.4 GB, only
 #     ever refetched). Factory leads' `~/exp<issue>` scratch is scripts/exp-sweep.sh's (04:45).
-# Job work directories and the live toolchain's cache are left alone: they are bounded
-# by one checkout per runner and repo (actions/checkout replaces it) and warm caches pay off.
+# Job work directories are left alone: they are bounded by one checkout per runner and repo
+# (actions/checkout replaces it).
 #
 # Usage: gh-runner-clean.sh   (root, or the gh-runner user)
 # =============================================================================
 set -euo pipefail
 
 RUNNERS_DIR="${RUNNERS_DIR:-/home/gh-runner/runners}"
-CACHE_DIR="${CACHE_DIR:-/home/gh-runner/cache}"
 TMP_DIR="${TMP_DIR:-/tmp}"
 freed=0
 
@@ -58,23 +53,6 @@ for runner in "$RUNNERS_DIR"/*/; do
   if [[ -d "$update" && -z "$(find "$update" -maxdepth 0 -mtime -1)" ]]; then
     remove "$update"
   fi
-done
-
-# Per-toolchain caches: <repo>/<runner>/<toolchain>. The newest dir by mtime is the live toolchain.
-for runner_cache in "$CACHE_DIR"/*/*/; do
-  runner_cache="${runner_cache%/}"
-  newest=""
-  for dir in "$runner_cache"/*/; do
-    dir="${dir%/}"
-    [[ -z "$newest" || "$dir" -nt "$newest" ]] && newest="$dir"
-  done
-  [[ -n "$newest" ]] || continue
-  for dir in "$runner_cache"/*/; do
-    dir="${dir%/}"
-    [[ "$dir" != "$newest" ]] || continue
-    [[ -z "$(find "$dir" -maxdepth 0 -mtime -1)" ]] || continue
-    remove "$dir"
-  done
 done
 
 # Host scratch. A pytest tree untouched for a day belongs to no running job.

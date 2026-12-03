@@ -8,8 +8,15 @@ jkrumm/
 │   ├── postgres/       ← backup-pg.sh (daily cron 03:00, 14-day retention)
 │   ├── mariadb/        ← apps/fpp/scripts/backup-mariadb.sh (daily cron 03:30)
 │   └── email-gateway/  ← scripts/backup-email-gateway.sh (daily cron 03:45, SQLite snapshots)
-└── img/                ← imgproxy origin — read-only, name-prefix-locked B2 key (docs/image-cdn.md)
+├── img/                ← imgproxy origin — read-only, name-prefix-locked B2 key (docs/image-cdn.md)
+└── weatherorb/
+    └── orb-capture-2026-12/  ← one-off archive of the retired ~/orb-capture: a .tar.zst per top-level entry, a sha256 manifest
 ```
+
+`weatherorb/` is outside the B2 lifecycle rule, which covers `backups/vps/` only (`README.md`, Backups), so the
+archive stays until someone deletes it. To restore one
+entry, from a shell holding the `AWS_*` variables:
+`aws s3 cp s3://<bucket>/weatherorb/orb-capture-2026-12/<entry>.tar.zst - --endpoint-url <endpoint> | zstd -d | tar -x -C <dir>`.
 
 **Not backed up** (know the gap before a rebuild):
 

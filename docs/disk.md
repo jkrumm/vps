@@ -20,14 +20,12 @@ no row covers.
 | `docker` | `/var/lib/docker` | vps | data | 13 | Volumes are data and never pruned: ClickHouse 30 d TTL (7 d system logs), RollHook 5 tags per repo, the databases. |
 | `runner-docker` | `/home/gh-runner/.local` | vps | build | 12 | The runners' rootless daemon: images and volumes pruned daily 04:35, build cache capped at **3 GB** (was 6 until issue 2849). Peak is the day's churn plus the cap. |
 | `runners` | `/home/gh-runner/runners` | vps | build | 7 | One checkout per runner and repo (`actions/checkout` replaces it); `scripts/gh-runner-clean.sh` 04:40 drops self-update leftovers (1.3 GB per runner and update). |
-| `runner-cache` | `/home/gh-runner/cache` | weatherorb | build | 15 | WeatherOrb's cargo target, one dir per runner and toolchain, 5 to 10 GB each on 3 runners. WeatherOrb wipes one runner's target above `CORE_CACHE_LIMIT_GIB` (10, `core/core.mk`), so the worst case is 30 on 3 runners; measured 23 GB (2026-11-20) and 29 GB (2026-11-21), so the steady state is over the cap. The cap is **not held by the host**: over it files a signal to weatherorb (2 runners or a lower wipe cap). `gh-runner-clean.sh` drops superseded toolchains. |
 | `runner-tools` | `/home/gh-runner/{.bun,.cache,.npm,.docker}` | vps | cache | 6 | Keyed by lockfile contents, 4.4 GB measured 2026-12-03, slow growth. Includes the Playwright browsers (`.cache/ms-playwright`; Playwright drops revisions no checkout uses). |
 | `factory-steps` | `~/factory-steps` | software-factory | cache | 12 | The factory's own step-host trim (`trim.ts`, at most hourly, runs only with no step running). Slot copies whose `.run` is idle 7 days go, or 1 day while the disk is over 75 %; while the folder is over its 12 GiB, copies go least recently used first (one set up in the last 15 min stays). The bun cache: entries idle 14 days go, tightening to 7, 3 and then 1 days while it is over 3 GiB. Bare repos (50 to 140 MB each) stay. The 12 GiB cap bounds the folder, and nothing is removed while a step runs, so it can sit above the cap then. |
-| `orb-capture` | `~/orb-capture` | weatherorb | history | 16 | WeatherOrb's 7-day retention, the prune of confirmed captures started 2026-11-22; about 20 GiB measured that day (mosmix, wis2, truth), steady state about 15 GiB. Over it files a signal to weatherorb. |
 | `exp` | `~/exp<issue>`, `~/agw<issue>` | vps | build | 6 | `scripts/exp-sweep.sh` 04:45 (root: containers leave root-owned files): (a letter suffix counts too: `exp2803x`) removed once the Issue is closed, kept while the factory says it is open, else removed after 2 idle days (`EXP_DAYS`). |
-| `home-other` | `~/{cache,orb-sites,orb-corpus,sizing-probe,shutterflow-releases,photo-gallery-dist,vps,backups}` | vps | data | 3 | Small and named; a path that grows past its share gets its own row. |
+| `home-other` | `~/{cache,orb-sites,orb-corpus,sizing-probe,shutterflow-releases,photo-gallery-dist,vps,backups}` | vps | data | 3 | Small and named; a path that grows past its share gets its own row. `orb-sites` is the working directory of weatherorb's site record, a job on the mini that runs its pass here. |
 | `rest` | everything else | vps | data | 10 | `/usr` 3.5, swap 1.9, `/var` outside the rows 2.9 (journald capped at 1 GB, `config/journald-vps.conf`), `/tmp` 0.7, `/boot`; measured as df used minus the rows above. |
-| | **Sum** | | | **130** | 73 % of 178 GiB; the line is 133.5. |
+| | **Sum** | | | **99** | 56 % of 178 GiB; the line is 133.5. |
 
 ## The daily jobs
 
@@ -37,7 +35,7 @@ All in `cron/docker-prune` (`make prune-cron-install`), each logs one line per s
 |-|-|-|
 | 04:30 | prod daemon: unused images older than 48 h, build cache to 3 GB | `~/docker-prune.log` |
 | 04:35 | runners' daemon: images, volumes, build cache to 3 GB | the gh-runner home's `docker-prune.log` |
-| 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, old toolchains, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
+| 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
 | 04:45 | `scripts/exp-sweep.sh`: closed Issues' scratch | `/var/log/exp-sweep.log` |
 | every 15 min | `scripts/disk-pressure.sh`, only at 82 % used or over (below) | `/var/log/disk-pressure.log` |
 | 05:00 | `scripts/disk_budget.py`: sum check, measure every row, unknown paths over 5 GiB, status file `/var/tmp/disk-budget.json`, one signal per over-cap owner (refiled every 7 days while over) | `/var/log/disk-budget.log` |
@@ -53,6 +51,7 @@ as signals to software-factory (a read path from this host) and dotfiles (pass t
 - 2026-11-20 (issues 2627, 2637, 2676): 147 GB, 86 to 87 %; weatherorb's cargo cache 27 GB (3 runners × 8 GB + stale toolchains), `~/orb-capture` 17 GB, `~/factory-steps` 16 GB, `~/exp*` 13 to 24 GB, containerd 28 GB, runners' Docker 14 GB, volumes 12 GB.
 - 2026-11-21 (issue 2849): 140 GB used, 82 %, 31 GB free. `/home/gh-runner` 47 GB (Docker 19, cache 19, runners 5.6), `/var/lib` 43 (containerd 30, docker 12), `~/orb-capture` 21, `~/factory-steps` 17, `~/exp*` 7. Over their caps that day: `runner-docker`, `runner-cache`, `factory-steps`, `orb-capture`.
 - 2026-11-22 (issue 2895): `~/orb-capture` about 20 GiB (mosmix 10.2, wis2 5.5, truth 2.6: 18.3 named, the rest unlisted). The prune started that day; its 7-day steady state is about 15 GiB, so the row is 16 (was 12).
+- 2026-12-03 (issue 4651): weatherorb's capture and CI retired; `~/orb-capture` (25 GB on disk) archived to object storage (`docs/object-storage.md`) and deleted, its runner cache (27 GB) deleted. 149 GB used, 82 % → 89 GB, 49 %. The rows `runner-cache` and `orb-capture` are gone.
 
 ## Between the daily runs
 

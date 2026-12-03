@@ -29,8 +29,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 # cache), a weekly sweep let the 178 GB disk cross 90% on 2026-11-17 (incident issue_1842), and
 # the daily sweep that followed still left 18 GB of cache because its `--filter until=48h` matches
 # nothing here (see above). The cap was 6 GB until 2026-11-22 (issue_2849: the per-directory bounds summed to the
-# alert line); 3 GB holds weatherorb's core-ci image layers, and images and volumes go every day, so the
-# day's peak is churn + 3 GB (docs/disk.md budget row `runner-docker`).
+# alert line); images and volumes go every day, so the day's peak is churn + 3 GB (docs/disk.md budget
+# row `runner-docker`).
 35 4 * * * gh-runner /bin/bash -c 'export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock; echo "=== $(date -u +\%FT\%TZ)"; docker image prune -af | tail -n 1; docker builder prune -af --max-used-space 3GB | tail -n 1; docker volume prune -af | tail -n 1; docker system df' >> /home/gh-runner/docker-prune.log 2>&1
 # Runners' self-update leftovers: old bin/externals and _work/_update (~8 GB measured), as root
 # because the repo is not readable by gh-runner. It also trims host scratch (/tmp pytest leftovers, the apt

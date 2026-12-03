@@ -24,7 +24,8 @@ One runner shared by all repos would need the repos in a GitHub organization.
 
 Each runner takes one job at a time, so a repo's parallel jobs queue behind each other. A repo
 with several jobs per push gets more instances: the count lives in `instances()` in
-`scripts/gh-runner-sync.sh` (weatherorb: 3). A repo with more than one instance needs a
+`scripts/gh-runner-sync.sh` (0 keeps a repo off this host: weatherorb, retired 2026-12-03, whose
+workflows still ask for it). A repo with more than one instance needs a
 `concurrency:` group on its deploy workflows, or two quick pushes can deploy out of order.
 
 One core here is ~3.5× slower than a hosted runner's (2.0 GHz Skylake-SP; weatherorb's pytest:
