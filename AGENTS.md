@@ -110,23 +110,7 @@ Rollback: `git revert` the offending change, push, pull on the server, re-run `m
 
 `make verify APP=<name>` probes one app and exits non-zero if it is not live and healthy: public endpoints by `curl -fsS`, Tailscale-only or authed apps by their container healthcheck over SSH. `make logs APP=<name>` prints a bounded 200-line tail and exits. With no `APP`, `make verify` re-verifies the apps recorded in `.deploy-apps` by the last deploy (every known app when none is recorded). Details and `make version`: `docs/deploy.md`.
 
-| App | Health URL | Kuma monitor |
-|-|-|-|
-| basalt-ui-marketing | `https://basalt-ui.com/` | — |
-| email-gateway | `https://email-gateway.<your-domain>/health` | `EmailGateway - HTTP` |
-| fpp | `https://server.free-planning-poker.com/health` · `https://analytics.free-planning-poker.com/health` · beta `https://next.free-planning-poker.com/api/health` | `FPP - Server - HTTP` · `FPP - Analytics - HTTP` |
-| imgproxy | `https://img.<your-domain>/rs:fit:100/misc/monitor-probe.jpg` | `ImageCDN - HTTP` · `ImageCDN Origin - HTTP` |
-| jkrumm-com | `https://jkrumm.com/` | — |
-| photo-gallery | `https://photos.<your-domain>/` | `Photos - HTTP` |
-| rollhook-marketing | `https://rollhook.com/` | — |
-| shutterflow | `https://shutterflow.app/health` | — |
-| weatherorb | `https://weatherorb.com/` | `WeatherOrb - HTTP` |
-
-OTel `service.name`, namespace and host per service: `observability/services.yaml` (the registry; contract in `docs/observability.md` → Telemetry contract). Monitors of the shared stacks: `docs/deploy.md`.
-
-- **No `ports:` except FPP MariaDB `33306` and the Tailscale-bound monitoring
-  ports** — see `## Security Invariants`. Docker publishes bypass UFW entirely;
-  FPP MariaDB relies on TLS, a schema-scoped user and `fail2ban` instead.
+Each app's health URL and Kuma monitor, and the shared-stack monitors: `docs/deploy.md` → App health URLs and Kuma monitors. OTel `service.name`, namespace and host per service: `observability/services.yaml` (the registry; contract in `docs/observability.md` → Telemetry contract).
 
 ## Gotchas
 

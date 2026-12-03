@@ -697,7 +697,7 @@ Marked here, not removed. Remove them in the cutover change, after v1's containe
 | Alert `fpp server errors >= 3 (15m)` | `observability/alerts/fpp-server-errors-3-15m.json`, its tile on `Apps — Errors` | remove the tile `fpp server errors (5xx or error spans; count)` too; remove its door route |
 | Alert `fpp browser errors >= 20 (1h)` | `observability/alerts/fpp-browser-errors-20-1h.json` | uses the `Browser errors` tile of the v1 dashboard, so it goes first; remove its door route |
 | Registry entries `fpp-server`, `fpp-analytics` | `observability/services.yaml` | set `status: retired` first, delete when their rows age out; the `fpp-analytics-updater` sidecar has no entry (it emits nothing) |
-| Uptime Kuma monitors `FPP - Server - HTTP`, `FPP - Analytics - HTTP` | Kuma, table in `AGENTS.md` → Verify & Monitor | the `fpp` row there then points at the v9 hostname |
+| Uptime Kuma monitors `FPP - Server - HTTP`, `FPP - Analytics - HTTP` | Kuma, table in `docs/deploy.md` → App health URLs and Kuma monitors | the `fpp` row there then points at the v9 hostname |
 | Kuma push monitors for the analytics updater and the MariaDB backup | `UPTIME_KUMA_FPP_ANALYTICS_UPDATER_PUSH_URL`, `UPTIME_KUMA_FPP_BACKUP_PUSH_URL` (`README.md` → Secrets) | |
 | MariaDB container and its backup cron | `apps/fpp/compose.yml`, `cron/fpp-mariadb-backup` | covered by the generic container alerts (`infra-container-*`) while it runs; no dedicated alert exists |
 | Door routes of the two alerts above | factory database (owner) | |

@@ -38,6 +38,22 @@ no app), it verifies every known app's live state instead of exiting 0.
 compares it with a shipped commit. `project.yaml` declares the factory manifest:
 `deploy.mode make`, target `vps` verified by `make verify`, ships by push.
 
+## App health URLs and Kuma monitors
+
+What `make verify` probes per app, and the Kuma monitor that watches it:
+
+| App | Health URL | Kuma monitor |
+|-|-|-|
+| basalt-ui-marketing | `https://basalt-ui.com/` | — |
+| email-gateway | `https://email-gateway.<your-domain>/health` | `EmailGateway - HTTP` |
+| fpp | `https://server.free-planning-poker.com/health` · `https://analytics.free-planning-poker.com/health` · beta `https://next.free-planning-poker.com/api/health` | `FPP - Server - HTTP` · `FPP - Analytics - HTTP` |
+| imgproxy | `https://img.<your-domain>/rs:fit:100/misc/monitor-probe.jpg` | `ImageCDN - HTTP` · `ImageCDN Origin - HTTP` |
+| jkrumm-com | `https://jkrumm.com/` | — |
+| photo-gallery | `https://photos.<your-domain>/` | `Photos - HTTP` |
+| rollhook-marketing | `https://rollhook.com/` | — |
+| shutterflow | `https://shutterflow.app/health` | — |
+| weatherorb | `https://weatherorb.com/` | `WeatherOrb - HTTP` |
+
 ## Shared-stack Kuma monitors
 
 The shared stacks have their own Kuma monitors: `traefik.<your-domain>` →
