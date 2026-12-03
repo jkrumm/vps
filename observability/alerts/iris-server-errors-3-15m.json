@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "iris-server (standard)",
+  "displayName": "iris-server (standard) - iris-server errors (error spans or 5xx; count)",
+  "interval": "15m",
+  "message": null,
+  "name": "iris-server errors >= 3 (15m)",
+  "note": "Error burst of iris-server (iris, repo iris): 3 or more error spans or 5xx in 15 minutes.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 3,
+  "thresholdType": "above",
+  "tile": "iris-server errors (error spans or 5xx; count)"
+}

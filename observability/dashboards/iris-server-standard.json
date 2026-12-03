@@ -1,0 +1,176 @@
+{
+  "filters": [],
+  "name": "iris-server (standard)",
+  "savedFilterValues": [],
+  "savedQuery": null,
+  "savedQueryLanguage": null,
+  "tags": [
+    "generated"
+  ],
+  "tiles": [
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "line",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(count() * 60 / $__interval_s, 2) AS requests_per_min FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
+      },
+      "h": 6,
+      "id": "ccc7bd20efd9e2e9f36fa11e",
+      "name": "Requests per minute",
+      "w": 12,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "line",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(100 * countIf((StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))) / count(), 2) AS error_pct FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
+      },
+      "h": 6,
+      "id": "0803ac95fd3e39fa48169259",
+      "name": "Error rate (%): requests answered with a 5xx or an error",
+      "w": 12,
+      "x": 12,
+      "y": 0
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "line",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, SpanName AS Route, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND $__filters AND SpanName IN (SELECT SpanName FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['http.route'] != '' GROUP BY SpanName ORDER BY count() DESC LIMIT 8) GROUP BY ts, Route ORDER BY ts LIMIT 5000"
+      },
+      "h": 7,
+      "id": "76f44e0719166ddb06ba4db8",
+      "name": "p95 latency by route (ms), 8 busiest routes",
+      "w": 24,
+      "x": 0,
+      "y": 6
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "table",
+        "source": "Traces",
+        "sqlTemplate": "SELECT coalesce(nullIf(SpanAttributes['db.query.text'], ''), nullIf(SpanAttributes['db.statement'], ''), SpanName) AS Statement, count() AS Calls, countIf(StatusCode = 'Error') AS Errors, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms, round(max(Duration) / 1e6, 1) AS max_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Client' AND (SpanAttributes['db.system.name'] != '' OR SpanAttributes['db.system'] != '') AND $__filters GROUP BY Statement ORDER BY p95_ms DESC LIMIT 20"
+      },
+      "h": 8,
+      "id": "5fcf3b1d08d8b424bd9eeac9",
+      "name": "Slowest database statements (p95 ms)",
+      "w": 24,
+      "x": 0,
+      "y": 13
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "table",
+        "source": "Traces",
+        "sqlTemplate": "SELECT SpanName AS Job, count() AS Runs, countIf(StatusCode = 'Error') AS Errors, round(quantile(0.95)(Duration) / 1e6) AS p95_ms, max(Timestamp) AS Last_run FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanName LIKE 'job.%' AND $__filters GROUP BY Job ORDER BY Runs DESC LIMIT 30"
+      },
+      "h": 7,
+      "id": "81ce23fdb4697a66f97d92e8",
+      "name": "Job runs",
+      "w": 24,
+      "x": 0,
+      "y": 21
+    },
+    {
+      "config": {
+        "displayType": "line",
+        "fillNulls": false,
+        "numberFormat": {
+          "factor": 1,
+          "output": "duration"
+        },
+        "select": [
+          {
+            "aggFn": "max",
+            "alias": "Uptime",
+            "metricName": "process.uptime",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "3f9c493de65922d953ef13db",
+      "name": "Uptime of the process (a drop is a restart)",
+      "w": 12,
+      "x": 0,
+      "y": 28
+    },
+    {
+      "config": {
+        "color": "chart-success",
+        "colorRules": [
+          {
+            "color": "chart-error",
+            "label": "error burst",
+            "operator": "gte",
+            "value": 3
+          }
+        ],
+        "displayType": "number",
+        "numberFormat": {
+          "mantissa": 0,
+          "output": "number",
+          "thousandSeparated": true
+        },
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Errors",
+            "valueExpression": "",
+            "where": "ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Traces"
+      },
+      "h": 5,
+      "id": "9b691110dc48fb451a3203cc",
+      "name": "iris-server errors (error spans or 5xx; count)",
+      "w": 6,
+      "x": 12,
+      "y": 28
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Samples",
+            "metricName": "process.uptime",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "b6e4a665320ddf6cacf3eb95",
+      "name": "iris-server uptime samples (10m silence alert)",
+      "w": 6,
+      "x": 18,
+      "y": 28
+    }
+  ]
+}
