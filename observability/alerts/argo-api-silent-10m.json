@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "argo-api (standard)",
+  "displayName": "argo-api (standard) - argo-api uptime samples (10m silence alert)",
+  "interval": "5m",
+  "message": null,
+  "name": "argo-api silent (10m)",
+  "note": "argo-api (argo, repo argo) sent no process.uptime sample for 10 minutes: the process is dead or wedged, or its export is broken.",
+  "numConsecutiveWindows": 2,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "argo-api uptime samples (10m silence alert)"
+}

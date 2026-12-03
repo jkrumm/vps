@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "argo-api (standard)",
+  "displayName": "argo-api (standard) - argo-api errors (error spans or 5xx; count)",
+  "interval": "15m",
+  "message": null,
+  "name": "argo-api errors >= 3 (15m)",
+  "note": "Error burst of argo-api (argo, repo argo): 3 or more error spans or 5xx in 15 minutes.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 3,
+  "thresholdType": "above",
+  "tile": "argo-api errors (error spans or 5xx; count)"
+}
