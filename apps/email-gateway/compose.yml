@@ -18,6 +18,8 @@ services:
   email-gateway:
     image: ${IMAGE_TAG:-rollhook.jkrumm.com/email-gateway:latest}
     restart: unless-stopped
+    # basalt-server drains within 20 s (DRAIN_DEADLINE_MS) and asks for 30 s; Docker's 10 s default SIGKILLs a slow drain.
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     mem_limit: 256m
@@ -65,10 +67,9 @@ services:
       # Host gate for the mail surface (/app, /api, /mcp): answers only on this host.
       MAIL_HOST: mail.${DOMAIN}
       SY_SERENDIPITY_READ_KEY: ${EMAIL_GATEWAY_SY_SERENDIPITY_READ_KEY}
-      # Traces + logs -> ClickStack (HyperDX). Unset disables the exporter entirely.
+      # Traces, logs + metrics -> ClickStack (HyperDX). Unset disables the exporter entirely.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
       OTEL_SERVICE_NAME: email-gateway
-      OTEL_RESOURCE_ATTRIBUTES: service.namespace=email-gateway,deployment.environment.name=prod
       # Cleanup page (/app/cleanup) -> the mail core on the mini: its tailnet door (tailscale serve :8797,
       # ACL tag:vps -> tag:devhost) and the bearer the core knows as the caller `session`. The URL keeps the
       # tailnet name because the door only has a cert for it; extra_hosts below pins it (the VPS has no MagicDNS).
