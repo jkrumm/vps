@@ -48,6 +48,8 @@ services:
   shutterflow-share:
     image: ${SHUTTERFLOW_SHARE_IMAGE:-${IMAGE_TAG:-rollhook.jkrumm.com/shutterflow-share:latest}}
     restart: unless-stopped
+    # Stop timeout as on the key broker (issue 4539); Docker's 10 s default SIGKILLs a slow drain.
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
@@ -389,8 +391,10 @@ services:
   # Not RollHook-managed: built by `make shutterflow-key-broker-image TAG=<sha>`, pinned here.
   # ---------------------------------------------------------------------------
   shutterflow-key-broker:
-    image: rollhook.jkrumm.com/shutterflow-key-broker:c0115db9d148fe528d05f8a9979c22d931dc08b2
+    image: rollhook.jkrumm.com/shutterflow-key-broker:05f86118dd59d43c643e6ccf531dcc92170e3cb9
     restart: unless-stopped
+    # basalt-server drains within 20 s and asks for 30 s; Docker's 10 s default SIGKILLs a slow drain.
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     mem_limit: 256m
@@ -404,7 +408,6 @@ services:
       # tier, reached through monitoring-net. stdout stays.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
       OTEL_SERVICE_NAME: shutterflow-key-broker
-      OTEL_RESOURCE_ATTRIBUTES: service.namespace=shutterflow,deployment.environment.name=prod
     volumes:
       - shutterflow-key-broker-state:/var/lib/key-broker
     labels:
