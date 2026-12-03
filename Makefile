@@ -74,7 +74,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
-        check gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
+        check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
 ## Show this help (default). Adapts to ENV — dims targets not available in the current env.
@@ -721,28 +721,47 @@ APP_SERVICE_weatherorb          := weatherorb-site
 PY_YAML := $(if $(shell python3 -I -c 'import yaml' 2>/dev/null && echo y),python3,uv run --no-project --with pyyaml python3)
 
 ## Local validation: compose YAML + invariants + shell syntax — no server, no Docker, no secrets.
+# The parts run side by side (scripts/run-parallel.sh), so none may write into the tree or to a fixed path.
+CHECK_PARTS = _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk
 check:
+	@MAKE="$(MAKE)" bash scripts/run-parallel.sh $(CHECK_PARTS)
+	@echo "OK: local validation passed"
+
+_check-shell:
 	@echo "→ bash -n over shell scripts"; \
 	for f in scripts/*.sh apps/*/scripts/*.sh; do bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		echo "→ shellcheck -S warning"; \
 		shellcheck -S warning scripts/*.sh apps/*/scripts/*.sh || exit 1; \
 	else echo "WARN: shellcheck not installed — skipping (CI runs it)"; fi
-	@echo "→ compose invariant lint + tests"; \
-	$(PY_YAML) scripts/lint-compose.py || exit 1; \
-	$(PY_YAML) -I -m unittest discover -s scripts -p 'test_lint_compose.py' || exit 1; \
-	$(PY_YAML) -I -m unittest discover -s scripts -p 'test_telemetry_lint.py' || exit 1; \
-	$(PY_YAML) -I -m unittest discover -s scripts -p 'test_gen_standard_observability.py' || exit 1; \
-	python3 -I -m unittest discover -s scripts -p 'test_hyperdx_sync.py' || exit 1; \
-	$(MAKE) --no-print-directory gen-standard-check || exit 1; \
-	python3 -I -W ignore -m unittest discover -s scripts -p 'test_gh_actions_telemetry.py' || exit 1; \
-	[ ! -f $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts ] || ! command -v bun >/dev/null 2>&1 || bun $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts lint || exit 1; \
-	bash scripts/test_deploy_affected.sh || exit 1; \
-	bash scripts/test_exp_sweep.sh || exit 1; \
-	bash scripts/test_disk_pressure.sh || exit 1; \
-	python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py' || exit 1; \
-	python3 -I scripts/disk_budget.py --table || exit 1
-	@echo "OK: local validation passed"
+
+_check-compose:
+	@echo "→ compose invariant lint + tests"
+	@$(PY_YAML) scripts/lint-compose.py
+	@$(PY_YAML) -I -m unittest discover -s scripts -p 'test_lint_compose.py'
+
+_check-standard:
+	@$(PY_YAML) -I -m unittest discover -s scripts -p 'test_telemetry_lint.py'
+	@$(PY_YAML) -I -m unittest discover -s scripts -p 'test_gen_standard_observability.py'
+	@$(MAKE) --no-print-directory gen-standard-check
+
+_check-hyperdx:
+	@python3 -I -m unittest discover -s scripts -p 'test_hyperdx_sync.py'
+
+_check-gh-actions:
+	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_gh_actions_telemetry.py'
+
+_check-registry:
+	@[ ! -f $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts ] || ! command -v bun >/dev/null 2>&1 || bun $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts lint
+
+_check-deploy:
+	@bash scripts/test_deploy_affected.sh
+	@bash scripts/test_exp_sweep.sh
+
+_check-disk:
+	@bash scripts/test_disk_pressure.sh
+	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
+	@python3 -I scripts/disk_budget.py --table
 
 ## Write the dashboard and two alerts of every registry entry marked `standard:` into observability/
 ## (docs/observability.md → Standard defaults). gen-standard-check fails when a committed file differs.

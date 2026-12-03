@@ -74,6 +74,8 @@ make check
 
 It runs:
 
+The `_check-*` parts run side by side (`scripts/run-parallel.sh`): each part's output is printed whole, every part runs to its end, and a failure ends with `FAILED: <parts>`. A new check goes into a part and writes neither into the tree nor to a fixed path.
+
 1. `scripts/lint-compose.py` parses every `compose.*.yml` and `apps/*/compose.yml` with PyYAML
    (no Docker, no interpolation, so `op://` references stay as written) and enforces the
    compose invariants. The system `python3` supplies PyYAML when it has it, else `uv run --with pyyaml`.
