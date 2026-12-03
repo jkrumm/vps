@@ -108,7 +108,6 @@ services:
       HOSTED_STORAGE_USER_IDS: ${SHUTTERFLOW_HOSTED_STORAGE_USER_IDS:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
       OTEL_SERVICE_NAME: shutterflow-share
-      OTEL_RESOURCE_ATTRIBUTES: service.namespace=shutterflow,deployment.environment.name=prod
       # Desktop update feed (shutterflow 1653): latest.json + release files served from /releases.
       # Unset = the routes answer 404 and the app boots as before.
       RELEASES_DIR: /releases
