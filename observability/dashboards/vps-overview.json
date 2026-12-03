@@ -188,7 +188,7 @@
             "aggFn": "count",
             "alias": "Error logs",
             "valueExpression": "",
-            "where": "SeverityNumber >= 17",
+            "where": "SeverityNumber >= 17 AND ResourceAttributes['host.name'] = 'vps'",
             "whereLanguage": "sql"
           }
         ],
@@ -433,7 +433,7 @@
         "displayType": "event_patterns",
         "select": "",
         "source": "Logs",
-        "where": "SeverityNumber >= 17",
+        "where": "SeverityNumber >= 17 AND ResourceAttributes['host.name'] = 'vps'",
         "whereLanguage": "sql"
       },
       "containerId": "errors",
@@ -465,8 +465,8 @@
         "displayType": "search",
         "select": "Timestamp, ServiceName, SeverityText, Body",
         "source": "Logs",
-        "where": "SeverityNumber:>=17",
-        "whereLanguage": "lucene"
+        "where": "SeverityNumber >= 17 AND ResourceAttributes['host.name'] = 'vps'",
+        "whereLanguage": "sql"
       },
       "containerId": "errors",
       "h": 7,

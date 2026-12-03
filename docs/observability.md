@@ -626,10 +626,12 @@ Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), e
 | `shutterflow-share server errors >= 3 (15m)` | shutterflow | shutterflow-share 5xx or error spans |
 | `email-gateway errors >= 3 (15m)` | email-gateway | email-gateway error spans |
 | `rollhook error logs >= 1 (15m)` | rollhook | rollhook error logs |
+| `software-factory error logs >= 20 (15m)` | software-factory | software-factory error logs |
 
 A service marked `standard: basalt-server` gets its two alerts from a template instead ("Standard defaults").
 
 The older hand-written alerts (email-gateway ops, shutterflow ops, VPS edge/error logs, OTel ingest) keep their routes.
+`VPS error logs` and the log tiles of `VPS — Overview` count `host.name = 'vps'` only: a service on the mini or a device needs its own alert here, or its errors alert nobody.
 weatherorb's alerts live in its own repo. Not covered: `agw`, `agw-gateway`, `opencode` (tooling; their error spans carry no HTTP status and
 sit at 5–6 % steady state) and `traefik` (the `VPS edge` alerts).
 

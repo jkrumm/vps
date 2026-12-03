@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Apps \u2014 Errors",
+  "displayName": "Apps \u2014 Errors - software-factory error logs (count)",
+  "interval": "15m",
+  "message": null,
+  "name": "software-factory error logs >= 20 (15m)",
+  "note": null,
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "software-factory"
+  ],
+  "threshold": 20,
+  "thresholdType": "above",
+  "tile": "software-factory error logs (count)"
+}

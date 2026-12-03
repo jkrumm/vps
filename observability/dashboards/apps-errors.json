@@ -357,6 +357,41 @@
       "w": 6,
       "x": 6,
       "y": 12
+    },
+    {
+      "config": {
+        "color": "chart-green",
+        "colorRules": [
+          {
+            "color": "chart-error",
+            "label": "errors",
+            "operator": "gte",
+            "value": 20
+          }
+        ],
+        "displayType": "number",
+        "numberFormat": {
+          "mantissa": 0,
+          "output": "number",
+          "thousandSeparated": true
+        },
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Errors",
+            "valueExpression": "",
+            "where": "ServiceName = 'software-factory' AND SeverityNumber >= 17",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Logs"
+      },
+      "h": 3,
+      "id": "6af05722806c09282b9e1991",
+      "name": "software-factory error logs (count)",
+      "w": 6,
+      "x": 0,
+      "y": 15
     }
   ]
 }
