@@ -602,8 +602,8 @@ a body with only `channel` would silently reduce an alert to one webhook.
 
 ### Per-app error alerts → factory Issues
 
-Every app that sends telemetry has an error alert (or several) on the `Factory door` webhook, so an app's errors become an
-Issue in its own repo. The door's `hyperdx` source (one token, held in the `Factory door` webhook's headers) takes every alert;
+Every app that sends telemetry, except the ones named under "Not covered" below, has an error alert (or several) on the
+`Factory door` webhook, so an app's errors become an Issue in its own repo. The door's `hyperdx` source (one token, held in the `Factory door` webhook's headers) takes every alert;
 the **repo comes from a door route**, not from the alert: with an alert's `name` set, HyperDX uses it verbatim as the
 notification title, the door's monitor is that name, and `factory door route-set --source hyperdx --monitor "<name>" --repo
 <repo>` (owner-only, kept in the factory database) sends it to a repo. The threshold is part of the name, so a threshold
@@ -633,7 +633,8 @@ A service marked `standard: basalt-server` gets its two alerts from a template i
 The older hand-written alerts (email-gateway ops, shutterflow ops, VPS edge/error logs, OTel ingest) keep their routes.
 `VPS error logs` and the log tiles of `VPS — Overview` count `host.name = 'vps'` only: a service on the mini or a device needs its own alert here, or its errors alert nobody.
 weatherorb's alerts live in its own repo. Not covered: `agw`, `agw-gateway`, `opencode` (tooling; their error spans carry no HTTP status and
-sit at 5–6 % steady state) and `traefik` (the `VPS edge` alerts).
+sit at 5–6 % steady state), the error logs of `linewatch-app` and `agw-audio` (both on the mini, which `VPS error logs` no
+longer counts), and `traefik` (the `VPS edge` alerts).
 
 Alerts themselves are code too: the same `hyperdx-export`/`hyperdx-apply`
 targets also cover `observability/alerts/*.json`, using the REST v2 `/alerts`
