@@ -53,6 +53,17 @@ else
   echo "\$nrconf{restart} = 'a';" > /etc/needrestart/needrestart.conf
 fi
 
+# Never let needrestart restart the container runtime on its own: a dockerd restart leaves the
+# socket proxies on a stale docker.sock (2026-10-14). The stock needrestart.conf already defers
+# ^docker but not containerd, and it is a package conffile. This conf.d drop-in survives package
+# updates; a deferred restart stays listed (needrestart -r l, "Service restarts being deferred").
+# unattended-upgrades runs apt, so it hits the same DPkg::Post-Invoke hook and this rule too.
+mkdir -p /etc/needrestart/conf.d
+cat > /etc/needrestart/conf.d/50-container-runtime.conf << 'EOF'
+$nrconf{override_rc}{qr(^docker)} = 0;
+$nrconf{override_rc}{qr(^containerd)} = 0;
+EOF
+
 log "Updating system packages..."
 apt-get update -qq && apt-get upgrade -y -qq
 
