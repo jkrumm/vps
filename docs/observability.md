@@ -834,7 +834,7 @@ state file to re-send 24 h (it duplicates rows: do not).
 
 | Signal | Name | Attributes |
 |-|-|-|
-| Trace | one `run` span per workflow run (name: the workflow), a `job` span (started to completed) and a `queue` span (created to started) per job, same trace | `ci.kind` (`run`/`job`/`queue`), `vcs.repository.name`, `cicd.pipeline.name`, `cicd.pipeline.result`, `cicd.pipeline.task.name`, `cicd.pipeline.task.run.result`, `cicd.worker.name`, `ci.runner` (the runner's name, or `github-hosted`), `ci.runner.kind` (`self-hosted`/`hosted`), `vcs.ref.head.name`, run and job URLs. A failed run or job is an Error span |
+| Trace | one `run` span per workflow run (name: the workflow), a `job` span (started to completed) and a `queue` span (created to started) per job, same trace | `ci.kind` (`run`/`job`/`queue`), `vcs.repository.name`, `cicd.pipeline.name`, `cicd.pipeline.result`, `cicd.pipeline.task.name`, `cicd.pipeline.task.run.result`, `cicd.worker.name`, `ci.runner` (the runner's name, or `github-hosted`), `ci.runner.kind` (`self-hosted`/`hosted`), `vcs.ref.head.name`, run and job URLs. A failed run or job is an Error span, so the registry silences the `error-class` lint rule for `ci-poller` |
 | Gauge | `ci.worker.busy` | `ci.runner.name`, `vcs.repository.name`: 1 while a job of an in-progress run sits on that self-hosted runner, else 0. The busy share is its average |
 | Gauge | `ci.pipeline.run.active` | `vcs.repository.name`, `cicd.pipeline.run.state` (`pending` = waiting for a runner, `executing`); one trailing 0 when a repo goes quiet |
 | Gauge | `ci.poll.repos` | the number of repos polled: the poller's heartbeat |
