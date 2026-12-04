@@ -15,7 +15,8 @@ Exit 0: no findings. Exit 1: findings. Exit 2: the lint could not read prod (a p
 verdict; no finding line is printed). `--probe` exits 0 on findings, as the factory reads finding
 lines only from a probe that succeeded.
 
-A rule is silenced for one service in the registry (`ignore: {<rule>: <reason>}`), never here.
+A rule is silenced for one service in the registry (`ignore: {<rule>: <reason>}`), never here; so is the
+error-class tolerance for a named external upstream's 5xx (`upstreams: {<server.address>: ...}`).
 """
 
 import argparse
@@ -135,7 +136,7 @@ SESSIONS = ("hyperdx_sessions", "sessions", "TimestampTime")
 
 # Row limits of the queries; they ask for one more, so a truncated result is an error, not a quiet gap.
 LIMITS = {"activity": 2000, "attrs": 20000, "logs": 2000, "standard": 2000, "errors": 2000, "routes": 2000,
-          "uptime": 2000, "names": 40000}  # names: NAMES_PER_SERVICE rows for up to 200 standard services
+          "uptime": 2000, "upstreams": 200, "names": 40000}  # names: NAMES_PER_SERVICE rows for up to 200 standard services
 # Span names per service the route-name query returns, most frequent first: a service with raw paths has
 # thousands, and its count is then a lower bound rather than a failed run.
 NAMES_PER_SERVICE = 200
@@ -151,6 +152,12 @@ STANDARD_SPAN = (
 )
 
 
+HTTP_STATUS_SQL = (
+    "if(SpanAttributes['http.response.status_code'] != '', SpanAttributes['http.response.status_code'], "
+    "SpanAttributes['http.status_code'])"
+)
+
+
 def union(selects):
     return " UNION ALL ".join(selects)
 
@@ -160,24 +167,26 @@ def quoted(values):
 
 
 # The three standing and two standard-name queries. A span's error class is its exception type, else
-# its HTTP status, gRPC status or error.type; one span name of the class is carried as an example.
+# its HTTP status, gRPC status or error.type; one span name of the class is carried as an example. A client
+# span also carries its server.address and HTTP status, which the registry's `upstreams` are matched on.
 ERRORS_SQL = (
-    "SELECT 'errors' AS q, service, class, any(name) AS name, count() AS rows FROM ("
-    "SELECT e.service AS service, e.name AS name, multiIf(e.exception != '', e.exception, "
+    "SELECT 'errors' AS q, service, class, address, status, any(name) AS name, count() AS rows FROM ("
+    "SELECT e.service AS service, e.name AS name, e.address AS address, "
+    "if(e.address != '', e.http, '') AS status, multiIf(e.exception != '', e.exception, "
     "e.http != '', concat('HTTP ', e.http), e.grpc != '', concat('gRPC ', e.grpc), "
     "e.error_type != '', e.error_type, 'unclassified') AS class FROM ("
     "SELECT ServiceName AS service, SpanName AS name, Timestamp AS at, "
+    "if(SpanKind = 'Client', SpanAttributes['server.address'], '') AS address, "
     "Events.Attributes[indexOf(Events.Name, 'exception')]['exception.type'] AS exception, "
     "SpanAttributes['error.type'] AS error_type, "
-    "if(SpanAttributes['http.response.status_code'] != '', SpanAttributes['http.response.status_code'], "
-    "SpanAttributes['http.status_code']) AS http, SpanAttributes['rpc.grpc.status_code'] AS grpc "
+    f"{HTTP_STATUS_SQL} AS http, SpanAttributes['rpc.grpc.status_code'] AS grpc "
     "FROM otel_traces WHERE Timestamp > now() - INTERVAL 1 DAY AND StatusCode = 'Error') AS e "
     "LEFT JOIN (SELECT service, groupArray(first) AS deploys FROM ("
     "SELECT ServiceName AS service, min(Timestamp) AS first FROM otel_traces "
     "WHERE Timestamp > now() - INTERVAL 7 DAY GROUP BY service, ResourceAttributes['service.version']) "
     "GROUP BY service) AS d ON e.service = d.service "
     f"WHERE NOT arrayExists(first -> e.at >= first AND e.at < first + INTERVAL {DEPLOY_MINUTES} MINUTE, d.deploys)"
-    ") GROUP BY service, class ORDER BY rows DESC, service, class"
+    ") GROUP BY service, class, address, status ORDER BY rows DESC, service, class, address, status"
 )
 METHOD_SQL = "if(SpanAttributes['http.request.method'] != '', SpanAttributes['http.request.method'], SpanAttributes['http.method'])"
 ROUTES_SQL = (
@@ -206,9 +215,27 @@ def standard_queries(services):
     return [names, uptime]
 
 
-def build_queries(standard=()):
+def named_upstreams(registry):
+    """(service, server.address) of every upstream a live registry entry names."""
+    return sorted((name, address) for name, entry in registry.items() if entry.get("status") != "retired"
+                  for address in entry.get("upstreams") or {})
+
+
+def upstream_query(upstreams):
+    """All client spans to each named upstream and how many of them answered 5xx: the share error-class tolerates."""
+    pairs = ", ".join(f"({quoted(pair)})" for pair in upstreams)
+    return (
+        "SELECT 'upstreams' AS q, ServiceName AS service, SpanAttributes['server.address'] AS address, "
+        f"count() AS total, countIf(startsWith({HTTP_STATUS_SQL}, '5')) AS rows FROM otel_traces "
+        "WHERE Timestamp > now() - INTERVAL 1 DAY AND SpanKind = 'Client' "
+        f"AND (ServiceName, SpanAttributes['server.address']) IN ({pairs}) "
+        f"GROUP BY service, address LIMIT {LIMITS['upstreams'] + 1}"
+    )
+
+
+def build_queries(standard=(), upstreams=()):
     """The read-only queries; every row is tagged with its query name in column q. The two standard-name
-    queries run only when the registry marks a service as standard."""
+    queries run only when the registry marks a service as standard, the upstream one only when it names one."""
     activity = union(
         f"SELECT '{sig}' AS signal, ServiceName AS service, count() AS rows7d, "
         f"countIf({col} > now() - INTERVAL 1 DAY) AS rows24h, toUnixTimestamp(max({col})) AS last "
@@ -243,12 +270,12 @@ def build_queries(standard=()):
         f"FROM ({standard_names}) GROUP BY service ORDER BY service LIMIT {LIMITS['standard'] + 1}",
         f"{ERRORS_SQL} LIMIT {LIMITS['errors'] + 1}",
         f"{ROUTES_SQL} LIMIT {LIMITS['routes'] + 1}",
-    ] + (standard_queries(standard) if standard else [])
+    ] + (standard_queries(standard) if standard else []) + ([upstream_query(upstreams)] if upstreams else [])
 
 
-def clickhouse(ssh, standard=()):
+def clickhouse(ssh, standard=(), upstreams=()):
     """Run the queries on the prod ClickStack; returns {query name: [row dict]}."""
-    script = "\n".join(sql + ";" for sql in build_queries(standard))
+    script = "\n".join(sql + ";" for sql in build_queries(standard, upstreams))
     remote = "docker exec -i clickstack clickhouse-client --multiquery --format JSONEachRow"
     try:
         proc = subprocess.run(shlex.split(ssh) + [remote], input=script, capture_output=True, text=True, timeout=120)
@@ -675,13 +702,30 @@ def evaluate(registry, snap, now, drift=None, postgres=None, skipped=None):
         if name not in beating:
             add("uptime", name, f"no {UPTIME_METRIC} sample in {UPTIME_MINUTES} min", 0, f"samples/{UPTIME_MINUTES}m", 1, op=">=")
 
-    errors = {}
+    # A named upstream's own 5xx are left out while they are at most its share of the calls to it.
+    tolerated = {}
+    for row in snap.get("upstreams", []):
+        spec = ((live(row["service"]) or {}).get("upstreams") or {}).get(row["address"])
+        if spec and row["rows"] / row["total"] <= spec["max_error_share"]:
+            tolerated[(row["service"], row["address"])] = (row, spec)
+
+    errors, left_out = {}, {}
     for row in snap.get("errors", []):
-        if not retired(row["service"]):
+        if retired(row["service"]):
+            continue
+        key = (row["service"], row.get("address", ""))
+        if key in tolerated and row.get("status", "").startswith("5"):
+            left_out[key] = left_out.get(key, 0) + row["rows"]
+        else:
             errors.setdefault(row["service"], []).append(row)
+    for (name, address), spans in sorted(left_out.items()):
+        calls, spec = tolerated[(name, address)]
+        skip("error-class", name,
+             f"{spans} error spans left out: {calls['rows']} of {calls['total']} client spans to {address} answered "
+             f"5xx ({pct(calls['rows'], calls['total'])}, 24 h), tolerated {spec['max_error_share']:.0%}: {spec['reason']}")
     for name, rows in sorted(errors.items()):
         count = sum(r["rows"] for r in rows)
-        classes = top({r["class"][:60]: r["rows"] for r in rows})
+        classes = top(tally([dict(r, short=r["class"][:60]) for r in rows], "short", lambda _: True))
         example = mask(max(rows, key=lambda r: r["rows"])["name"])
         add("error-class", name, f"{count} error spans (24 h) outside the {DEPLOY_MINUTES} min after a deploy: "
             f"{classes}; e.g. span {example!r}",
@@ -768,7 +812,7 @@ def main(argv=None):
 
     registry = load_registry(args.registry)
     try:
-        snap = clickhouse(args.ssh, standard_services(registry))
+        snap = clickhouse(args.ssh, standard_services(registry), named_upstreams(registry))
         if args.seed_budgets:
             return seed_budgets(snap)
         snap["tables"] = postgres_tables(args.ssh, args.psql)

@@ -272,6 +272,48 @@ class Standing(unittest.TestCase):
         stranger = {"errors": [{"service": "nobody", "class": "E", "name": "n", "rows": 1}]}
         self.assertEqual(of("error-class", findings(stranger))[0].repo, "vps")
 
+    def test_upstream_5xx_tolerated_up_to_its_share(self):
+        registry, _ = fixture()
+        registry["plain-api"]["upstreams"] = {"up.test": {"max_error_share": 0.2, "reason": "flaky vendor"}}
+
+        def error(rows, status="504", address="up.test"):
+            return {"service": "plain-api", "class": f"HTTP {status}", "address": address, "status": status,
+                    "name": "GET up", "rows": rows}
+
+        def counted(errors, failed, skipped=None):
+            snap = {"errors": errors,
+                    "upstreams": [{"service": "plain-api", "address": "up.test", "total": 100, "rows": failed}]}
+            return [f.value for f in of("error-class", findings(snap, skipped, registry))]
+
+        skipped = []
+        self.assertEqual(counted([error(15), error(5, "500")], 20, skipped), [])  # at the share
+        self.assertEqual(skipped, ["skipped error-class plain-api: 20 error spans left out: 20 of 100 client spans "
+                                   "to up.test answered 5xx (20.0 %, 24 h), tolerated 20%: flaky vendor"])
+        skipped = []
+        self.assertEqual(counted([error(21)], 21, skipped), [21])  # above it
+        self.assertEqual(skipped, [])
+        left = error(4)
+        for other in (error(2, "404"), error(2, address="other.test"), error(2, "500", address="")):
+            self.assertEqual(counted([left, other], 4), [2], other)  # a 4xx, another host, the service's own span
+        # without the totals of the upstream nothing is left out
+        self.assertEqual(of("error-class", findings({"errors": [left]}, registry=registry))[0].value, 4)
+
+    def test_upstream_query_runs_only_for_a_named_upstream(self):
+        registry, _ = fixture()
+        self.assertEqual(lint.named_upstreams(registry), [])
+        registry["plain-api"]["upstreams"] = {"up.test": {"max_error_share": 0.2, "reason": "r"}}
+        pairs = lint.named_upstreams(registry)
+        self.assertEqual(pairs, [("plain-api", "up.test")])
+        self.assertEqual(len(lint.build_queries(upstreams=pairs)), len(lint.build_queries()) + 1)
+        self.assertIn("IN (('plain-api', 'up.test'))", lint.build_queries(upstreams=pairs)[-1])
+        registry["plain-api"]["status"] = "retired"
+        self.assertEqual(lint.named_upstreams(registry), [])
+
+    def test_error_classes_split_over_addresses_are_summed(self):
+        rows = [{"service": "plain-api", "class": "HTTP 500", "address": a, "status": "500", "name": "n", "rows": 2}
+                for a in ("a.test", "b.test")]
+        self.assertIn("'HTTP 500' x 4", of("error-class", findings({"errors": rows}))[0].measured)
+
     def test_route_share(self):
         found = of("route-share", findings(self.snapshot()))
         self.assertEqual([figure(f) for f in found], [("plain-repo", 0.7, "<=", 0.5)])
@@ -395,6 +437,10 @@ class Registry(unittest.TestCase):
             for rule, reason in (e.get("ignore") or {}).items():
                 self.assertIn(rule, lint.RULES, f"{name}: unknown rule {rule}")
                 self.assertTrue(reason, f"{name}: ignore.{rule} needs a reason")
+            for address, spec in (e.get("upstreams") or {}).items():
+                self.assertEqual(set(spec), {"max_error_share", "reason"}, f"{name}: upstreams.{address}")
+                self.assertTrue(0 < spec["max_error_share"] < 1, f"{name}: upstreams.{address} share")
+                self.assertTrue(spec["reason"], f"{name}: upstreams.{address} needs a reason")
             for key in e.get("budget") or {}:
                 self.assertIn(key, (*lint.SIGNALS, "untraced_logs"), f"{name}: unknown budget key {key}")
 

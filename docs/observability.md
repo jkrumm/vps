@@ -162,6 +162,8 @@ leave the window.
 - **`error-class`**: spans with status `Error` in the last 24 h that did not start in the 30 minutes after any
   `service.version` of their service first appeared (a deploy). The class is the exception type, else the HTTP status,
   gRPC status or `error.type`. One finding per service: the count, the three largest classes and one span name.
+  A registry entry may name an external upstream (`upstreams`, "Silencing a rule"): its 5xx are left out while they
+  stay at or below the tolerated share.
 - **`seq-scan`**: a table of at least 1,000 rows, scanned in the last day, whose sequential scans read 500 rows or more
   on average and run more than **100 times a day**. The rate is measured against this host's newest reading at least a
   day old (`~/.local/state/telemetry-lint/scans.json`), so a fixed table drops out within two weekly passes; without a
@@ -179,6 +181,7 @@ Never edit the script. Say it in the service's registry entry:
 |-|-|
 | `ignore: { <rule>: "<reason>" }` | that rule stays quiet for that service and the run prints `skipped …` with the reason; the reason is required (a test checks the rule name and that a reason exists) |
 | `postgres: { ignore: { "<vps\|mini>:<database.>schema.table": "<reason>" } }` | the same for one table of `seq-scan` (the VPS server has no database part) |
+| `upstreams: { <server.address>: { max_error_share: 0.2, reason: "<why>" } }` | `error-class` leaves out that service's client spans with that `server.address` and an HTTP 5xx status while all such spans are at most `max_error_share` (above 0, below 1) of its client spans to that address in the last 24 h (the share counts the deploy minutes too). Above the share every one counts. A 4xx, a 5xx from another address and the service's own error spans always count. The run prints `skipped error-class …` with what it left out; both keys are required |
 | `expected: none` or `expected: [logs]` | which `signals` must not go silent; `none` for intermittent emitters (a job that logs once per deploy) and for services that by design emit nothing (`signals: []`) |
 | `budget: { traces, logs, metrics, untraced_logs }` | the ceilings: rows per day per signal, and the largest untraced share (0–1). A key left out is no check, so a new service is unchecked until it has one |
 

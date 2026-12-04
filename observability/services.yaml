@@ -29,6 +29,9 @@
 #              finding. A key left out is no check. First values: 3x the 7-day average, floor 100 (--seed-budgets).
 #   ignore     {<rule>: <reason>} silences one lint rule for this service; the reason is required.
 #              Rule names: docs/observability.md → "Telemetry lint".
+#   upstreams  {<server.address>: {max_error_share: 0-1, reason: <why>}}: an external service this one calls.
+#              `error-class` leaves out the client spans to it that answered HTTP 5xx while they are at most that
+#              share of all client spans to it in 24 h; both keys are required.
 #
 # `postgres` (end of file) names the owners of Postgres schemas and databases for the seq-scan query.
 #
@@ -60,7 +63,7 @@ services:
   - { name: shutterflow-key-broker, namespace: shutterflow, host: vps, env: prod, repo: shutterflow, signals: [logs, metrics], budget: { logs: 100, metrics: 4320, untraced_logs: 1 }, notes: "Logs and metrics carry service.namespace (fixed in code, not read from OTEL_RESOURCE_ATTRIBUTES), deployment.environment.name (prod under NODE_ENV=production) and service.version (the 7-character short SHA the image was built from: SERVICE_VERSION in apps/shutterflow/scripts/key-broker-image.sh, cut in code). No traces. metrics is one process.uptime point a minute (1,440 a day) at 3x (issue 4539)." }
 
   # --- Mac mini ---
-  - { name: argo-api, namespace: argo, host: mini, env: prod, repo: argo, signals: [traces, logs, metrics], standard: basalt-server, budget: { traces: 54000, logs: 100, untraced_logs: 0.05, metrics: 4320 }, notes: "Authed tier (otel.<domain>)." }
+  - { name: argo-api, namespace: argo, host: mini, env: prod, repo: argo, signals: [traces, logs, metrics], standard: basalt-server, budget: { traces: 54000, logs: 100, untraced_logs: 0.05, metrics: 4320 }, upstreams: { personal.connectapi.garmin.com: { max_error_share: 0.2, reason: "Garmin's own transient 5xx: the sync tolerates one and the next run fetches the day. One of its four per-day endpoints failing for good is about 24 % and still counts." } }, notes: "Authed tier (otel.<domain>)." }
   - { name: iris-server, namespace: iris, host: mini, env: prod, repo: iris, signals: [traces, logs, metrics], standard: basalt-server, budget: { traces: 1000, logs: 540, metrics: 4320, untraced_logs: 0.95 }, ignore: { route-name: "iris's SSE stream spans are named by operation (e.g. sse.stream), not {METHOD} {route template}; the rename is in the iris repo (signal filed to iris). Remove this ignore with that fix." }, notes: "Traces budget covers the dev bursts of the owner's iris sessions: 7, 13, 17, 19, 54 spans a day on 2026-11-14 to 18, then 622 on 2026-11-20. Metrics is the basalt-server bootstrap's process.uptime gauge, one point a minute (1,440 a day); 3x that is the ceiling." }
   - { name: agw, namespace: agw, host: mini, env: prod, repo: agent-workflows, signals: [traces, logs], budget: { traces: 9600, logs: 100, untraced_logs: 1 } }
   - { name: agw-gateway, namespace: agw, host: mini, env: prod, repo: agent-workflows, signals: [traces, logs], expected: [traces], budget: { traces: 9700, logs: 100, untraced_logs: 1 }, notes: "Logs are warn and error only (packages/gateway/src/logs.ts); a healthy gateway has nothing to warn about and is silent on logs, so only traces must not go quiet." }
