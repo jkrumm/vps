@@ -179,7 +179,7 @@ ensure_user_and_docker() {
   # rootless-extras pinned to the docker-ce version already running.
   # libatomic1: the prebuilt Node that tools fetch for themselves (pyright-python, setup-node) links against it.
   local pkgs=(--no-upgrade uidmap slirp4netns libatomic1)
-  if ! dpkg-query -W -f '${Status}' docker-ce-rootless-extras 2>/dev/null | grep -q 'install ok installed'; then
+  if ! grep -q 'install ok installed' <<<"$(dpkg-query -W -f '${Status}' docker-ce-rootless-extras 2>/dev/null)"; then
     pkgs+=("docker-ce-rootless-extras=$(dpkg-query -W -f '${Version}' docker-ce)")
   fi
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkgs[@]}" </dev/null >/dev/null
@@ -194,7 +194,7 @@ ensure_user_and_docker() {
 
   # Re-assert the no-privilege invariants on every run (drift from a manual edit).
   for grp in docker sudo; do
-    if id -nG "${RUNNER_USER}" | tr ' ' '\n' | grep -qx "${grp}"; then
+    if grep -qx "${grp}" <<<"$(id -nG "${RUNNER_USER}" | tr ' ' '\n')"; then
       gpasswd -d "${RUNNER_USER}" "${grp}"
     fi
   done

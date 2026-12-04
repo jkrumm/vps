@@ -69,7 +69,7 @@ else
   echo "WARNING: key.pem left world-readable — run: sudo chgrp 999 ${CERTS_DIR}/key.pem && chmod 640 ${CERTS_DIR}/key.pem" >&2
 fi
 
-if docker ps --format '{{.Names}}' | grep -q '^mariadb$'; then
+if grep -q '^mariadb$' <<<"$(docker ps --format '{{.Names}}')"; then
   echo "Reloading TLS in running mariadb container (FLUSH SSL)..."
   # On failure remove cert.pem: the next run sees "changed" and retries, instead of
   # reporting "unchanged" while MariaDB keeps serving the old cert. Exit non-zero

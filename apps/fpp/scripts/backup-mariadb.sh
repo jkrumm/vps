@@ -67,7 +67,7 @@ docker run --rm \
   > "${TMP}"
 
 gzip -t "${TMP}"
-if ! gzip -dc "${TMP}" | tail -n 5 | grep -q '^-- Dump completed'; then
+if ! grep -q '^-- Dump completed' <<<"$(gzip -dc "${TMP}" | tail -n 5)"; then
   log "Dump incomplete: no '-- Dump completed' trailer"
   exit 1
 fi
