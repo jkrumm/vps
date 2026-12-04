@@ -286,6 +286,7 @@ class Standing(unittest.TestCase):
             return [f.value for f in of("error-class", findings(snap, skipped, registry))]
 
         skipped = []
+        self.assertEqual(counted([error(5)], 5), [])  # below the share
         self.assertEqual(counted([error(15), error(5, "500")], 20, skipped), [])  # at the share
         self.assertEqual(skipped, ["skipped error-class plain-api: 20 error spans left out: 20 of 100 client spans "
                                    "to up.test answered 5xx (20.0 %, 24 h), tolerated 20%: flaky vendor"])
