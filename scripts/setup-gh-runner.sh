@@ -227,10 +227,11 @@ ensure_user_and_docker() {
     docker info --format '  ✓ rootless Docker {{.ServerVersion}} ({{.SecurityOptions}})'
 }
 
-# Browser tests: the system libraries headless Chromium links against (docs/gh-runner.md →
+# Browser tests: the system libraries headless Chromium and WebKit link against (docs/gh-runner.md →
 # Browser tests). Jobs have no sudo, so `playwright install --with-deps` cannot do this itself.
-# The list is Playwright's own for ubuntu24.04 chromium (nativeDeps in playwright-core), plus its
-# base fonts; Firefox, WebKit and Xvfb (headed) are left out. NEEDRESTART_MODE=l: needrestart is
+# The lists are Playwright's own for ubuntu24.04 chromium and webkit (nativeDeps in
+# playwright-core), plus its base fonts (webkit adds only what chromium does not name); Firefox
+# and Xvfb (headed) are left out. NEEDRESTART_MODE=l: needrestart is
 # set to restart services on its own here, and an apt run on this host must never restart prod's.
 ensure_browser_libs() {
   local pkgs=(
@@ -238,10 +239,18 @@ ensure_browser_libs() {
     libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1
     libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2
     libfontconfig1 libfreetype6 fonts-liberation
+    # WebKit
+    gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+    libatomic1 libavif16 libcairo-gobject2 libenchant-2-2 libepoxy0 libevent-2.1-7t64 libflite1
+    libgdk-pixbuf-2.0-0 libgles2 libgstreamer-gl1.0-0 libgstreamer-plugins-bad1.0-0
+    libgstreamer-plugins-base1.0-0 libgstreamer1.0-0 libgtk-4-1 libharfbuzz-icu0 libharfbuzz0b
+    libhyphen0 libicu74 libjpeg-turbo8 liblcms2-2 libmanette-0.2-0 libopus0 libpangocairo-1.0-0
+    libpng16-16t64 libsecret-1-0 libvpx9 libwayland-client0 libwayland-egl1 libwayland-server0
+    libwebp7 libwebpdemux2 libwoff1 libx264-164 libxml2 libxslt1.1
   )
   DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -qq \
     --no-install-recommends --no-upgrade --no-remove "${pkgs[@]}" </dev/null >/dev/null
-  echo "  ✓ headless Chromium system libraries present"
+  echo "  ✓ headless Chromium and WebKit system libraries present"
 }
 
 setup() {

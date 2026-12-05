@@ -88,7 +88,7 @@ Then switch the repo's workflows to `runs-on: [self-hosted, vps]` and give jobs 
 `timeout-minutes` (a hung job holds one of that repo's runners until it times out). The job steps must not assume
 the hosted image's preinstalled tools: install them per job (`oven-sh/setup-bun`,
 `astral-sh/setup-uv`, …). The host has `git`, `curl`, `unzip`, `docker` (rootless) and `libatomic1` (the prebuilt Node binaries that
-pyright-python or `setup-node` fetch need it) and the libraries headless Chromium needs (Browser tests below) — no rustup, Node or Python toolchains. Tool caches persist in `gh-runner`'s home between jobs, so
+pyright-python or `setup-node` fetch need it) and the libraries headless Chromium and WebKit need (Browser tests below) — no rustup, Node or Python toolchains. Tool caches persist in `gh-runner`'s home between jobs, so
 `actions/cache`-backed options (`setup-uv`'s `enable-cache`, `setup-node`'s `cache`) only add an
 upload/download round trip here.
 
@@ -97,21 +97,23 @@ host). Publish them on loopback with a dynamic port — `ports: ["127.0.0.1::543
 `${{ job.services.<name>.ports['5432'] }}` — because runners of several repos share this host
 and a fixed port collides. No privileged containers (rootless).
 
-### Browser tests (Playwright Chromium)
+### Browser tests (Playwright Chromium and WebKit)
 
-The host carries the system libraries headless Chromium links against (`ensure_browser_libs` in
-`scripts/setup-gh-runner.sh`). The browser itself comes with the job, in the version the repo
+The host carries the system libraries headless Chromium and WebKit link against
+(`ensure_browser_libs` in `scripts/setup-gh-runner.sh`). The browser itself comes with the job, in the version the repo
 pins, and stays cached in `gh-runner`'s `~/.cache/ms-playwright`:
 
 ```yaml
-- run: bunx playwright install --only-shell chromium # or: npx playwright install …
+- run: bunx playwright install --only-shell chromium webkit # or: npx playwright install …
 - run: bunx playwright test
 ```
 
 - Never `--with-deps` or `playwright install-deps`: both call `sudo`, which the job does not have.
 - `--only-shell` downloads the headless shell alone, which is what a headless run launches. Drop it
   for `channel: 'chromium'` (the new headless mode).
-- Headless Chromium only: Firefox, WebKit and headed runs (Xvfb) have no libraries here.
+- Headless Chromium and WebKit only: Firefox and headed runs (Xvfb) have no libraries here.
+- WebKit's libraries (GStreamer, FFmpeg, GTK 4) cost about 340 MB of host disk.
+- Linux WebKit is Safari's engine, not Safari on iOS: a macOS or device run still differs.
 - Leave `chromiumSandbox` off (Playwright's default): Ubuntu 24.04's AppArmor refuses the user
   namespace the sandbox needs.
 - Runners of all repos share the host's network: a `webServer` on a fixed port fails when another
