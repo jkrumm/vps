@@ -150,7 +150,7 @@ ClickHouse actually received, and runs three standing queries. It is the factory
 | `drift` | an alert or dashboard exists in prod but not in `observability/`, or the reverse (names compared; those tagged for another repo, `weatherorb` and `agw`, are left out as in `hyperdx-export`). Fix with `make hyperdx-export` or `make hyperdx-apply`, so it has no registry switch | 0 |
 | `route-name` | a server span of a `standard: basalt-server` service is not named `{METHOD} {route template}` (the template of `http.route` where set), or holds a raw value (number, UUID, long token, query string). A method alone is accepted for an unmatched request (404, 405) | 0 spans |
 | `uptime` | a `standard: basalt-server` service has no `process.uptime` sample in the last 10 minutes | ≥ 1 sample |
-| `error-class` | standing query, below | 0 spans |
+| `error-class` | standing query, below | spans ≤ `budget.error_spans` (default 0) |
 | `seq-scan` | standing query, below | ≤ 100 scans a day |
 | `route-share` | standing query, below | share ≤ 0.5 |
 
@@ -163,7 +163,8 @@ leave the window.
   `service.version` of their service first appeared (a deploy). The class is the exception type, else the HTTP status,
   gRPC status or `error.type`. One finding per service: the count, the three largest classes and one span name.
   A registry entry may name an external upstream (`upstreams`, "Silencing a rule"): its 5xx are left out while they
-  stay at or below the tolerated share.
+  stay at or below the tolerated share. A finding fires only when the remaining count exceeds the service's
+  `budget.error_spans`.
 - **`seq-scan`**: a table of at least 1,000 rows, scanned in the last day, whose sequential scans read 500 rows or more
   on average and run more than **100 times a day**. The rate is measured against this host's newest reading at least a
   day old (`~/.local/state/telemetry-lint/scans.json`), so a fixed table drops out within two weekly passes; without a
@@ -184,6 +185,7 @@ Never edit the script. Say it in the service's registry entry:
 | `upstreams: { <server.address>: { max_error_share: 0.2, reason: "<why>" } }` | `error-class` leaves out that service's client spans with that `server.address` and an HTTP 5xx status while all such spans are at most `max_error_share` (above 0, below 1) of its client spans to that address in the last 24 h (the share counts the deploy minutes too). Above the share every one counts. A 4xx, a 5xx from another address and the service's own error spans always count. The run prints `skipped error-class …` with what it left out; both keys are required |
 | `expected: none` or `expected: [logs]` | which `signals` must not go silent; `none` for intermittent emitters (a job that logs once per deploy) and for services that by design emit nothing (`signals: []`) |
 | `budget: { traces, logs, metrics, untraced_logs }` | the ceilings: rows per day per signal, and the largest untraced share (0–1). A key left out is no check, so a new service is unchecked until it has one |
+| `budget: { error_spans: 2 }` | nonnegative integer ceiling for `error-class` spans per 24 h, after deploy and named-upstream exclusions. Omit it to keep the default of zero. Use it for services that relay third-party failures not covered by `upstreams`; all remaining errors count toward the ceiling, including the service's own errors |
 
 A ceiling is a number a person sets in the registry. The first ones were set on 2026-11-17 at 3× the 7-day daily average
 with a floor of 100 rows (`host-agent` and `host-probe`, deployed 2026-11-14, from the 24 h rate). `python3 scripts/telemetry-lint.py

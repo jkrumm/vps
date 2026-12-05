@@ -725,11 +725,14 @@ def evaluate(registry, snap, now, drift=None, postgres=None, skipped=None):
              f"5xx ({pct(calls['rows'], calls['total'])}, 24 h), tolerated {spec['max_error_share']:.0%}: {spec['reason']}")
     for name, rows in sorted(errors.items()):
         count = sum(r["rows"] for r in rows)
+        limit = ((live(name) or {}).get("budget") or {}).get("error_spans", 0)
+        if count <= limit:
+            continue
         classes = top(tally([dict(r, short=r["class"][:60]) for r in rows], "short", lambda _: True))
         example = mask(max(rows, key=lambda r: r["rows"])["name"])
         add("error-class", name, f"{count} error spans (24 h) outside the {DEPLOY_MINUTES} min after a deploy: "
             f"{classes}; e.g. span {example!r}",
-            count, "spans/24h", 0)
+            count, "spans/24h", limit)
 
     for row in snap.get("routes", []):
         name, total, route = row["service"], row["total"], row["route"]

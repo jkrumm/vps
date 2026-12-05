@@ -272,6 +272,15 @@ class Standing(unittest.TestCase):
         stranger = {"errors": [{"service": "nobody", "class": "E", "name": "n", "rows": 1}]}
         self.assertEqual(of("error-class", findings(stranger))[0].repo, "vps")
 
+    def test_error_class_budget(self):
+        registry, _ = fixture()
+        registry["plain-api"]["budget"] = {"error_spans": 2}
+        for count in (1, 2, 3):
+            with self.subTest(count=count):
+                snap = {"errors": [{"service": "plain-api", "class": "E", "name": "n", "rows": count}]}
+                found = of("error-class", findings(snap, registry=registry))
+                self.assertEqual([figure(f) for f in found], [] if count <= 2 else [("plain-repo", 3, "<=", 2)])
+
     def test_upstream_5xx_tolerated_up_to_its_share(self):
         registry, _ = fixture()
         registry["plain-api"]["upstreams"] = {"up.test": {"max_error_share": 0.2, "reason": "flaky vendor"}}
@@ -442,8 +451,10 @@ class Registry(unittest.TestCase):
                 self.assertEqual(set(spec), {"max_error_share", "reason"}, f"{name}: upstreams.{address}")
                 self.assertTrue(0 < spec["max_error_share"] < 1, f"{name}: upstreams.{address} share")
                 self.assertTrue(spec["reason"], f"{name}: upstreams.{address} needs a reason")
-            for key in e.get("budget") or {}:
-                self.assertIn(key, (*lint.SIGNALS, "untraced_logs"), f"{name}: unknown budget key {key}")
+            for key, value in (e.get("budget") or {}).items():
+                self.assertIn(key, (*lint.SIGNALS, "untraced_logs", "error_spans"), f"{name}: unknown budget key {key}")
+                if key == "error_spans":
+                    self.assertTrue(type(value) is int and value >= 0, f"{name}: error_spans must be a nonnegative integer")
 
 
 if __name__ == "__main__":
