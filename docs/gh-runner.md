@@ -106,8 +106,10 @@ starts its own private cluster, as basalt-server's `startTestDatabase` does. No 
 and no server runs (`create_main_cluster = false`). The directory is not on `PATH`: a job calls the
 binaries by their full path unless its test kit looks there itself. The socket directory
 `/var/run/postgresql` is not writable for `gh-runner`, so a job's cluster listens on loopback with
-`unix_socket_directories=''` (or a directory of its own), on a port it picks free. A job that needs a
-database server still uses `services:` containers.
+`unix_socket_directories=''` (or a directory of its own), on a port it picks free. Run them with
+`LC_ALL=C`, as that test kit does: a runner takes `LANG` from the shell that registered it, and
+`initdb` fails on one the host has not generated (`en_US.UTF-8`). A job that needs a database server
+still uses `services:` containers.
 
 ### Browser tests (Playwright Chromium and WebKit)
 
