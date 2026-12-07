@@ -19,6 +19,7 @@ DRY_RUN="${DRY_RUN:-0}"
 # (setup-gh-runner.sh's limit). A function, not an associative array: macOS ships bash 3.2.
 instances() {
   case "$1" in
+    argo) echo 3 ;;       # parallel job groups: static and build, unit, server
     weatherorb) echo 0 ;; # retired from this host 2026-12-03
     *) echo 1 ;;
   esac

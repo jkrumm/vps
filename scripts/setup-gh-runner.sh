@@ -253,6 +253,23 @@ ensure_browser_libs() {
   echo "  ✓ headless Chromium and WebKit system libraries present"
 }
 
+# PostgreSQL 16 server binaries (initdb, pg_ctl in /usr/lib/postgresql/16/bin) for a job that starts
+# its own private cluster (docs/gh-runner.md → PostgreSQL server binaries). No cluster and no running
+# server on the host: postgresql-common goes in first, so its createcluster.conf can say so before the
+# server package's postinst would create `16 main`.
+ensure_postgres_server() {
+  local conf=/etc/postgresql-common/createcluster.conf
+  local apt=(env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+    apt-get install -y -qq --no-install-recommends --no-upgrade --no-remove)
+  "${apt[@]}" postgresql-common </dev/null >/dev/null
+  if ! grep -qx 'create_main_cluster = false' "${conf}"; then
+    sed -i '/^create_main_cluster[[:space:]]*=/d' "${conf}"
+    echo 'create_main_cluster = false' >>"${conf}"
+  fi
+  "${apt[@]}" postgresql-16 </dev/null >/dev/null
+  echo "  ✓ PostgreSQL 16 server binaries present (no cluster)"
+}
+
 setup() {
   # Read the token before anything else touches stdin (apt and installdependencies.sh would eat it).
   local token=""
@@ -262,6 +279,7 @@ setup() {
   fi
   ensure_user_and_docker
   ensure_browser_libs
+  ensure_postgres_server
   ensure_watchdog
   ensure_ci_slice
 

@@ -19,6 +19,7 @@ One runner shared by all repos would need the repos in a GitHub organization.
 | Watchdog | `gh-runner-watchdog.timer` (every 5 min) restarts a runner stuck in reconnect back-off |
 | CPU priority | all runner services run in `ghrunner.slice` (`CPUWeight=20`, no cap; `system.slice` with prod is 100) |
 | Docker | one rootless daemon in `gh-runner`'s user systemd (`systemctl --user` + linger) |
+| PostgreSQL | 16 server binaries in `/usr/lib/postgresql/16/bin`, no cluster and no server on the host |
 | Code | `scripts/setup-gh-runner.sh`, `scripts/gh-runner-sync.sh`, `scripts/gh-runner-watchdog.sh`, `make gh-runner-{setup,remove,sync}` |
 | Disk hygiene | `cron/docker-prune` (daily 04:35: unused images and job volumes of the rootless daemon, build cache capped at 3 GB; `scripts/gh-runner-clean.sh` 04:40: runner self-update leftovers; at 82 % disk use `scripts/disk-pressure.sh` also removes containers older than 24 h). Per-directory bounds: `docs/disk.md` |
 
@@ -96,6 +97,17 @@ Job `services:` containers work (verified: Postgres on a published port, reached
 host). Publish them on loopback with a dynamic port — `ports: ["127.0.0.1::5432"]`, then
 `${{ job.services.<name>.ports['5432'] }}` — because runners of several repos share this host
 and a fixed port collides. No privileged containers (rootless).
+
+### PostgreSQL server binaries
+
+The host carries the PostgreSQL 16 server binaries (`initdb`, `pg_ctl` in `/usr/lib/postgresql/16/bin`,
+from the Ubuntu archive; `ensure_postgres_server` in `scripts/setup-gh-runner.sh`) for a job that
+starts its own private cluster, as basalt-server's `startTestDatabase` does. No cluster is created
+and no server runs (`create_main_cluster = false`). The directory is not on `PATH`: a job calls the
+binaries by their full path unless its test kit looks there itself. The socket directory
+`/var/run/postgresql` is not writable for `gh-runner`, so a job's cluster listens on loopback with
+`unix_socket_directories=''` (or a directory of its own), on a port it picks free. A job that needs a
+database server still uses `services:` containers.
 
 ### Browser tests (Playwright Chromium and WebKit)
 
