@@ -181,6 +181,8 @@ ensure_job_home() {
   for entry in .cache .config .docker .local .npm .bun/install; do
     as_runner mkdir -p "${RUNNER_HOME}/${entry}"
     if [[ "$(readlink "${home}/${entry}")" != "${RUNNER_HOME}/${entry}" ]]; then
+      # A job that deleted the link leaves a real directory in its place: a private cache, disposable.
+      [[ -L "${home}/${entry}" ]] || as_runner rm -rf "${home}/${entry}"
       as_runner ln -sfnT "${RUNNER_HOME}/${entry}" "${home}/${entry}"
     fi
   done

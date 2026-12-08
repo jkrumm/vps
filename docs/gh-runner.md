@@ -41,7 +41,7 @@ Every runner's `.env` sets `HOME` to `<install>/home`. `oven-sh/setup-bun` alway
 while the other ran it (`spawn ETXTBSY`, 2026-12-08). Only the Bun binary is private (about 90 MB
 per runner): `.cache`, `.config`, `.docker`, `.local`, `.npm` and `.bun/install` are symlinks to
 `gh-runner`'s home, so package caches and Playwright browsers stay shared. A tool that writes
-another directory under `~` gets one per runner: add it to `ensure_job_home` in
+another file or directory under `~` (`.gitconfig`, `.npmrc`) gets one per runner: add it to `ensure_job_home` in
 `scripts/setup-gh-runner.sh` if it is a cache worth sharing. A workflow must use `$HOME`, never
 `/home/gh-runner`.
 
