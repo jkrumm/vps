@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Argo API",
+  "displayName": "Argo API - p95 latency (alert above 10 s, 5 min window)",
+  "interval": "5m",
+  "message": null,
+  "name": "argo-api p95 > 10s (5m)",
+  "note": "argo-api server spans: the p95 over 5 minutes is above 10 s, so requests are stalling. A stall that only slows requests does not error, so the error alerts stay silent (2026-12-07 15:10Z: p95 52.7 s).",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "argo"
+  ],
+  "threshold": 10000000000,
+  "thresholdType": "above",
+  "tile": "p95 latency"
+}
