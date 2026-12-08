@@ -22,6 +22,15 @@ if [ ! -f "${SRC_DIR}/apps/key-broker/Dockerfile" ]; then
   exit 1
 fi
 
+# Never overwrite the tag a healthy broker serves: a later `up` would swap in the new bytes, and a
+# rollback to it would not be the image that was running.
+for id in $(docker ps -q --filter label=com.docker.compose.service=shutterflow-key-broker); do
+  if [ "$(docker inspect --format '{{.Config.Image}} {{.State.Status}} {{.State.Health.Status}}' "$id")" = "${IMAGE} running healthy" ]; then
+    echo "✗ a healthy key broker already runs ${TAG} — not rebuilding its tag"
+    exit 1
+  fi
+done
+
 echo "[1/3] docker login ${REGISTRY}"
 echo "${ROLLHOOK_SECRET}" | docker login "${REGISTRY}" -u rollhook --password-stdin
 

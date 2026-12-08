@@ -52,6 +52,11 @@ reset; run "$old"
 [ "$rc" -eq 0 ] || fail "same tag: rc=$rc"
 [ ! -e "$TMP/compose.log" ] && [ ! -e "$TMP/other.log" ] || fail "same tag: built or recreated"
 
+reset; rc=0
+FAKE="$TMP" PATH="$TMP/bin:$PATH" ROLLHOOK_SECRET=x SHUTTERFLOW_SRC_DIR="$TMP/src" \
+  "${ROOT}/apps/shutterflow/scripts/key-broker-image.sh" "$old" >"$TMP/out" 2>&1 || rc=$?
+[ "$rc" -ne 0 ] && [ ! -e "$TMP/other.log" ] || fail "serving tag: rebuilt"
+
 reset; run "latest"
 [ "$rc" -ne 0 ] || fail "non-sha tag: accepted"
 [ ! -e "$TMP/compose.log" ] && [ ! -e "$TMP/other.log" ] || fail "non-sha tag: built or recreated"
