@@ -264,8 +264,6 @@ External TLS verify (db.free-planning-poker.com): <OK / FAILED>
 
 ## Repair Actions
 
-For each CRITICAL/WARN finding: auto-fix reversible remediations (container restart, dangling-image prune, log rotation, re-pull, service reload) and report what was done; confirm first only for irreversible or outward-facing changes (volume deletion, data-destroying prune, cert/DNS/tunnel changes, anything touching backups or a public endpoint).
-
 | Finding | Proposed Fix |
 |-|-|
 | Container not running (networking/rollhook) | `ssh vps "cd ~/vps && op run --env-file=.env.tpl -- docker compose -f compose.networking.yml up -d <name>"` |
