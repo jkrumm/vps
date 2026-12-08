@@ -71,7 +71,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         edge-cache-status edge-cache-apply \
         basalt-ui-marketing-up basalt-ui-marketing-down basalt-ui-marketing-bootstrap-image \
         jkrumm-com-up jkrumm-com-down jkrumm-com-bootstrap-image \
-        shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image \
+        shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image shutterflow-key-broker-deploy \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
         check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
@@ -280,10 +280,13 @@ email-gateway-env: require-prod
 ## shutterflow stack (share server + signed imgproxy CDN, RollHook-managed) — apps/shutterflow/compose.yml
 ## shutterflow.app + cdn.shutterflow.app via the Cloudflare tunnel. RollHook deploys on push to
 ## jkrumm/shutterflow:master. shutterflow-up pins the running share image (never rolls back to a
-## stale :latest); genesis start uses the bootstrap-seeded :latest.
+## stale :latest); genesis start uses the bootstrap-seeded :latest. The running key broker image is
+## pinned too. The lock keeps shutterflow-key-broker-deploy from swapping it between pin and `up`.
+SHUTTERFLOW_LOCK := /tmp/shutterflow-deploy.lock
 shutterflow-up: require-prod
 	@mkdir -p /home/jkrumm/shutterflow-releases && chmod 755 /home/jkrumm/shutterflow-releases
-	@$(PIN_SH); PINS=$$(pin_all shutterflow-share:SHUTTERFLOW_SHARE_IMAGE) || exit 1; \
+	@exec 9>$(SHUTTERFLOW_LOCK); flock 9 || exit 1; \
+	$(PIN_SH); PINS=$$(pin_all shutterflow-share:SHUTTERFLOW_SHARE_IMAGE shutterflow-key-broker:SHUTTERFLOW_KEY_BROKER_IMAGE) || exit 1; \
 	$(OP_RUN) env $$PINS docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env up -d
 shutterflow-down: require-prod ; $(OP_RUN) docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env down
 
@@ -310,11 +313,20 @@ shutterflow-bootstrap-image: require-prod
 	$(OP_RUN) ./apps/shutterflow/scripts/bootstrap-image.sh
 
 ## Build + push the key broker image (shutterflow 0040) from a shipped source tree — the same
-## `git archive | ssh` step as shutterflow-bootstrap-image, TAG = the shipped commit's sha. No CI
-## deploys the broker: bump its tag in apps/shutterflow/compose.yml, then make shutterflow-up.
+## `git archive | ssh` step as shutterflow-bootstrap-image, TAG = the shipped commit's sha. Builds only;
+## shutterflow-key-broker-deploy builds and deploys.
 shutterflow-key-broker-image: require-prod
 	@[ -n "$(TAG)" ] || { echo "  ✗ TAG=<shutterflow commit sha> required"; exit 1; }
 	$(OP_RUN) ./apps/shutterflow/scripts/key-broker-image.sh $(TAG)
+
+## Build, push and deploy the key broker stop-then-start (never two at once), back to the previous
+## image if TAG does not become healthy: TAG=<40-char shutterflow sha> SRC_DIR=<shipped source tree>.
+## Unattended; shutterflow's `make deploy` calls it over ssh.
+shutterflow-key-broker-deploy: require-prod
+	@[ -n "$$TAG" ] && [ -n "$$SRC_DIR" ] || { echo "  ✗ TAG=<40-char shutterflow sha> and SRC_DIR=<shipped source tree> required"; exit 1; }
+	@exec 9>$(SHUTTERFLOW_LOCK); flock 9 || exit 1; \
+	$(PIN_SH); PINS=$$(pin_all shutterflow-share:SHUTTERFLOW_SHARE_IMAGE) || exit 1; \
+	$(OP_RUN) env $$PINS ./apps/shutterflow/scripts/key-broker-deploy.sh "$$TAG" "$$SRC_DIR"
 
 ## weatherorb.com — one static page (apps/weatherorb/site) served by nginx, no registry, no RollHook.
 ## V1's edge, account, egress and probe are gone (2026-11-17). `--remove-orphans` is what stops a
@@ -757,6 +769,7 @@ _check-registry:
 _check-deploy:
 	@bash scripts/test_deploy_affected.sh
 	@bash scripts/test_exp_sweep.sh
+	@bash scripts/test_key_broker_deploy.sh
 
 _check-disk:
 	@bash scripts/test_disk_pressure.sh

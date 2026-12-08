@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and push rollhook.jkrumm.com/shutterflow-key-broker:<sha> (shutterflow 0040). The broker
-# has no CI deploy; this is its only build path. Ship the source first, as for the share server
+# has no CI deploy; this is its only build path (key-broker-deploy.sh calls it). Ship the source first, as for the share server
 # (bootstrap-image.sh), from the commit whose sha you pass:
 #
 #   git -C <shutterflow checkout> archive <sha> | ssh vps 'rm -rf /tmp/shutterflow-bootstrap && mkdir -p /tmp/shutterflow-bootstrap && tar -x -C /tmp/shutterflow-bootstrap'
@@ -31,4 +31,4 @@ docker build --build-arg SERVICE_VERSION="${TAG}" -t "${IMAGE}" -f "${SRC_DIR}/a
 echo "[3/3] Push ${IMAGE}"
 docker push "${IMAGE}"
 
-echo "Done. Pin ${TAG} in apps/shutterflow/compose.yml, then:  make shutterflow-env && make shutterflow-up"
+echo "Done. Deploy with:  make shutterflow-key-broker-deploy TAG=${TAG} SRC_DIR=${SRC_DIR}"

@@ -19,6 +19,7 @@ make fpp-up      / make fpp-down   # fpp-up also runs fpp-api-up (skips while fp
 make fpp-api-up                  # the v9 beta service alone, pinned to its running image
 make weatherorb-up    / make weatherorb-down   # the one static page at weatherorb.com (apps/weatherorb/site, nginx, no RollHook)
 make imgproxy-up / make imgproxy-down
+make shutterflow-key-broker-deploy TAG=<40-char sha> SRC_DIR=<dir>   # build + swap the key broker stop-then-start, back to the previous image if unhealthy; unattended (shutterflow's make deploy calls it over ssh)
 make gen-standard             # write the dashboard + 2 alerts of every registry entry marked standard (docs/observability.md → Standard defaults)
 make gen-standard-check       # fail when a committed generated file differs (part of make check)
 make telemetry-lint           # registry vs prod ClickHouse + standing queries (docs/observability.md → Telemetry lint); mini only, keyless, read-only; non-zero on findings
