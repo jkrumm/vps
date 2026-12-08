@@ -18,6 +18,7 @@ One runner shared by all repos would need the repos in a GitHub organization.
 | Service | `actions.runner.jkrumm-<repo>.<runner-name>.service` (systemd, runs as `gh-runner`) |
 | Watchdog | `gh-runner-watchdog.timer` (every 5 min) restarts a runner stuck in reconnect back-off |
 | CPU priority | all runner services run in `ghrunner.slice` (`CPUWeight=20`, no cap; `system.slice` with prod is 100) |
+| Job `HOME` | `<install>/home`, one per runner: its own `~/.bun/bin`, shared tool caches (Job HOME below) |
 | Docker | one rootless daemon in `gh-runner`'s user systemd (`systemctl --user` + linger) |
 | PostgreSQL | 16 server binaries in `/usr/lib/postgresql/16/bin`, no cluster and no server on the host |
 | Code | `scripts/setup-gh-runner.sh`, `scripts/gh-runner-sync.sh`, `scripts/gh-runner-watchdog.sh`, `make gh-runner-{setup,remove,sync}` |
@@ -32,6 +33,17 @@ workflows still ask for it). A repo with more than one instance needs a
 One core here is ~3.5× slower than a hosted runner's (2.0 GHz Skylake-SP; weatherorb's pytest:
 2m13s hosted, 8m46s here), but there are 12 of them — CPU-bound test suites should run in
 parallel (e.g. `pytest -n auto` with pytest-xdist).
+
+## Job HOME
+
+Every runner's `.env` sets `HOME` to `<install>/home`. `oven-sh/setup-bun` always installs to
+`$HOME/.bun/bin`, so under one shared home two jobs with different Bun pins rewrote the same binary
+while the other ran it (`spawn ETXTBSY`, 2026-12-08). Only the Bun binary is private (about 90 MB
+per runner): `.cache`, `.config`, `.docker`, `.local`, `.npm` and `.bun/install` are symlinks to
+`gh-runner`'s home, so package caches and Playwright browsers stay shared. A tool that writes
+another directory under `~` gets one per runner: add it to `ensure_job_home` in
+`scripts/setup-gh-runner.sh` if it is a cache worth sharing. A workflow must use `$HOME`, never
+`/home/gh-runner`.
 
 ## CI yields to prod
 
@@ -89,7 +101,7 @@ Then switch the repo's workflows to `runs-on: [self-hosted, vps]` and give jobs 
 `timeout-minutes` (a hung job holds one of that repo's runners until it times out). The job steps must not assume
 the hosted image's preinstalled tools: install them per job (`oven-sh/setup-bun`,
 `astral-sh/setup-uv`, …). The host has `git`, `curl`, `unzip`, `docker` (rootless) and `libatomic1` (the prebuilt Node binaries that
-pyright-python or `setup-node` fetch need it) and the libraries headless Chromium and WebKit need (Browser tests below) — no rustup, Node or Python toolchains. Tool caches persist in `gh-runner`'s home between jobs, so
+pyright-python or `setup-node` fetch need it) and the libraries headless Chromium and WebKit need (Browser tests below) — no rustup, Node or Python toolchains. Tool caches persist in `gh-runner`'s home between jobs (Job HOME above), so
 `actions/cache`-backed options (`setup-uv`'s `enable-cache`, `setup-node`'s `cache`) only add an
 upload/download round trip here.
 

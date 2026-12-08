@@ -171,6 +171,21 @@ ensure_watchdog() {
   echo "  ✓ gh-runner-watchdog.timer active"
 }
 
+# One HOME per runner, for one reason: setup-bun always installs to $HOME/.bun/bin, so under a shared
+# HOME two jobs with different pins rewrite one binary while the other runs it (ETXTBSY). Only the
+# Bun binary is private; the tool caches are symlinks to gh-runner's home, so docs/disk.md's bounds
+# hold. All of it runs as gh-runner: jobs can write these paths, root must not follow them.
+ensure_job_home() {
+  local home="$1" entry
+  as_runner mkdir -p "${home}/.bun"
+  for entry in .cache .config .docker .local .npm .bun/install; do
+    as_runner mkdir -p "${RUNNER_HOME}/${entry}"
+    if [[ "$(readlink "${home}/${entry}")" != "${RUNNER_HOME}/${entry}" ]]; then
+      as_runner ln -sfnT "${RUNNER_HOME}/${entry}" "${home}/${entry}"
+    fi
+  done
+}
+
 ensure_user_and_docker() {
   # NEVER let this upgrade the prod Docker packages: an unpinned `apt-get install
   # docker-ce-rootless-extras` drags docker-ce to the latest release and restarts dockerd, and
@@ -316,17 +331,20 @@ setup() {
     echo "  ✓ registered ${RUNNER_NAME} on ${GH_REPO} (labels: self-hosted, Linux, X64, ${RUNNER_LABELS})"
   fi
 
-  # The runner loads its install dir's .env into every job: point `docker` at the rootless socket.
+  # The runner loads its install dir's .env into every job: point `docker` at the rootless socket
+  # and HOME at the runner's own (ensure_job_home).
   # Track whether anything the running service reads changed, so a re-run does not restart it
   # (and kill an in-flight job) for nothing.
-  local changed="${registered_now}" env_file="${RUNNER_DIR}/.env" want
-  want="DOCKER_HOST=unix:///run/user/${uid}/docker.sock"
+  local changed="${registered_now}" env_file="${RUNNER_DIR}/.env" job_home="${RUNNER_DIR}/home" want
+  ensure_job_home "${job_home}"
   touch "${env_file}"
-  if ! grep -qx "${want}" "${env_file}"; then
-    sed -i '/^DOCKER_HOST=/d' "${env_file}"
-    echo "${want}" >>"${env_file}"
-    changed=1
-  fi
+  for want in "DOCKER_HOST=unix:///run/user/${uid}/docker.sock" "HOME=${job_home}"; do
+    if ! grep -qx "${want}" "${env_file}"; then
+      sed -i "/^${want%%=*}=/d" "${env_file}"
+      echo "${want}" >>"${env_file}"
+      changed=1
+    fi
+  done
   chown "${RUNNER_USER}:${RUNNER_USER}" "${env_file}"
 
   if [[ -z "$(service_name)" ]]; then
