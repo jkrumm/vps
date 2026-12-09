@@ -8,7 +8,7 @@ All container operations go through the Makefile — never raw `docker`/`docker 
 ```bash
 make                     # show ENV-aware help (default target)
 # Primary operations — adapts to ENV automatically
-make up                  # dev: compose.dev.yml | prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy (weatherorb, shutterflow, basalt-ui-marketing, jkrumm-com are NOT in it: `make <app>-up`, the RollHook ones after their own bootstrap)
+make up                  # dev: compose.dev.yml | prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy (weatherorb, shutterflow, basalt-ui-marketing are NOT in it: `make <app>-up`, the RollHook ones after their own bootstrap)
 make down                # dev: compose.dev.yml | prod: reverse order
 
 # Targeted restart (prod only — individual stacks)

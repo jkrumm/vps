@@ -9,7 +9,6 @@ apps/weatherorb/compose.yml        weatherorb-site — nginx:alpine serving `sit
 apps/weatherorb/site/index.html   the page: the name and "WeatherOrb is being rebuilt."
 apps/rollhook-marketing/compose.yml  rollhook.com marketing site — managed by RollHook
 apps/basalt-ui-marketing/compose.yml  basalt-ui.com marketing site (Astro docs) — managed by RollHook
-apps/jkrumm-com/compose.yml   jkrumm.com portfolio site (Astro, repo-root Dockerfile) — managed by RollHook, edge cache pattern in docs/edge-cache.md
 apps/email-gateway/compose.yml  email-gateway (Bun + Resend) — sends FPP contact-form + daily-analytics + SY Serendipity charter-request emails. RollHook-managed.
 apps/imgproxy/compose.yml     imgproxy — image CDN (resize/convert) over a private B2 bucket, served at img.DOMAIN
 apps/shutterflow/compose.yml  shutterflow-share (shutterflow.app) + signed shutterflow-imgproxy (cdn.shutterflow.app) — RollHook-managed; source repo is private, bootstrap via apps/shutterflow/scripts/bootstrap-image.sh. Plus the `/releases` update-feed mount (`RELEASES_DIR`) on shutterflow-share, and shutterflow-key-broker (internal only, own env file key-broker.env, deployed stop-then-start by `make shutterflow-key-broker-deploy TAG=<sha> SRC_DIR=<dir>` via apps/shutterflow/scripts/key-broker-deploy.sh; `make shutterflow-up` keeps the running image, the compose default only seeds a fresh server)

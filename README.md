@@ -8,7 +8,7 @@ Production Docker Compose stack for a VPS (12 vCPU · 24 GB · 180 GB SSD · Ubu
 
 ```bash
 make up              # prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy
-                      # weatherorb, shutterflow, basalt-ui-marketing, jkrumm-com: `make <app>-up` (the RollHook ones after their own bootstrap)
+                      # weatherorb, shutterflow, basalt-ui-marketing: `make <app>-up` (the RollHook ones after their own bootstrap)
 make down             # stop everything (reverse order)
 make ps               # container status
 
@@ -105,7 +105,6 @@ RollHook-managed images pull from `rollhook.jkrumm.com/<name>` unless noted (`..
 | weatherorb-site | nginx:alpine | The one static page at weatherorb.com (`apps/weatherorb/site`) | auto |
 | email-gateway | `.../email-gateway` | Bun + Resend — FPP contact-form + analytics + SY Serendipity charter-request emails | RollHook |
 | basalt-ui-marketing | `.../basalt-ui-marketing` | basalt-ui.com marketing/docs site (Astro) | RollHook |
-| jkrumm-com | `.../jkrumm-com` | jkrumm.com portfolio site (Astro) | RollHook |
 | rollhook-marketing | `ghcr.io/jkrumm/rollhook-marketing` | rollhook.com marketing site | RollHook |
 | fpp-server, fpp-analytics, fpp-analytics-updater | `.../fpp-*` | Free Planning Poker backend + analytics — see FPP MariaDB exception | RollHook |
 | fpp-api | `.../fpp-api` | Free Planning Poker v9 beta host (API + WebSocket + room app), `next.free-planning-poker.com` — see `apps/fpp/AGENTS.md` | RollHook |

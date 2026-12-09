@@ -70,7 +70,6 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         imgproxy-up imgproxy-down \
         edge-cache-status edge-cache-apply \
         basalt-ui-marketing-up basalt-ui-marketing-down basalt-ui-marketing-bootstrap-image \
-        jkrumm-com-up jkrumm-com-down jkrumm-com-bootstrap-image \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image shutterflow-key-broker-deploy \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
@@ -392,19 +391,6 @@ basalt-ui-marketing-down: require-prod ; $(OP_RUN) docker compose -f apps/basalt
 basalt-ui-marketing-bootstrap-image: require-prod
 	$(OP_RUN) ./apps/basalt-ui-marketing/scripts/bootstrap-image.sh
 
-## jkrumm-com stack (static Astro portfolio site, RollHook-managed) — apps/jkrumm-com/compose.yml
-## Stateless, no DB, no .env — the image bakes the built site; RollHook injects IMAGE_TAG.
-## RollHook deploys on pushes to jkrumm/jkrumm.com:master.
-jkrumm-com-up:   require-prod
-	@$(PIN_SH); PINS=$$(pin_all jkrumm-com:IMAGE_TAG) || exit 1; \
-	$(OP_RUN) env $$PINS docker compose -f apps/jkrumm-com/compose.yml up -d
-jkrumm-com-down: require-prod ; $(OP_RUN) docker compose -f apps/jkrumm-com/compose.yml down
-## One-shot bootstrap — clone jkrumm.com, build the repo-root Dockerfile, and push
-## :initial to rollhook.jkrumm.com so RollHook has a running container to
-## authorize OIDC deploys against. Re-runnable.
-jkrumm-com-bootstrap-image: require-prod
-	$(OP_RUN) ./apps/jkrumm-com/scripts/bootstrap-image.sh
-
 ## The VPS's Postgres is declared in config/postgres/cluster.yaml and converged by the dotfiles
 ## tool over an ssh forward, so these run on the mini or the MacBook (not on the VPS) in either ENV.
 ## The mini's own Postgres is dotfiles' declaration (`make -C ~/SourceRoot/dotfiles pg-apply`).
@@ -697,7 +683,7 @@ prune-cron-install: require-prod
 # Faces: AGENTS.md → Validate / Deploy / Verify & Monitor / Gotchas.
 
 # Known apps — the app directories under apps/. Both error paths list these.
-KNOWN_APPS := basalt-ui-marketing email-gateway fpp imgproxy jkrumm-com photo-gallery rollhook-marketing shutterflow weatherorb
+KNOWN_APPS := basalt-ui-marketing email-gateway fpp imgproxy photo-gallery rollhook-marketing shutterflow weatherorb
 
 # Files changed since the last recorded deploy → the targets `make deploy` (no
 # APP) applies. `apps/<name>/**` maps to that app; the shared stacks map to their
@@ -722,7 +708,6 @@ APP_SERVICE_fpp                 := fpp-server fpp-analytics
 # once it runs, move it into APP_SERVICE_fpp.
 APP_SERVICE_OPTIONAL_fpp        := fpp-api
 APP_SERVICE_imgproxy            := imgproxy
-APP_SERVICE_jkrumm-com          := jkrumm-com
 APP_SERVICE_photo-gallery       := photo-gallery
 APP_SERVICE_rollhook-marketing  := rollhook-marketing
 APP_SERVICE_shutterflow         := shutterflow-share
@@ -804,7 +789,7 @@ findings:
 # Per-app mapping — decided from the Makefile + the RollHook section:
 #   basalt-ui-marketing → basalt-ui-marketing-up · email-gateway → email-gateway-up ·
 #   fpp → fpp-up · imgproxy → imgproxy-up ·
-#   jkrumm-com → jkrumm-com-up · photo-gallery → photo-gallery-up ·
+#   photo-gallery → photo-gallery-up ·
 #   shutterflow → shutterflow-up · weatherorb → weatherorb-up
 #   rollhook-marketing has NO -up target: its image is built and rolled by CI
 #   (ghcr.io/jkrumm/rollhook-marketing), so deploy reports that and exits 0.
@@ -914,7 +899,6 @@ else
 		weatherorb)          url="https://weatherorb.com/" ;; \
 		shutterflow)         url="https://shutterflow.app/health" ;; \
 		basalt-ui-marketing) url="https://basalt-ui.com/" ;; \
-		jkrumm-com)          url="https://jkrumm.com/" ;; \
 		rollhook-marketing)  url="https://rollhook.com/" ;; \
 		*)                   url="" ;; \
 	esac; \

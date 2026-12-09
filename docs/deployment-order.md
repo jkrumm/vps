@@ -12,7 +12,7 @@ bash /home/jkrumm/vps/scripts/setup.sh
 5. Tunnel token already in 1Password (`vps/cloudflare-tunnel/TOKEN`)
 6. `cd ~/vps && make networking-up` → wait for Traefik to issue `*.${DOMAIN}` cert (1–2 min, check `docker logs traefik | grep -i acme`)
 7. `make fpp-cert-sync` → extracts wildcard cert into `apps/fpp/certs/`
-8. `make up` → starts networking, infra, monitoring, fpp, email-gateway, photo-gallery, imgproxy (idempotent — re-runs networking-up too). weatherorb, shutterflow, basalt-ui-marketing and jkrumm-com are not in it: `make weatherorb-up`; bootstrap each of the others (`<app>-env` / `<app>-bootstrap-image`, see its compose header), then `make <app>-up`
+8. `make up` → starts networking, infra, monitoring, fpp, email-gateway, photo-gallery, imgproxy (idempotent — re-runs networking-up too). weatherorb, shutterflow and basalt-ui-marketing are not in it: `make weatherorb-up`; bootstrap each of the others (`<app>-env` / `<app>-bootstrap-image`, see its compose header), then `make <app>-up`
 9. `make pg-apply` from the mini → Postgres roles, schemas and grants, then `make pg-restart` on the server (loads statement statistics; on a server that holds data, `make backup` first). After a DR restore run `pg-apply` again (roles/globals are not in the dump), then `make pg-ro-grants`
 10. `make fpp-mariadb-setup` → provision MariaDB fpp user + grants
 11. `make cron-env-seed` → materialize /etc/vps/*.env for cron jobs from 1Password (`make cron-install` re-installs `cron/*` into `/etc/cron.d` later)

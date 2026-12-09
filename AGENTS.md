@@ -21,7 +21,7 @@ Read the one that matches the work before you change it:
 
 `ENV=dev` locally, `ENV=prod` on the server, set in `.env` (gitignored). All container operations go through the Makefile, never raw `docker` / `docker compose`: a raw call can miss `op run` and a required secret. Bare `make` prints an ENV-aware help; prod-only and dev-only targets refuse to run with the wrong ENV.
 
-- `make up` / `make down` — dev: compose.dev.yml. Prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy (reverse for down). weatherorb, shutterflow, basalt-ui-marketing and jkrumm-com are not in it: `make <app>-up`, the RollHook ones after their own bootstrap.
+- `make up` / `make down` — dev: compose.dev.yml. Prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy (reverse for down). weatherorb, shutterflow and basalt-ui-marketing are not in it: `make <app>-up`, the RollHook ones after their own bootstrap.
 - Targeted restart (prod): `make <stack>-up` / `-down` for networking, infra, monitoring, fpp, weatherorb, imgproxy.
 - Restoring PROD from S3 has no make target by design (it overwrites production): the gated, human-only scripts `scripts/restore-pg.sh` and `apps/fpp/scripts/restore-mariadb.sh`, see `docs/disaster-recovery.md`.
 - Dev seeding from prod (`make pg-sync-schema SCHEMA=<app>`, `make fpp-sync-from-prod`, `make restore-local`) never touches prod. HyperDX, edge-cache, gh-runner, mini-Postgres and telemetry-lint targets: `docs/make-targets.md`.

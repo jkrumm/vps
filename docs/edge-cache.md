@@ -1,8 +1,7 @@
 # Edge Cache — Cloudflare cache rules for static RollHook sites
 
 The reusable pattern for putting a static Astro (or any static-output) site
-behind Cloudflare's edge cache, deployed on purge. First adopter: `jkrumm-com`
-(`apps/jkrumm-com/`). `basalt-ui-marketing` and `rollhook-marketing` are on the
+behind Cloudflare's edge cache, deployed on purge. First adopter: `jkrumm-com` (retired 2026-12-09: the site is a Cloudflare Worker now). `basalt-ui-marketing` and `rollhook-marketing` are on the
 list to adopt this next — neither has a Cache Rule or purge-on-deploy yet.
 
 This is a caching pattern for **whole-page HTML sites**, distinct from
