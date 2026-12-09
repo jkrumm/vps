@@ -49,36 +49,15 @@ services:
       OPENROUTER_API_KEY: ${EMAIL_GATEWAY_OPENROUTER_API_KEY}
       DECISION_PROVIDER: ue
       DECISION_MODEL: pplx-decider-v1-27b
-      IMAP_HOST: ${EMAIL_GATEWAY_IMAP_HOST}
-      IMAP_USER: ${EMAIL_GATEWAY_IMAP_USER}
-      IMAP_PASSWORD: ${EMAIL_GATEWAY_IMAP_PASSWORD}
-      IMAP_USER_2: ${EMAIL_GATEWAY_IMAP_USER_2}
-      IMAP_PASSWORD_2: ${EMAIL_GATEWAY_IMAP_PASSWORD_2}
-      IMAP_USER_3: ${EMAIL_GATEWAY_IMAP_USER_3}
-      IMAP_PASSWORD_3: ${EMAIL_GATEWAY_IMAP_PASSWORD_3}
-      IMAP_USER_4: ${EMAIL_GATEWAY_IMAP_USER_4}
-      IMAP_PASSWORD_4: ${EMAIL_GATEWAY_IMAP_PASSWORD_4}
-      GMAIL_IMAP_USER: ${EMAIL_GATEWAY_GMAIL_IMAP_USER}
-      GMAIL_IMAP_APP_PASSWORD: ${EMAIL_GATEWAY_GMAIL_IMAP_APP_PASSWORD}
-      IMAP_TLS_INSECURE: "true"
       ADMIN_PASSWORD: ${EMAIL_GATEWAY_ADMIN_PASSWORD}
       API_KEY: ${EMAIL_GATEWAY_API_KEY}
-      ARGO_READ_KEY: ${EMAIL_GATEWAY_ARGO_READ_KEY}
       # Host gate for the mail surface (/app, /api, /mcp): answers only on this host.
       MAIL_HOST: mail.${DOMAIN}
       SY_SERENDIPITY_READ_KEY: ${EMAIL_GATEWAY_SY_SERENDIPITY_READ_KEY}
       # Traces, logs + metrics -> ClickStack (HyperDX). Unset disables the exporter entirely.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
       OTEL_SERVICE_NAME: email-gateway
-      # Cleanup page (/app/cleanup) -> the mail core on the mini: its tailnet door (tailscale serve :8797,
-      # ACL tag:vps -> tag:devhost) and the bearer the core knows as the caller `session`. The URL keeps the
-      # tailnet name because the door only has a cert for it; extra_hosts below pins it (the VPS has no MagicDNS).
-      # The fallback host is a valid URL that never resolves, so an unset name fails the call, not the boot.
-      MAIL_CORE_URL: https://${MINI_TAILNET_NAME:-mini.invalid}:8797
-      MAIL_CORE_SESSION_TOKEN: ${EMAIL_GATEWAY_MAIL_CORE_SESSION_TOKEN}
       DATA_DIR: /data
-    extra_hosts:
-      - "${MINI_TAILNET_NAME:-mini.invalid}:${MINI_TAILSCALE_IP:-192.0.2.1}"
     volumes:
       - /var/lib/email-gateway:/data
     healthcheck:

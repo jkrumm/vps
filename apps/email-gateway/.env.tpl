@@ -40,10 +40,6 @@ EMAIL_GATEWAY_ADMIN_PASSWORD=op://vps/email-gateway/ADMIN_PASSWORD
 # /api/* bearer key (emails, stats, submissions); /api 404s when unset.
 EMAIL_GATEWAY_API_KEY=op://vps/email-gateway/API_KEY
 
-# Argo's bearer — read-only: GET /api/topics and /api/topics/:id on the mail host,
-# nothing else. Min 32 chars.
-EMAIL_GATEWAY_ARGO_READ_KEY=op://vps/email-gateway/ARGO_READ_KEY
-
 # GET /sy-serendipity/requests bearer key — read-only feed for the SY Serendipity
 # admin panel (Netlify). Opens nothing else; the route 404s when unset.
 EMAIL_GATEWAY_SY_SERENDIPITY_READ_KEY=op://vps/email-gateway/SY_SERENDIPITY_READ_KEY
@@ -51,34 +47,3 @@ EMAIL_GATEWAY_SY_SERENDIPITY_READ_KEY=op://vps/email-gateway/SY_SERENDIPITY_READ
 # POST /shutterflow bearer key — Shutterflow's auth-code mails. Opens nothing else;
 # the route 404s when unset. The same field feeds apps/shutterflow/.env.tpl.
 EMAIL_GATEWAY_SHUTTERFLOW_SECRET_KEY=op://vps/email-gateway/SHUTTERFLOW_SECRET_KEY
-
-# The mini's tailnet name and IP: the mail core's door (https://<name>:8797) is reached by name,
-# pinned to the IP through extra_hosts because the VPS has no MagicDNS. Not secrets; the same refs as apps/fpp.
-MINI_TAILNET_NAME=op://vps/config/MINI_TAILNET_NAME
-MINI_TAILSCALE_IP=op://vps/config/MINI_TAILSCALE_IP
-
-# The owner-session bearer for the Cleanup page (48 chars): the same value as the mini's
-# MAIL_CORE_TOKEN_SESSION. Copied from the mini's item with `secrets-run put`; rotate both together.
-EMAIL_GATEWAY_MAIL_CORE_SESSION_TOKEN=op://vps/email-gateway/MAIL_CORE_SESSION_TOKEN
-
-# IMAP ingest of hello@ from Proton Mail Bridge on the homelab (read-only),
-# over the tailnet (ACL: tag:vps -> tag:homelab tcp:1143). Bridge's cert is
-# self-signed for 127.0.0.1; the path is WireGuard-encrypted and ACL-scoped,
-# so verification is skipped rather than pinned. Unset host -> ingest off.
-EMAIL_GATEWAY_IMAP_HOST=op://common/config/HOMELAB_TAILSCALE_IP
-EMAIL_GATEWAY_IMAP_USER=op://vps/email-gateway/IMAP_USER
-EMAIL_GATEWAY_IMAP_PASSWORD=op://vps/email-gateway/IMAP_PASSWORD
-# The other Bridge split-mode addresses (the same account's aliases), one user and
-# password each; they sync as their own accounts. Mailboxes are discovered.
-EMAIL_GATEWAY_IMAP_USER_2=op://vps/email-gateway/IMAP_USER_2
-EMAIL_GATEWAY_IMAP_PASSWORD_2=op://vps/email-gateway/IMAP_PASSWORD_2
-EMAIL_GATEWAY_IMAP_USER_3=op://vps/email-gateway/IMAP_USER_3
-EMAIL_GATEWAY_IMAP_PASSWORD_3=op://vps/email-gateway/IMAP_PASSWORD_3
-EMAIL_GATEWAY_IMAP_USER_4=op://vps/email-gateway/IMAP_USER_4
-EMAIL_GATEWAY_IMAP_PASSWORD_4=op://vps/email-gateway/IMAP_PASSWORD_4
-
-# Gmail IMAP ingest (imap.gmail.com, app password): its All Mail mailbox. A
-# further account is GMAIL_IMAP_USER_2/GMAIL_IMAP_APP_PASSWORD_2 (up to _3): add
-# the field to the item first: a reference to a missing field fails the inject.
-EMAIL_GATEWAY_GMAIL_IMAP_USER=op://vps/email-gateway/GMAIL_IMAP_USER
-EMAIL_GATEWAY_GMAIL_IMAP_APP_PASSWORD=op://vps/email-gateway/GMAIL_IMAP_APP_PASSWORD
