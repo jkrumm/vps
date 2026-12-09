@@ -147,7 +147,7 @@ image CDN (`docs/image-cdn.md`); a full purge would cold every derivative URL
 too. Purge by hostname instead, scoped to the site that just deployed.
 
 Wire `jkrumm/rollhook-action@v1` into the deploy workflow, after RollHook
-reports the rollout succeeded:
+reports the rollout succeeded (the `jkrumm-com` example is retired: the site is a Cloudflare Worker now; kept as the pattern):
 
 ```yaml
 - uses: jkrumm/rollhook-action@v1
@@ -175,7 +175,7 @@ ssh vps "op read 'op://common/cloudflare/CACHE_PURGE_TOKEN'" \
 
 ## Scheduled rebuilds also purge
 
-A scheduled rebuild (`jkrumm.com`: daily, to refresh the build-time GitHub
+A scheduled rebuild (the retired `jkrumm.com` pipeline: daily, to refresh the build-time GitHub
 heatmap) is a `schedule:` trigger on the **same** deploy workflow, so it
 purges like any push. A rebuild path that skips the purge would leave the
 edge serving the pre-rebuild HTML for up to a year. **GitHub pauses `schedule:`
