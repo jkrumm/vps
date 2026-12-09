@@ -39,7 +39,7 @@
       "h": 3,
       "id": "6acf6527743aaf59da366e3f",
       "name": "1. Sends failed (count \u2014 send.result failed; empty is healthy)",
-      "w": 6,
+      "w": 8,
       "x": 0,
       "y": 0
     },
@@ -74,8 +74,8 @@
       "h": 3,
       "id": "6acf6527743aaf59da366e40",
       "name": "2. Bounces and complaints (count \u2014 ses.event Bounce/Complaint; empty is healthy)",
-      "w": 6,
-      "x": 6,
+      "w": 8,
+      "x": 8,
       "y": 0
     },
     {
@@ -109,35 +109,8 @@
       "h": 3,
       "id": "6acf6527743aaf59da366e41",
       "name": "3. Jobs failed (count \u2014 terminal job.failed; empty is healthy)",
-      "w": 6,
-      "x": 12,
-      "y": 0
-    },
-    {
-      "config": {
-        "color": "chart-green",
-        "displayType": "number",
-        "numberFormat": {
-          "mantissa": 0,
-          "output": "number",
-          "thousandSeparated": true
-        },
-        "select": [
-          {
-            "aggFn": "count",
-            "alias": "Ok ticks",
-            "valueExpression": "",
-            "where": "ServiceName = 'email-gateway' AND Body = 'sync.tick' AND LogAttributes['outcome'] = 'ok'",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Logs"
-      },
-      "h": 3,
-      "id": "6acf6527743aaf59da366e42",
-      "name": "4. Mailbox sync ok (count \u2014 sync.tick ok; 0 in 1h means sync stalled)",
-      "w": 6,
-      "x": 18,
+      "w": 8,
+      "x": 16,
       "y": 0
     },
     {
@@ -171,7 +144,7 @@
       "h": 3,
       "id": "6acf6527743aaf59da366e43",
       "name": "5. SES sending paused (count \u2014 ses.account sending_enabled=false; empty is healthy)",
-      "w": 6,
+      "w": 12,
       "x": 0,
       "y": 3
     },
@@ -206,8 +179,8 @@
       "h": 3,
       "id": "6acf6527743aaf59da366e44",
       "name": "6. LLM lane erroring (count \u2014 llm.call not ok)",
-      "w": 6,
-      "x": 6,
+      "w": 12,
+      "x": 12,
       "y": 3
     },
     {
@@ -276,28 +249,13 @@
         "connection": "Local ClickHouse",
         "displayType": "table",
         "source": "Logs",
-        "sqlTemplate": "SELECT LogAttributes['provider'] provider, LogAttributes['mailbox'] mailbox, count() ticks,\n       countIf(LogAttributes['outcome']='ok') ok, max(Timestamp) last_tick,\n       sum(toUInt32OrZero(LogAttributes['ingested'])) ingested\nFROM $__sourceTable\nWHERE ServiceName = 'email-gateway' AND Body='sync.tick' AND Timestamp > now() - INTERVAL 1 DAY\nGROUP BY provider, mailbox ORDER BY last_tick DESC LIMIT 20"
-      },
-      "h": 6,
-      "id": "6acf6527743aaf59da366e49",
-      "name": "11. Mailbox sync (24h)",
-      "w": 12,
-      "x": 0,
-      "y": 18
-    },
-    {
-      "config": {
-        "configType": "sql",
-        "connection": "Local ClickHouse",
-        "displayType": "table",
-        "source": "Logs",
         "sqlTemplate": "SELECT LogAttributes['lane'] lane, count() calls,\n       countIf(LogAttributes['outcome']!='ok') errors,\n       round(quantile(0.5)(toFloat64OrZero(LogAttributes['latency_ms']))/1000,1) p50_s,\n       round(quantile(0.95)(toFloat64OrZero(LogAttributes['latency_ms']))/1000,1) p95_s\nFROM $__sourceTable\nWHERE ServiceName = 'email-gateway' AND Body='llm.call' AND Timestamp > now() - INTERVAL 7 DAY\nGROUP BY lane ORDER BY calls DESC LIMIT 20"
       },
       "h": 6,
       "id": "6acf6527743aaf59da366e4a",
       "name": "12. LLM lanes \u2014 calls, errors, latency (7d)",
       "w": 12,
-      "x": 12,
+      "x": 0,
       "y": 18
     },
     {
@@ -312,8 +270,8 @@
       "id": "6acf6527743aaf59da366e4b",
       "name": "13. HTTP by route (7d)",
       "w": 12,
-      "x": 0,
-      "y": 24
+      "x": 12,
+      "y": 18
     },
     {
       "config": {
@@ -328,7 +286,7 @@
       "name": "14. Logs",
       "w": 24,
       "x": 0,
-      "y": 30
+      "y": 24
     }
   ]
 }
