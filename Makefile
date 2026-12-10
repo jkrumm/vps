@@ -346,11 +346,11 @@ gh-runner-setup: require-prod
 gh-runner-remove: require-prod
 	sudo ./scripts/setup-gh-runner.sh remove "$(REPO)" "$(or $(N),1)"
 ## Re-run setup for every installed runner after a change to the setup script (no token; restarts
-## only runners whose config changed — run while idle).
+## only runners whose config changed; a busy one is left running and the target fails).
 gh-runner-reapply: require-prod
 	sudo ./scripts/setup-gh-runner.sh reapply
 ## Run where gh is authenticated (mini/MacBook): give every private repo with workflows its VPS
-## runner(s) (DRY_RUN=1 to preview). Workflows still need runs-on: [self-hosted, vps].
+## runner(s), then reapply on the VPS (DRY_RUN=1 to preview). Workflows still need runs-on: [self-hosted, vps].
 gh-runner-sync:
 	./scripts/gh-runner-sync.sh
 ## photo-gallery stack — static Astro gallery served by nginx from a host volume.

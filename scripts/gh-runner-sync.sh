@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Give every PRIVATE jkrumm repo that has GitHub Actions workflows its runner(s) on the VPS.
-# Idempotent: runner names already registered on the repo are skipped, missing ones added. Run where `gh` is
+# Idempotent: runner names already registered on the repo are skipped, missing ones added, then setup is
+# re-applied to every installed runner (VPS checkout pulled first; a busy runner is not restarted and
+# fails the sync). Run where `gh` is
 # authenticated (the mini or the MacBook), NOT on the VPS:  make gh-runner-sync  [DRY_RUN=1]
 #
 # Registration only — each repo's workflows still need `runs-on: [self-hosted, vps]` (a commit in
@@ -112,6 +114,15 @@ while IFS= read -r name; do
 done <<<"${repos}"
 
 check_public
+
+# Setup changes reach the runners already installed.
+if [[ "${DRY_RUN}" != "1" ]]; then
+  echo "→ re-applying setup to every installed runner"
+  if ! ssh vps "cd ~/vps && git pull --ff-only && make gh-runner-reapply ENV=prod" </dev/null; then
+    echo "  ✗ reapply failed or left a restart pending (see above)" >&2
+    failed=$((failed + 1))
+  fi
+fi
 
 echo "repos: ${ok} complete, ${added} $([[ "${DRY_RUN}" == "1" ]] && echo "to register" || echo registered), ${failed} failed"
 [[ "${failed}" -eq 0 ]]

@@ -52,14 +52,22 @@ die() {
 # After a change to this script: re-assert every installed runner (`<repo>@<n>` → instance n).
 # Registered runners need no token, so stdin is closed.
 if [[ "${ACTION}" == "reapply" ]]; then
+  pending=0
   for dir in "/home/${RUNNER_USER}/runners"/*/; do
     [[ -f "${dir}.runner" ]] || continue
     base="$(basename "${dir}")"
     instance=1
     [[ "${base}" != *@* ]] || instance="${base#*@}"
     echo "→ ${base}"
-    "$(readlink -f "$0")" setup "jkrumm/${base%@*}" "${instance}" </dev/null
+    rc=0
+    "$(readlink -f "$0")" setup "jkrumm/${base%@*}" "${instance}" </dev/null || rc=$?
+    case "${rc}" in
+      0) ;;
+      3) pending=$((pending + 1)) ;; # busy: restart pending, the other runners still get theirs
+      *) exit "${rc}" ;;
+    esac
   done
+  [[ "${pending}" -eq 0 ]] || die "${pending} runner(s) busy, restart pending: re-run when idle"
   exit 0
 fi
 # Leading alphanumeric: no `.`/`..` segment can turn RUNNER_DIR (rm -rf'd by remove) into a parent.
@@ -287,6 +295,22 @@ ensure_postgres_server() {
   echo "  ✓ PostgreSQL 16 server binaries present (no cluster)"
 }
 
+# A restart kills the job in flight. Fails closed: an unreadable cgroup counts as busy.
+job_running() {
+  local procs
+  procs="$(systemd-cgls --no-pager -u "$1" 2>&1)" || return 0
+  grep -q 'Runner.Worker' <<<"${procs}"
+}
+
+# True when one of the files was written after the unit's last start, so the running service does not
+# have it yet. Read from disk, not from this run's edits: a restart skipped for a job stays due.
+started_before() {
+  local svc="$1" started
+  shift
+  started="$(date -d "$(systemctl show -p ActiveEnterTimestamp --value "${svc}")" +%s)"
+  [[ "$(stat -c %Y "$@" | sort -n | tail -1)" -gt "${started}" ]]
+}
+
 setup() {
   # Read the token before anything else touches stdin (apt and installdependencies.sh would eat it).
   local token=""
@@ -335,23 +359,20 @@ setup() {
 
   # The runner loads its install dir's .env into every job: point `docker` at the rootless socket
   # and HOME at the runner's own (ensure_job_home).
-  # Track whether anything the running service reads changed, so a re-run does not restart it
-  # (and kill an in-flight job) for nothing.
-  local changed="${registered_now}" env_file="${RUNNER_DIR}/.env" job_home="${RUNNER_DIR}/home" want
+  # Only write what differs: a newer mtime is what restarts the service below.
+  local env_file="${RUNNER_DIR}/.env" job_home="${RUNNER_DIR}/home" want
   ensure_job_home "${job_home}"
-  touch "${env_file}"
+  [[ -f "${env_file}" ]] || touch "${env_file}"
   for want in "DOCKER_HOST=unix:///run/user/${uid}/docker.sock" "HOME=${job_home}"; do
     if ! grep -qx "${want}" "${env_file}"; then
       sed -i "/^${want%%=*}=/d" "${env_file}"
       echo "${want}" >>"${env_file}"
-      changed=1
     fi
   done
   chown "${RUNNER_USER}:${RUNNER_USER}" "${env_file}"
 
   if [[ -z "$(service_name)" ]]; then
     (cd "${RUNNER_DIR}" && ./svc.sh install "${RUNNER_USER}" >/dev/null)
-    changed=1
   fi
   local svc
   svc="$(service_name)"
@@ -360,20 +381,25 @@ setup() {
   # Jobs need the rootless daemon, which lives in the user's systemd instance. svc.sh's unit has
   # Restart=no: a killed runsvc.sh (OOM, crash) would leave the runner offline for good. A clean
   # exit (stop, the listener's own "no retry needed") stays down.
+  # PrivateTmp: Bun links `node` at a hardcoded /tmp/bun-node-<revision> and re-links it to whichever
+  # binary runs, so runners sharing /tmp pull it from under each other (docs/gh-runner.md → /tmp).
   local dropin="/etc/systemd/system/${svc}.d/rootless-docker.conf" dropin_body
-  dropin_body="$(printf '[Unit]\nWants=user@%s.service\nAfter=user@%s.service\n\n[Service]\nSlice=ghrunner.slice\nRestart=on-failure\nRestartSec=30' "${uid}" "${uid}")"
+  dropin_body="$(printf '[Unit]\nWants=user@%s.service\nAfter=user@%s.service\n\n[Service]\nSlice=ghrunner.slice\nRestart=on-failure\nRestartSec=30\nPrivateTmp=yes' "${uid}" "${uid}")"
   if [[ "$(cat "${dropin}" 2>/dev/null)" != "${dropin_body}" ]]; then
     install -d "$(dirname "${dropin}")"
     printf '%s\n' "${dropin_body}" >"${dropin}"
     systemctl daemon-reload
-    changed=1
   fi
 
   systemctl enable --quiet "${svc}"
-  if [[ "${changed}" -eq 1 ]]; then
-    systemctl restart "${svc}"
-  elif ! systemctl is-active --quiet "${svc}"; then
+  if ! systemctl is-active --quiet "${svc}"; then
     systemctl start "${svc}"
+  elif [[ "${registered_now}" -eq 1 ]] || started_before "${svc}" "${dropin}" "${env_file}"; then
+    if job_running "${svc}"; then
+      echo "  ! ${svc} is running a job — restart pending, re-run when idle" >&2
+      return 3
+    fi
+    systemctl restart "${svc}"
   fi
   systemctl is-active --quiet "${svc}" || die "${svc} is not active — journalctl -u ${svc} -n 50"
   echo "  ✓ ${svc} active"

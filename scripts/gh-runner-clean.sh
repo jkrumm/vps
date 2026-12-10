@@ -13,7 +13,7 @@
 #   - _work/_update
 # only when untouched for a day, so an update in flight (it writes both) is never cut.
 #   - host scratch that nothing bounds (measured 2026-11-20, issue_2637): /tmp/pytest-of-gh-runner
-#     (CI test leftovers, 1.1 GB) once untouched for a day, and the apt package cache (1.4 GB, only
+#     (CI test leftovers, 1.1 GB; one per runner in its private /tmp) once untouched for a day, and the apt package cache (1.4 GB, only
 #     ever refetched). Factory leads' `~/exp<issue>` scratch is scripts/exp-sweep.sh's (04:45).
 # Job work directories are left alone: they are bounded by one checkout per runner and repo
 # (actions/checkout replaces it).
@@ -56,10 +56,12 @@ for runner in "$RUNNERS_DIR"/*/; do
 done
 
 # Host scratch. A pytest tree untouched for a day belongs to no running job.
-pytest_dir="$TMP_DIR/pytest-of-gh-runner"
-if [[ -d "$pytest_dir" && -z "$(find "$pytest_dir" -maxdepth 0 -mtime -1)" ]]; then
-  remove "$pytest_dir"
-fi
+# Each runner service has a private /tmp (setup-gh-runner.sh), which only root can enter.
+for pytest_dir in "$TMP_DIR/pytest-of-gh-runner" "$TMP_DIR"/systemd-private-*-actions.runner.*/tmp/pytest-of-gh-runner; do
+  if [[ -d "$pytest_dir" && -z "$(find "$pytest_dir" -maxdepth 0 -mtime -1)" ]]; then
+    remove "$pytest_dir"
+  fi
+done
 
 # apt's package cache is only ever refetched (root only: it owns /var/cache/apt).
 if [[ $EUID -eq 0 && -z "${SKIP_APT_CLEAN:-}" ]] && command -v apt-get >/dev/null; then

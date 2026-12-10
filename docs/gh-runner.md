@@ -19,6 +19,7 @@ One runner shared by all repos would need the repos in a GitHub organization.
 | Watchdog | `gh-runner-watchdog.timer` (every 5 min) restarts a runner stuck in reconnect back-off |
 | CPU priority | all runner services run in `ghrunner.slice` (`CPUWeight=20`, no cap; `system.slice` with prod is 100) |
 | Job `HOME` | `<install>/home`, one per runner: its own `~/.bun/bin`, shared tool caches (Job HOME below) |
+| `/tmp` | private per runner service (`PrivateTmp=yes`, below) |
 | Docker | one rootless daemon in `gh-runner`'s user systemd (`systemctl --user` + linger) |
 | PostgreSQL | 16 server binaries in `/usr/lib/postgresql/16/bin`, no cluster and no server on the host |
 | Code | `scripts/setup-gh-runner.sh`, `scripts/gh-runner-sync.sh`, `scripts/gh-runner-watchdog.sh`, `make gh-runner-{setup,remove,sync}` |
@@ -44,6 +45,20 @@ per runner): `.cache`, `.config`, `.docker`, `.local`, `.npm` and `.bun/install`
 another file or directory under `~` (`.gitconfig`, `.npmrc`) gets one per runner: add it to `ensure_job_home` in
 `scripts/setup-gh-runner.sh` if it is a cache worth sharing. A workflow must use `$HOME`, never
 `/home/gh-runner`.
+
+## A /tmp per runner
+
+The host has no Node, so Bun stands in: it links `node` at `/tmp/bun-node-<revision>/node` (path
+hardcoded, `TMPDIR` does not move it) and unlinks and re-links it whenever the link names another
+binary. With one `/tmp`, parallel jobs of two runners on the same Bun revision swapped that link and
+an `env node` in the gap failed with `No such file or directory` (argo, 2026-12-10). Each runner
+service therefore has `PrivateTmp=yes` (the setup's drop-in; `/var/tmp` is private too). A shared
+Node on the host was not taken: `bun --bun` links into `/tmp` anyway.
+
+**A job must not bind-mount a `/tmp` path into a container.** The rootless daemon is outside the
+runner's namespace and would mount the host's `/tmp` of that name, empty. Use `$RUNNER_TEMP` or the
+workspace. The private directory lives under the host's `/tmp/systemd-private-*`, is emptied when the
+service restarts, and ages out like the rest of `/tmp` (30 days).
 
 ## CI yields to prod
 
@@ -94,7 +109,7 @@ gh-runner-remove`). Or, for every private repo with workflows
 
 ```bash
 make gh-runner-sync DRY_RUN=1   # preview
-make gh-runner-sync
+make gh-runner-sync             # registers what is missing, then re-applies setup to all
 ```
 
 Then switch the repo's workflows to `runs-on: [self-hosted, vps]` and give jobs a
@@ -152,7 +167,9 @@ The other way, a job `container:` from Playwright's image, was not taken: the im
 each repo's Playwright version, and the daily prune would pull some 2 GB again every day.
 
 After a change to `scripts/setup-gh-runner.sh` (or the watchdog), re-apply it to every installed
-runner — no token needed, and each runner restarts only if its config changed:
+runner — `make gh-runner-sync` ends with this, or on its own (no token needed). A runner restarts only
+if its config is newer than the running service; one with a job in flight is left running, reported,
+and the run exits non-zero, so run it again when idle:
 
 ```bash
 ssh vps "cd ~/vps && git pull --ff-only && make gh-runner-reapply ENV=prod"
@@ -160,7 +177,7 @@ ssh vps "cd ~/vps && git pull --ff-only && make gh-runner-reapply ENV=prod"
 
 Setup is idempotent: on a registered runner it re-asserts the user, rootless Docker, `.env`,
 CPU slice, drop-in and service, ignores the token, and only restarts the service when something it reads
-changed (a restart kills an in-flight job). To re-register (e.g. after the runner was deleted
+changed. To re-register (e.g. after the runner was deleted
 in GitHub's UI), run `make gh-runner-remove` first — `config.sh --replace` then takes over the
 name.
 
