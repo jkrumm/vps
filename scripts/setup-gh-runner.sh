@@ -53,15 +53,13 @@ die() {
 # Registered runners need no token, so stdin is closed.
 if [[ "${ACTION}" == "reapply" ]]; then
   failed=0
-  for dir in "/home/${RUNNER_USER}/runners"/*/; do
-    [[ -f "${dir}.runner" ]] || continue
-    base="$(basename "${dir}")"
+  while IFS= read -r base; do
     instance=1
     [[ "${base}" != *@* ]] || instance="${base#*@}"
     echo "→ ${base}"
     # One busy or broken runner must not keep the others from theirs.
     "$(readlink -f "$0")" setup "jkrumm/${base%@*}" "${instance}" </dev/null || failed=$((failed + 1))
-  done
+  done < <(runuser -u "${RUNNER_USER}" -- bash -c 'for dir in "$1"/*/; do [[ ! -f "${dir}.runner" ]] || basename "${dir}"; done' _ "/home/${RUNNER_USER}/runners")
   [[ "${failed}" -eq 0 ]] || die "${failed} runner(s) not applied (busy or failed, see above): re-run when idle"
   exit 0
 fi
@@ -79,6 +77,9 @@ if [[ "${INSTANCE}" != "1" ]]; then
   RUNNER_NAME="vps-${REPO_NAME}-${INSTANCE}"
   RUNNER_DIR="${RUNNER_DIR}@${INSTANCE}"
 fi
+# Derived, never read back from the install dir, which jobs can write.
+SERVICE="actions.runner.jkrumm-${REPO_NAME}.${RUNNER_NAME}.service"
+UNIT="/etc/systemd/system/${SERVICE}"
 WATCHDOG_SRC="$(dirname "$(readlink -f "$0")")/gh-runner-watchdog.sh"
 
 read_token() {
@@ -88,20 +89,18 @@ read_token() {
   printf '%s' "${token}"
 }
 
+# Root executes nothing from gh-runner's home and neither tests, reads nor writes a path in it: a job
+# can swap any of them for its own script or a symlink. Everything there goes through these two.
 as_runner() {
   local uid
   uid="$(id -u "${RUNNER_USER}")"
-  runuser -u "${RUNNER_USER}" -- env HOME="${RUNNER_HOME}" XDG_RUNTIME_DIR="/run/user/${uid}" \
+  runuser -u "${RUNNER_USER}" -- env -C / HOME="${RUNNER_HOME}" XDG_RUNTIME_DIR="/run/user/${uid}" \
     DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" "$@"
 }
 
-# Jobs can write this file and root builds paths from it: only a runner unit's name is accepted.
-service_name() {
-  [[ -f "${RUNNER_DIR}/.service" ]] || return 0
-  local name
-  name="$(cat "${RUNNER_DIR}/.service")"
-  [[ "${name}" =~ ^actions\.runner\.[A-Za-z0-9._-]+\.service$ ]] || die "${RUNNER_DIR}/.service does not name a runner unit"
-  printf '%s\n' "${name}"
+# `test` as gh-runner; false while the user does not exist yet.
+runner_has() {
+  id "${RUNNER_USER}" >/dev/null 2>&1 && runuser -u "${RUNNER_USER}" -- test "$@"
 }
 
 # A runner on a public repo runs any fork PR's code on the prod host. Fails closed: the
@@ -118,25 +117,28 @@ assert_private() {
 }
 
 remove() {
-  if [[ ! -d "${RUNNER_DIR}" ]]; then
+  if ! runner_has -d "${RUNNER_DIR}"; then
     echo "  ${RUNNER_DIR} does not exist — nothing to remove"
     return
   fi
   # Tolerates a half-installed or half-removed runner: every step is skipped once done.
-  local token="" svc
-  [[ -f "${RUNNER_DIR}/.runner" ]] && token="$(read_token remove)"
-  svc="$(service_name)"
-  if [[ -n "${svc}" ]]; then
-    if [[ -f "/etc/systemd/system/${svc}" ]]; then
-      (cd "${RUNNER_DIR}" && { ./svc.sh stop || true; } && ./svc.sh uninstall)
-    fi
-    rm -rf "/etc/systemd/system/${svc}.d"
-    systemctl daemon-reload
+  local token=""
+  if runner_has -f "${RUNNER_DIR}/.runner"; then
+    token="$(read_token remove)"
   fi
+  if [[ -f "${UNIT}" ]]; then
+    systemctl disable --now --quiet "${SERVICE}"
+    rm -f "${UNIT}"
+  fi
+  rm -rf "${UNIT}.d"
+  systemctl daemon-reload
+  # config.sh refuses to unregister while .service says a service is installed.
+  as_runner rm -f "${RUNNER_DIR}/.service"
   if [[ -n "${token}" ]]; then
-    (cd "${RUNNER_DIR}" && as_runner ./config.sh remove --token "${token}")
+    as_runner env -C "${RUNNER_DIR}" ./config.sh remove --token "${token}"
   fi
-  rm -rf "${RUNNER_DIR}"
+  # rootlesskit: containers leave files owned by gh-runner's subuids, which it can delete only there.
+  as_runner rootlesskit rm -rf -- "${RUNNER_DIR}"
   echo "  ✓ ${RUNNER_NAME} unregistered, its service and directory removed (user + rootless Docker kept)"
 }
 
@@ -180,15 +182,15 @@ ensure_watchdog() {
 # One HOME per runner, for one reason: setup-bun always installs to $HOME/.bun/bin, so under a shared
 # HOME two jobs with different pins rewrite one binary while the other runs it (ETXTBSY). Only the
 # Bun binary is private; the tool caches are symlinks to gh-runner's home, so docs/disk.md's bounds
-# hold. All of it runs as gh-runner: jobs can write these paths, root must not follow them.
+# hold.
 ensure_job_home() {
   local home="$1" entry
   as_runner mkdir -p "${home}/.bun"
   for entry in .cache .config .docker .local .npm .bun/install; do
     as_runner mkdir -p "${RUNNER_HOME}/${entry}"
-    if [[ "$(readlink "${home}/${entry}")" != "${RUNNER_HOME}/${entry}" ]]; then
+    if [[ "$(as_runner readlink "${home}/${entry}")" != "${RUNNER_HOME}/${entry}" ]]; then
       # A job that deleted the link leaves a real directory in its place: a private cache, disposable.
-      [[ -L "${home}/${entry}" ]] || as_runner rm -rf "${home}/${entry}"
+      runner_has -L "${home}/${entry}" || as_runner rm -rf "${home}/${entry}"
       as_runner ln -sfnT "${RUNNER_HOME}/${entry}" "${home}/${entry}"
     fi
   done
@@ -237,12 +239,12 @@ ensure_user_and_docker() {
   uid="$(id -u "${RUNNER_USER}")"
   loginctl enable-linger "${RUNNER_USER}"
   for _ in $(seq 1 30); do
-    [[ -S "/run/user/${uid}/bus" ]] && break
+    runner_has -S "/run/user/${uid}/bus" && break
     sleep 1
   done
-  [[ -S "/run/user/${uid}/bus" ]] || die "${RUNNER_USER}'s systemd instance never came up (check user@${uid}.service)"
+  runner_has -S "/run/user/${uid}/bus" || die "${RUNNER_USER}'s systemd instance never came up (check user@${uid}.service)"
 
-  if [[ ! -f "${RUNNER_HOME}/.config/systemd/user/docker.service" ]]; then
+  if ! runner_has -f "${RUNNER_HOME}/.config/systemd/user/docker.service"; then
     as_runner dockerd-rootless-setuptool.sh install
   fi
   as_runner systemctl --user enable --now docker.service >/dev/null
@@ -299,13 +301,13 @@ started_before() {
   local svc="$1" started
   shift
   started="$(date -d "$(systemctl show -p ActiveEnterTimestamp --value "${svc}")" +%s)"
-  [[ "$(stat -c %Y "$@" | sort -n | tail -1)" -gt "${started}" ]]
+  [[ "$(as_runner stat -c %Y "$@" | sort -n | tail -1)" -gt "${started}" ]]
 }
 
 setup() {
   # Read the token before anything else touches stdin (apt and installdependencies.sh would eat it).
   local token=""
-  if [[ ! -f "${RUNNER_DIR}/.runner" ]]; then
+  if ! runner_has -f "${RUNNER_DIR}/.runner"; then
     token="$(read_token registration)"
     assert_private
   fi
@@ -318,63 +320,79 @@ setup() {
   local uid
   uid="$(id -u "${RUNNER_USER}")"
 
-  if [[ ! -x "${RUNNER_DIR}/config.sh" ]]; then
-    local tarball log
+  if ! runner_has -x "${RUNNER_DIR}/config.sh"; then
+    local tarball log deps
     tarball="$(mktemp)"
     log="$(mktemp)"
     curl -fsSL --connect-timeout 20 --max-time 600 -o "${tarball}" \
       "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz"
     echo "${RUNNER_SHA256}  ${tarball}" | sha256sum -c --quiet
-    install -d -o "${RUNNER_USER}" -g "${RUNNER_USER}" -m 0750 "${RUNNER_HOME}/runners" "${RUNNER_DIR}"
+    as_runner mkdir -p "${RUNNER_DIR}"
+    as_runner chmod 0750 "${RUNNER_HOME}/runners" "${RUNNER_DIR}"
     runuser -u "${RUNNER_USER}" -- tar -xzf - -C "${RUNNER_DIR}" <"${tarball}"
+    # Root runs its own copy from the verified tarball, never the one in the install dir.
+    deps="$(mktemp -d)"
+    tar -xzf "${tarball}" -C "${deps}" ./bin/installdependencies.sh
     rm -f "${tarball}"
-    if ! DEBIAN_FRONTEND=noninteractive "${RUNNER_DIR}/bin/installdependencies.sh" </dev/null >"${log}" 2>&1; then
+    if ! DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l "${deps}/bin/installdependencies.sh" </dev/null >"${log}" 2>&1; then
       cat "${log}" >&2
-      rm -f "${log}"
+      rm -rf "${log}" "${deps}"
       die "installdependencies.sh failed"
     fi
-    rm -f "${log}"
+    rm -rf "${log}" "${deps}"
     echo "  ✓ runner ${RUNNER_VERSION} unpacked into ${RUNNER_DIR} (sha256 verified)"
   fi
 
   local registered_now=0
-  if [[ -f "${RUNNER_DIR}/.runner" ]]; then
+  if runner_has -f "${RUNNER_DIR}/.runner"; then
     echo "  ${RUNNER_NAME} already registered"
   else
     registered_now=1
-    (cd "${RUNNER_DIR}" && as_runner ./config.sh --unattended --replace \
+    as_runner env -C "${RUNNER_DIR}" ./config.sh --unattended --replace \
       --url "https://github.com/${GH_REPO}" --token "${token}" \
-      --name "${RUNNER_NAME}" --labels "${RUNNER_LABELS}" --work _work)
+      --name "${RUNNER_NAME}" --labels "${RUNNER_LABELS}" --work _work
     echo "  ✓ registered ${RUNNER_NAME} on ${GH_REPO} (labels: self-hosted, Linux, X64, ${RUNNER_LABELS})"
   fi
 
   # The runner loads its install dir's .env into every job: point `docker` at the rootless socket
   # and HOME at the runner's own (ensure_job_home).
   # Only write what differs: a newer mtime is what restarts the service below.
-  local env_file="${RUNNER_DIR}/.env" job_home="${RUNNER_DIR}/home" want
+  local env_file="${RUNNER_DIR}/.env" job_home="${RUNNER_DIR}/home"
   ensure_job_home "${job_home}"
-  [[ -f "${env_file}" ]] || touch "${env_file}"
-  for want in "DOCKER_HOST=unix:///run/user/${uid}/docker.sock" "HOME=${job_home}"; do
-    if ! grep -qx "${want}" "${env_file}"; then
-      sed -i "/^${want%%=*}=/d" "${env_file}"
-      echo "${want}" >>"${env_file}"
-    fi
-  done
-  chown "${RUNNER_USER}:${RUNNER_USER}" "${env_file}"
+  as_runner bash -c '
+    set -euo pipefail
+    file="$1"
+    shift
+    [[ -f "${file}" ]] || touch "${file}"
+    for want; do
+      if ! grep -qx "${want}" "${file}"; then
+        sed -i "/^${want%%=*}=/d" "${file}"
+        echo "${want}" >>"${file}"
+      fi
+    done
+  ' _ "${env_file}" "DOCKER_HOST=unix:///run/user/${uid}/docker.sock" "HOME=${job_home}"
 
-  if [[ ! -f "${RUNNER_DIR}/.service" ]]; then
-    (cd "${RUNNER_DIR}" && ./svc.sh install "${RUNNER_USER}" >/dev/null)
+  # What `svc.sh install` does, without running that job-writable script as root. The unit is its
+  # template's text; the install dir's copies are for the runner itself (runsvc.sh is what it starts,
+  # .service is how config.sh knows a service exists).
+  runner_has -f "${RUNNER_DIR}/runsvc.sh" ||
+    as_runner install -m 0755 "${RUNNER_DIR}/bin/runsvc.sh" "${RUNNER_DIR}/runsvc.sh"
+  runner_has -f "${RUNNER_DIR}/.service" ||
+    as_runner tee "${RUNNER_DIR}/.service" <<<"${SERVICE}" >/dev/null
+  local unit_body
+  unit_body="$(printf '[Unit]\nDescription=GitHub Actions Runner (jkrumm-%s.%s)\nAfter=network-online.target\n\n[Service]\nExecStart=%s/runsvc.sh\nUser=%s\nWorkingDirectory=%s\nKillMode=process\nKillSignal=SIGTERM\nTimeoutStopSec=5min\n\n[Install]\nWantedBy=multi-user.target' \
+    "${REPO_NAME}" "${RUNNER_NAME}" "${RUNNER_DIR}" "${RUNNER_USER}" "${RUNNER_DIR}")"
+  if [[ "$(cat "${UNIT}" 2>/dev/null)" != "${unit_body}" ]]; then
+    printf '%s\n' "${unit_body}" >"${UNIT}"
+    systemctl daemon-reload
   fi
-  local svc
-  svc="$(service_name)"
-  [[ -n "${svc}" ]] || die "svc.sh did not record a systemd unit for ${RUNNER_NAME}"
 
-  # Jobs need the rootless daemon, which lives in the user's systemd instance. svc.sh's unit has
+  # Jobs need the rootless daemon, which lives in the user's systemd instance. The unit has
   # Restart=no: a killed runsvc.sh (OOM, crash) would leave the runner offline for good. A clean
   # exit (stop, the listener's own "no retry needed") stays down.
   # PrivateTmp: Bun links `node` at a hardcoded /tmp/bun-node-<revision> and re-links it to whichever
   # binary runs, so runners sharing /tmp pull it from under each other (docs/gh-runner.md → /tmp).
-  local dropin="/etc/systemd/system/${svc}.d/rootless-docker.conf" dropin_body
+  local dropin="${UNIT}.d/rootless-docker.conf" dropin_body
   dropin_body="$(printf '[Unit]\nWants=user@%s.service\nAfter=user@%s.service\n\n[Service]\nSlice=ghrunner.slice\nRestart=on-failure\nRestartSec=30\nPrivateTmp=yes' "${uid}" "${uid}")"
   if [[ "$(cat "${dropin}" 2>/dev/null)" != "${dropin_body}" ]]; then
     install -d "$(dirname "${dropin}")"
@@ -382,18 +400,18 @@ setup() {
     systemctl daemon-reload
   fi
 
-  systemctl enable --quiet "${svc}"
-  if ! systemctl is-active --quiet "${svc}"; then
-    systemctl start "${svc}"
-  elif [[ "${registered_now}" -eq 1 ]] || started_before "${svc}" "${dropin}" "${env_file}"; then
-    if bash "${WATCHDOG_SRC}" busy "${svc}"; then
-      echo "  ! ${svc} is running a job — restart pending, re-run when idle" >&2
+  systemctl enable --quiet "${SERVICE}"
+  if ! systemctl is-active --quiet "${SERVICE}"; then
+    systemctl start "${SERVICE}"
+  elif [[ "${registered_now}" -eq 1 ]] || started_before "${SERVICE}" "${UNIT}" "${dropin}" "${env_file}"; then
+    if bash "${WATCHDOG_SRC}" busy "${SERVICE}"; then
+      echo "  ! ${SERVICE} is running a job — restart pending, re-run when idle" >&2
       return 1
     fi
-    systemctl restart "${svc}"
+    systemctl restart "${SERVICE}"
   fi
-  systemctl is-active --quiet "${svc}" || die "${svc} is not active — journalctl -u ${svc} -n 50"
-  echo "  ✓ ${svc} active"
+  systemctl is-active --quiet "${SERVICE}" || die "${SERVICE} is not active — journalctl -u ${SERVICE} -n 50"
+  echo "  ✓ ${SERVICE} active"
 }
 
 case "${ACTION}" in

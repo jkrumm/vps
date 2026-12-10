@@ -85,6 +85,10 @@ week) fits in the headroom next to prod.
   the script), so the op-injected `apps/*/.env` files are unreadable; `/etc/vps/*.env` are root
   `0600`. A job holds only what its workflow gives it (e.g. the GitHub OIDC token RollHook
   verifies).
+- **Root runs nothing from `gh-runner`'s home.** Jobs can write every file there, so
+  `setup-gh-runner.sh` tests, reads and writes it as `gh-runner` only, writes the systemd unit
+  itself (never `svc.sh`) and runs `installdependencies.sh` from its own copy of the verified
+  tarball.
 - **Shared between repos.** All runners share `gh-runner` and its daemon, so a job in one repo
   can see another repo's workspace and build cache. Acceptable: one owner, and the boundary that
   matters is runner ↔ prod. Unlike a hosted VM, nothing is wiped between jobs — workflows must
@@ -220,7 +224,7 @@ is a `Runner connect error` older than 10 min, with no job running, is restarted
 `https://broker.actions.githubusercontent.com/health` answers 200. What it did:
 `sudo journalctl -u gh-runner-watchdog -n 50`. Every `make gh-runner-setup` reinstalls it. A
 runner process that dies (OOM, crash) is restarted by systemd (`Restart=on-failure` in the
-setup's drop-in; svc.sh's own unit has none).
+setup's drop-in; the unit itself has none).
 
 A change to `cron/docker-prune` only takes effect after `make prune-cron-install ENV=prod` on
 the VPS.
