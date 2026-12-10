@@ -20,7 +20,9 @@
 #   2. make shutterflow-env                   (materializes apps/shutterflow/.env)
 #   3. make shutterflow-bootstrap-image       (seeds rollhook.jkrumm.com/shutterflow-share)
 #   4. make shutterflow-up                    (genesis start; migrations run on boot)
-#   5. push to jkrumm/shutterflow:master     → RollHook deploys from then on
+#   5. make shutterflow-key-broker-deploy TAG=<sha> SRC_DIR=<shipped shutterflow tree>
+#                                             (builds and creates the key broker; step 4 leaves it out)
+#   6. push to jkrumm/shutterflow:master     → RollHook deploys from then on
 
 networks:
   proxy:
