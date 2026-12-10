@@ -52,22 +52,17 @@ die() {
 # After a change to this script: re-assert every installed runner (`<repo>@<n>` → instance n).
 # Registered runners need no token, so stdin is closed.
 if [[ "${ACTION}" == "reapply" ]]; then
-  pending=0
+  failed=0
   for dir in "/home/${RUNNER_USER}/runners"/*/; do
     [[ -f "${dir}.runner" ]] || continue
     base="$(basename "${dir}")"
     instance=1
     [[ "${base}" != *@* ]] || instance="${base#*@}"
     echo "→ ${base}"
-    rc=0
-    "$(readlink -f "$0")" setup "jkrumm/${base%@*}" "${instance}" </dev/null || rc=$?
-    case "${rc}" in
-      0) ;;
-      3) pending=$((pending + 1)) ;; # busy: restart pending, the other runners still get theirs
-      *) exit "${rc}" ;;
-    esac
+    # One busy or broken runner must not keep the others from theirs.
+    "$(readlink -f "$0")" setup "jkrumm/${base%@*}" "${instance}" </dev/null || failed=$((failed + 1))
   done
-  [[ "${pending}" -eq 0 ]] || die "${pending} runner(s) busy, restart pending: re-run when idle"
+  [[ "${failed}" -eq 0 ]] || die "${failed} runner(s) not applied (busy or failed, see above): re-run when idle"
   exit 0
 fi
 # Leading alphanumeric: no `.`/`..` segment can turn RUNNER_DIR (rm -rf'd by remove) into a parent.
@@ -100,10 +95,13 @@ as_runner() {
     DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" "$@"
 }
 
+# Jobs can write this file and root builds paths from it: only a runner unit's name is accepted.
 service_name() {
-  if [[ -f "${RUNNER_DIR}/.service" ]]; then
-    cat "${RUNNER_DIR}/.service"
-  fi
+  [[ -f "${RUNNER_DIR}/.service" ]] || return 0
+  local name
+  name="$(cat "${RUNNER_DIR}/.service")"
+  [[ "${name}" =~ ^actions\.runner\.[A-Za-z0-9._-]+\.service$ ]] || die "${RUNNER_DIR}/.service does not name a runner unit"
+  printf '%s\n' "${name}"
 }
 
 # A runner on a public repo runs any fork PR's code on the prod host. Fails closed: the
@@ -295,13 +293,6 @@ ensure_postgres_server() {
   echo "  ✓ PostgreSQL 16 server binaries present (no cluster)"
 }
 
-# A restart kills the job in flight. Fails closed: an unreadable cgroup counts as busy.
-job_running() {
-  local procs
-  procs="$(systemd-cgls --no-pager -u "$1" 2>&1)" || return 0
-  grep -q 'Runner.Worker' <<<"${procs}"
-}
-
 # True when one of the files was written after the unit's last start, so the running service does not
 # have it yet. Read from disk, not from this run's edits: a restart skipped for a job stays due.
 started_before() {
@@ -371,7 +362,7 @@ setup() {
   done
   chown "${RUNNER_USER}:${RUNNER_USER}" "${env_file}"
 
-  if [[ -z "$(service_name)" ]]; then
+  if [[ ! -f "${RUNNER_DIR}/.service" ]]; then
     (cd "${RUNNER_DIR}" && ./svc.sh install "${RUNNER_USER}" >/dev/null)
   fi
   local svc
@@ -395,9 +386,9 @@ setup() {
   if ! systemctl is-active --quiet "${svc}"; then
     systemctl start "${svc}"
   elif [[ "${registered_now}" -eq 1 ]] || started_before "${svc}" "${dropin}" "${env_file}"; then
-    if job_running "${svc}"; then
+    if bash "${WATCHDOG_SRC}" busy "${svc}"; then
       echo "  ! ${svc} is running a job — restart pending, re-run when idle" >&2
-      return 3
+      return 1
     fi
     systemctl restart "${svc}"
   fi

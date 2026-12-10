@@ -22,12 +22,18 @@ STATE_LINES='Runner connect error|Listening for Jobs|Running job|completed with 
 STUCK_LINE='Runner connect error'
 
 # A job in flight means the listener is connected; never kill it. Fails closed: an unreadable
-# cgroup counts as busy.
+# cgroup counts as busy. --full: without it long process lines are cut before the name.
 job_running() {
   local procs
-  procs="$(systemd-cgls --no-pager -u "$1" 2>&1)" || return 0
+  procs="$(systemd-cgls --full --no-pager -u "$1" 2>&1)" || return 0
   grep -q 'Runner.Worker' <<<"${procs}"
 }
+
+# `busy <unit>`: exit 0 while a job runs (setup-gh-runner.sh asks before it restarts a runner).
+if [[ "${1:-}" == "busy" ]]; then
+  job_running "$2"
+  exit
+fi
 
 units="$(systemctl list-units 'actions.runner.*' --type=service --state=active --no-legend --plain | awk '{print $1}')"
 [[ -n "${units}" ]] || exit 0
