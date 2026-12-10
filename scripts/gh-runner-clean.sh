@@ -32,14 +32,21 @@ set -euo pipefail
 shopt -s nullglob
 
 RUNNERS_DIR="${RUNNERS_DIR:-/home/gh-runner/runners}"
-RUNNER_USER="${RUNNER_USER:-gh-runner}"
+RUNNER_USER="${RUNNER_USER:-gh-runner}"  # the user setup-gh-runner.sh creates; keep the two in step
 TMP_DIR="${TMP_DIR:-/tmp}"
 freed=0
+failed=0
 
+# A failed rm is reported and counted; the sweep goes on, so one stuck entry cannot stop the rest.
 remove() {
   local dir="$1" kb
-  kb=$(du -sk "$dir" | cut -f1)
-  rm -rf -- "$dir"
+  kb=$(du -sk "$dir" 2>/dev/null | cut -f1) || true
+  if ! rm -rf -- "$dir"; then
+    echo "could not remove ${dir}" >&2
+    failed=1
+    return 0
+  fi
+  kb=${kb:-0}
   freed=$((freed + kb))
   echo "removed ${dir} ($((kb / 1024)) MB)"
 }
@@ -71,8 +78,15 @@ sweep_runner_home() {
 
 # Root only: the runners' private /tmp lives under root-owned directories, and the apt cache is root's.
 sweep_root_owned() {
-  local pytest_dir
-  for pytest_dir in "$TMP_DIR/pytest-of-gh-runner" "$TMP_DIR"/systemd-private-*-actions.runner.*/tmp/pytest-of-gh-runner; do
+  local pytest_dir unit
+  local -a candidates=("$TMP_DIR/pytest-of-gh-runner")
+  for unit in "$TMP_DIR"/systemd-private-*-actions.runner.*; do
+    # Only root-owned units: a job can make look-alikes in the shared /tmp, but cannot rename
+    # entries in a root-owned unit directory, which is where its private /tmp is bound from.
+    [[ -n "$(find "$unit" -maxdepth 0 -type d -user root)" ]] || continue
+    candidates+=("$unit/tmp/pytest-of-gh-runner")
+  done
+  for pytest_dir in "${candidates[@]}"; do
     [[ -d "$pytest_dir" ]] || continue
     # A symlink anywhere in the path, or at its end, resolves elsewhere: never delete through it.
     [[ "$(readlink -f "$pytest_dir")" == "$pytest_dir" ]] || continue
@@ -93,15 +107,17 @@ case "${1:-}" in
   --runner-home)
     # Internal: the root run below pipes this script into bash as the runner user.
     sweep_runner_home
+    exit "$failed"
     ;;
   "")
     if [[ $EUID -eq 0 ]]; then
       setpriv --reuid="$(id -u "$RUNNER_USER")" --regid="$(id -g "$RUNNER_USER")" --clear-groups \
-        env RUNNERS_DIR="$RUNNERS_DIR" bash -s -- --runner-home < "$0"
+        env RUNNERS_DIR="$RUNNERS_DIR" bash -s -- --runner-home < "$0" || failed=1
     else
       sweep_runner_home
     fi
     sweep_root_owned
+    exit "$failed"
     ;;
   *)
     echo "usage: $0" >&2
