@@ -346,6 +346,15 @@ services:
       - "traefik.http.routers.fpp-api.tls.certresolver=letsencrypt"
       - "traefik.http.services.fpp-api.loadbalancer.server.port=7740"
       - "traefik.http.routers.fpp-api.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers@file"
+      # Room pages (/room, /room/…): a room's address is its path, and a same-origin request carries it
+      # as Referer. The app sends no-referrer, but a headers middleware replaces it, so these paths get
+      # their own router with the strict set. It outranks fpp-api by rule length (Traefik's default
+      # priority). A router for this app on another host (the cutover) needs the same pair.
+      - "traefik.http.routers.fpp-api-room.rule=Host(`next.free-planning-poker.com`) && (Path(`/room`) || PathPrefix(`/room/`))"
+      - "traefik.http.routers.fpp-api-room.entrypoints=websecure"
+      - "traefik.http.routers.fpp-api-room.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.fpp-api-room.service=fpp-api"
+      - "traefik.http.routers.fpp-api-room.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers-strict@file"
       # Active health check — Traefik stops routing to the draining instance the moment SIGTERM
       # flips /api/health to 503. Open WebSockets stay; the app closes them with 4002.
       - "traefik.http.services.fpp-api.loadbalancer.healthcheck.path=/api/health"
