@@ -61,4 +61,8 @@ reset; run "latest"
 [ "$rc" -ne 0 ] || fail "non-sha tag: accepted"
 [ ! -e "$TMP/compose.log" ] && [ ! -e "$TMP/other.log" ] || fail "non-sha tag: built or recreated"
 
+# RollHook rolls the share server with a service-less `compose up`: only the profile keeps it off the broker.
+grep -q '^    profiles: \[key-broker\]$' <<<"$(sed -n '/^  shutterflow-key-broker:$/,$p' "${ROOT}/apps/shutterflow/compose.yml")" ||
+  fail "broker has no compose profile: the share rollout would pull its image"
+
 echo "OK: key broker deploy"

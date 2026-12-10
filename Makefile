@@ -280,14 +280,17 @@ email-gateway-env: require-prod
 ## shutterflow.app + cdn.shutterflow.app via the Cloudflare tunnel. RollHook deploys on push to
 ## jkrumm/shutterflow:master. shutterflow-up pins the running share image (never rolls back to a
 ## stale :latest); genesis start uses the bootstrap-seeded :latest. The running key broker image is
-## pinned too. The lock keeps shutterflow-key-broker-deploy from swapping it between pin and `up`.
+## pinned too; without a broker container `up` leaves its profile off, and shutterflow-key-broker-deploy
+## creates it. The lock keeps that deploy from swapping it between pin and `up`.
 SHUTTERFLOW_LOCK := /tmp/shutterflow-deploy.lock
 shutterflow-up: require-prod
 	@mkdir -p /home/jkrumm/shutterflow-releases && chmod 755 /home/jkrumm/shutterflow-releases
 	@exec 9>$(SHUTTERFLOW_LOCK); flock 9 || exit 1; \
 	$(PIN_SH); PINS=$$(pin_all shutterflow-share:SHUTTERFLOW_SHARE_IMAGE shutterflow-key-broker:SHUTTERFLOW_KEY_BROKER_IMAGE) || exit 1; \
-	$(OP_RUN) env $$PINS docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env up -d
-shutterflow-down: require-prod ; $(OP_RUN) docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env down
+	case "$$PINS" in *SHUTTERFLOW_KEY_BROKER_IMAGE=*) profile="--profile key-broker" ;; \
+	  *) profile=""; echo "  · no key broker container — create it with make shutterflow-key-broker-deploy" ;; esac; \
+	$(OP_RUN) env $$PINS docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env $$profile up -d
+shutterflow-down: require-prod ; $(OP_RUN) docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env --profile key-broker down
 
 ## Materialize apps/shutterflow/.env from .env.tpl (via `op inject`) plus the `proxy` network
 ## CIDR as SHUTTERFLOW_TRUSTED_PROXIES, and apps/shutterflow/key-broker.env (the key broker's own

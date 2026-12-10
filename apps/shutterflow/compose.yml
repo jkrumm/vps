@@ -389,10 +389,13 @@ services:
   # (key-broker.env, op://vps/shutterflow-key-broker only — never the share server's .env).
   # Not RollHook-managed (it must never run twice): deployed stop-then-start by
   # `make shutterflow-key-broker-deploy TAG=<sha> SRC_DIR=<dir>`. `make shutterflow-up` pins the
-  # running image; the default below only seeds a server with no broker container (also after shutterflow-down).
+  # running image. The profile keeps the broker out of RollHook's rollout, which runs `compose up`
+  # with no service name and would pull every service's image; naming the service (the deploy
+  # script) or `--profile key-broker` includes it. No image default exists: nothing pushes :unpinned.
   # ---------------------------------------------------------------------------
   shutterflow-key-broker:
-    image: ${SHUTTERFLOW_KEY_BROKER_IMAGE:-rollhook.jkrumm.com/shutterflow-key-broker:19af285b212b0e06d9d4a264118ee639efd423c6}
+    profiles: [key-broker]
+    image: ${SHUTTERFLOW_KEY_BROKER_IMAGE:-rollhook.jkrumm.com/shutterflow-key-broker:unpinned}
     restart: unless-stopped
     # basalt-server drains within 20 s and asks for 30 s; Docker's 10 s default SIGKILLs a slow drain.
     stop_grace_period: 30s
