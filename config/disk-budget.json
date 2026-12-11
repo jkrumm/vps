@@ -68,9 +68,9 @@
         "/home/jkrumm/factory-steps"
       ],
       "owner": "software-factory",
-      "cap_gib": 12,
+      "cap_gib": 30,
       "class": "cache",
-      "enforced_by": "the factory's own step-host trim: slot copies idle 7 days, bun cache capped at 3 GiB"
+      "enforced_by": "the factory's own step-host trim: slot copies idle 7 days, bun cache under 12 GiB and its .tmp cleared after an hour"
     },
     {
       "id": "exp",
