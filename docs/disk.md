@@ -4,7 +4,7 @@ The root disk is 178 GB and the host runs prod, every private repo's CI and the 
 at 90 % on 2026-11-17 (incident 1842) and at 85 to 87 % on three more days up to 2026-11-21, four rounds of hand
 sweeping. Each directory was "bounded", but the bounds added up to the disk. This page is the one table that
 cannot: caps that sum under 75 % of the disk, a daily job that measures them, and a signal to the owner of a row
-that passes its cap. `scripts/disk-watch.sh` still pushes ntfy `alerts` at 80 % (the last line, not the plan).
+that passes its cap. `scripts/disk-watch.sh` still pushes ntfy `alerts` at 80 % of bytes and 80 % of inodes (the last line, not the plan).
 The VPS is discontinued once the home server stands, so this holds the line until then and redesigns nothing.
 
 ## Budget
@@ -75,6 +75,10 @@ buildkit 0.34): the daily 48 h prune of the runners reclaimed 0 B while 162 reco
 stayed (18 GB). The same flag on `docker buildx prune` also does nothing; plain `prune -a` and `--max-used-space`
 do. Without `-a` only dangling records are touched. The per-day `docker image prune` / `volume prune` calls are
 unaffected.
+
+## Inodes
+
+Files and directories have their own budget. `scripts/disk-watch.sh` (cron, every 15 min) pushes ntfy `alerts` once `/` uses **80 %** of its inodes (`DISK_WARN_INODE_PCT`), at most every 6 h while it stays over. Its state is `/var/tmp/disk-watch-inodes.state`, apart from the byte alert's. Measured 2026-12-11 (issue_6928): 86 % of inodes (10.1 M of 11.8 M) at 74 % of bytes. The node_modules copies and the bun cache in `factory-steps` create and delete hundreds of thousands of small files. The rows above budget bytes only; per-row inode counts are not measured yet.
 
 ## When the alert fires
 

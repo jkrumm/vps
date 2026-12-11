@@ -1,4 +1,4 @@
-# Root-disk alert — every 15 minutes, ntfy `alerts` once / is at or above 80 %.
+# Root-disk alert — every 15 minutes, ntfy `alerts` once / is at or above 80 % of bytes or of inodes.
 # Fires before 85 % (issue_2033). Env from /etc/vps/disk-watch.env, seeded from
 # cron/disk-watch.env.tpl by `make cron-env-seed` (no `op` per run). If the file is not
 # seeded yet, sourcing it fails loudly into disk-watch.log below.
