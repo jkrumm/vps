@@ -252,7 +252,7 @@ fpp-sync-from-prod: require-dev
 	./apps/fpp/scripts/sync-mariadb-from-vps.sh
 ## Beta host — REPLACES the beta's data (next.free-planning-poker.com) with a fresh dump of v1's production
 ## MariaDB, through the importer in the fpp-api image (--replace, needs FPP_BETA=1 on the service). Stops
-## fpp-api for the apply and starts it again on every exit. Pinned like fpp-api-up. apps/fpp/AGENTS.md.
+## fpp-api for the apply and starts it again on every exit (not when a rollout's container already runs). Pinned like fpp-api-up. apps/fpp/AGENTS.md.
 fpp-beta-refresh: require-prod
 	@$(PIN_SH); PINS=$$(pin_all fpp-api:IMAGE_TAG) || exit 1; \
 	[ -n "$$(echo $$PINS)" ] || { echo "no fpp-api container (make fpp-api-up first)"; exit 1; }; \

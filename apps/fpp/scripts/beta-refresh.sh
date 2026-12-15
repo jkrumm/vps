@@ -9,7 +9,8 @@
 #    it never leaves the host and the trap removes it on every exit.
 # 2. A one-off container of fpp-api's image and service environment (compose run: DATABASE_URL,
 #    VISITOR_KEY, FPP_BETA) with the dump mounted read-only runs /app/import-v1.js: a dry run, then
-#    --replace --apply with fpp-api stopped, so no live room writes during it. The trap starts it again.
+#    --replace --apply with fpp-api stopped, so no live room writes during it. The trap starts it again,
+#    except when the apply is refused because another fpp-api already runs (a rollout): that one serves.
 # 3. Only the importer's report (counts, skipped ids and reasons, never names) reaches the output.
 #
 # Env (from the Makefile): IMAGE_TAG = the image the running fpp-api container uses (pin_all), plus
