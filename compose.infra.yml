@@ -18,6 +18,11 @@ services:
   # ---------------------------------------------------------------------------
   # PostgreSQL 18 — primary database. Pinned to major version.
   # Never exposed externally. Update manually (backup first, then pull).
+  # Held on 18 (supported to 2030) on purpose; the deps probe's "postgres 18 -> 19 (major)" is not a todo.
+  # 19 is GA (2026-11-19), but the data directory is not compatible across majors: the bump is a dump and
+  # restore through the gated, human-only scripts/restore-pg.sh with every app down (docs/disaster-recovery.md),
+  # and it moves the postgres:18 pins in scripts/backup-pg.sh and scripts/restore-pg.sh and the mini's dev
+  # server (postgresql@18) with it. Take it as a planned maintenance window, not as a dependency refresh.
   # ---------------------------------------------------------------------------
   postgres:
     image: postgres:18
