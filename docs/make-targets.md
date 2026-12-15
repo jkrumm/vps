@@ -17,6 +17,7 @@ make infra-up    / make infra-down
 make monitoring-up / make monitoring-down
 make fpp-up      / make fpp-down   # fpp-up also runs fpp-api-up (skips while fpp-api has no image)
 make fpp-api-up                  # the v9 beta service alone, pinned to its running image
+make fpp-beta-refresh            # REPLACES the beta's data with a fresh v1 dump (importer --replace; stops fpp-api meanwhile)
 make weatherorb-up    / make weatherorb-down   # the one static page at weatherorb.com (apps/weatherorb/site, nginx, no RollHook)
 make imgproxy-up / make imgproxy-down
 make shutterflow-key-broker-deploy TAG=<40-char sha> SRC_DIR=<dir>   # build + swap the key broker stop-then-start, back to the previous image if unhealthy; unattended (shutterflow's make deploy calls it over ssh)
