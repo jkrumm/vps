@@ -68,8 +68,8 @@ whichever app migrates first. On a shared cluster that's a cross-app collision
 *and* breaks after a whole-DB restore (`permission denied for schema drizzle`).
 Each Postgres app MUST keep its journal in its own schema: drizzle-kit →
 `migrations: { schema: '<app>' }` in `drizzle.config.ts` **and** `migrationsSchema`
-in the runtime `migrate()` call (Postgres-only option). Then the schema-owning
-role owns its journal — no extra grants needed here. Applied: argo
+in the runtime `migrate()` call (Postgres-only option). The schema stays
+superuser-owned; the app role that migrates owns the journal table it creates there — no extra grants needed here. Applied: argo
 (`argo.__drizzle_migrations`), basalt-ui-playground, fpp (v9 API; the v1 containers keep their own MariaDB until the cutover).
 
 **Local dev seeding** (do not re-implement in the app repo — delegate to vps):

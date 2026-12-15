@@ -69,8 +69,8 @@ Postgres, in this order:
 #    restore needs every schema-owning role to exist.
 make pg-apply PG_ARGS=--no-schemas
 # b. Restore, on the VPS (ssh vps && cd ~/vps). Drops (--force, disconnects clients) and recreates the database,
-#    and restores ownership (no --no-owner), so each app role owns its schema,
-#    tables and migration journal. GRANTs are not taken from the dump.
+#    and restores ownership (no --no-owner): the superuser owns each app schema,
+#    and each app role owns its tables and migration journal. GRANTs are not taken from the dump.
 BREAK_GLASS=1 BACKUP_FILE=postgres_<db>_YYYYMMDD_HHMMSS.dump \
   op run --env-file=.env.tpl -- ./scripts/restore-pg.sh
 # c. Grants again, from the mini. The drop wiped database-level grants (CONNECT, CREATE)
@@ -99,8 +99,8 @@ make shell-postgres        # spot-check rows per schema
 make fpp-shell             # spot-check fpp tables
 ```
 
-Check Postgres ownership: every app schema, and its tables, owned by the app
-role (none by the superuser):
+Check Postgres ownership: every app schema owned by the superuser (declared in
+`config/postgres/cluster.yaml`), every app table owned by its app role (none by the superuser):
 
 ```sql
 SELECT n.nspname, pg_get_userbyid(n.nspowner) AS owner FROM pg_namespace n
@@ -109,11 +109,10 @@ SELECT schemaname, tableowner, count(*) FROM pg_tables
  WHERE schemaname NOT IN ('pg_catalog','information_schema') GROUP BY 1,2 ORDER BY 1;
 ```
 
-If a schema or its tables show the wrong owner (a restore taken with the old
-`--no-owner` behaviour), fix per schema as superuser:
-`REASSIGN OWNED BY <superuser> TO <app>` is too broad, so use
-`ALTER SCHEMA <app> OWNER TO <app>` plus `ALTER TABLE <app>.<t> OWNER TO <app>`
-per table, then `make pg-apply` (from the mini).
+If a table shows the wrong owner (a restore taken with the old
+`--no-owner` behaviour), fix it per table as superuser:
+`ALTER TABLE <app>.<t> OWNER TO <app>`, then `make pg-apply` (from the mini).
+Schemas stay superuser-owned; do not transfer them to the app role.
 
 ## Postgres major-version upgrade
 
