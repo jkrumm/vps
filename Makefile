@@ -64,7 +64,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         up down networking-up networking-down infra-up infra-down infra-upgrade monitoring-up monitoring-down \
         rollhook-update \
         fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-bootstrap-images fpp-env \
-        fpp-backup fpp-mariadb-upgrade fpp-shell fpp-restore-local fpp-sync-from-prod \
+        fpp-backup fpp-mariadb-upgrade fpp-shell fpp-restore-local fpp-sync-from-prod fpp-beta-refresh \
         email-gateway-up email-gateway-down email-gateway-env email-gateway-bootstrap-image \
         photo-gallery-up photo-gallery-down \
         imgproxy-up imgproxy-down \
@@ -250,6 +250,13 @@ fpp-restore-local: require-dev
 # That keeps this runnable on the headless mini, where op has no biometric.
 fpp-sync-from-prod: require-dev
 	./apps/fpp/scripts/sync-mariadb-from-vps.sh
+## Beta host — REPLACES the beta's data (next.free-planning-poker.com) with a fresh dump of v1's production
+## MariaDB, through the importer in the fpp-api image (--replace, needs FPP_BETA=1 on the service). Stops
+## fpp-api for the apply and starts it again on every exit. Pinned like fpp-api-up. apps/fpp/AGENTS.md.
+fpp-beta-refresh: require-prod
+	@$(PIN_SH); PINS=$$(pin_all fpp-api:IMAGE_TAG) || exit 1; \
+	[ -n "$$(echo $$PINS)" ] || { echo "no fpp-api container (make fpp-api-up first)"; exit 1; }; \
+	$(OP_RUN) env $$PINS ./apps/fpp/scripts/beta-refresh.sh
 ## Interactive mariadb shell — works in both envs (resolves the local mariadb container).
 fpp-shell:
 	$(OP_RUN_ENV) sh -c 'docker exec -it -e MYSQL_PWD="$$MARIADB_ROOT_PASSWORD" mariadb mariadb -u root "$$MARIADB_DB"'
