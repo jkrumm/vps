@@ -89,7 +89,8 @@ API_STOPPED=1
 log "Stopped (${SECONDS}s)"
 # A RollHook rollout or a make fpp-api-up in the window would leave a live writer: refuse then.
 RUNNING=$(docker ps --filter "label=com.docker.compose.service=fpp-api" --format '{{.Names}}')
-[[ -z "${RUNNING}" ]] || { log "another fpp-api container is running (${RUNNING//$'\n'/ }) — not importing"; exit 1; }
+# The old container stays down then: the running one replaced it.
+[[ -z "${RUNNING}" ]] || { API_STOPPED=0; log "another fpp-api container is running (${RUNNING//$'\n'/ }) — not importing"; exit 1; }
 
 SECONDS=0
 log "Importing: --replace --apply"
