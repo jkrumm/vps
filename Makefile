@@ -4,7 +4,7 @@ export
 ENV ?= dev
 
 # "On the VPS", defined once: the host that has /etc/vps. ENV does not say where a target
-# runs (the mini passes ENV=prod too), so logs, deploy and verify key on this.
+# runs (the mini passes ENV=prod too), so logs, deploy, verify and version key on this.
 ON_VPS := $(wildcard /etc/vps)
 # gid RollHook's container runs as (it re-runs compose and reads apps/*/.env); see fpp-env
 ROLLHOOK_GID ?= 999
@@ -952,7 +952,7 @@ endif
 
 ## Print the deployed commit sha (one line, read-only): the VPS checkout's HEAD, which `make deploy` pulls and applies.
 version:
-ifneq ($(ENV),prod)
+ifeq ($(ON_VPS),)
 	@ssh vps "cd ~/vps && git rev-parse HEAD"
 else
 	@git rev-parse HEAD
