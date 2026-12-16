@@ -29,7 +29,9 @@ container again and deletes the previous snapshot. A failed run starts ClickStac
 directory. ClickStack is down for the stop, the tars and the start (expect about 3 to 6 minutes; the real figure
 goes into the table below): the HyperDX Kuma monitors go down, no alert is evaluated, telemetry from apps and
 browsers sent meanwhile can be lost, and host-agent queues host metrics. The snapshot holds users, password hashes
-and webhook tokens: it stays in the home directory (mode 700).
+and webhook tokens: it stays in the home directory (mode 700). The container's shell ignores SIGTERM, so both
+databases are killed after Docker's grace period, as on every recreate, and recover from their journals on the
+next start: the snapshot is a crash-consistent image.
 
 ## Rehearsal (mini, `~/SourceRoot/vps`, `ENV=dev`)
 

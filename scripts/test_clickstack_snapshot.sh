@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# clickstack-snapshot.sh snapshot mode against a stub docker: one snapshot is kept, and a failing tar still
-# starts clickstack again, removes the partial snapshot and keeps the previous one.
+# clickstack-snapshot.sh against a stub docker. snapshot: one snapshot is kept, and a failing tar still starts
+# clickstack again, removes the partial snapshot and keeps the previous one. restore-dev: refused on the VPS;
+# Mongo is muted in a scratch volume before the dev volume is touched.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/clickstack-snapshot.sh"
@@ -12,7 +13,9 @@ cat >"$tmp/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$STUB_LOG"
 case "$*" in
-"inspect -f {{.State.Running}} clickstack") echo true ;;
+"inspect -f {{.State.Running}} clickstack") echo "${STUB_RUNNING:-true}" ;;
+*mongod*) [ -z "${STUB_MUTE_FAIL:-}" ] || exit 1 ;;
+ps\ *) ;;
 "inspect -f {{.Config.Image}} clickstack") echo clickhouse/clickstack-all-in-one:9.9.9 ;;
 run\ *clickstack-ch-data:*) [ -z "${STUB_FAIL:-}" ] || exit 1; echo data ;;
 run\ *) echo data ;;
@@ -49,4 +52,24 @@ if STUB_FAIL=1 snapshot; then fail "a failing tar must exit non-zero"; fi
 grep -q 'up -d --no-recreate .*--wait' "$tmp/log" || fail "clickstack not started after a failure"
 [ "$(ls "$root")" = "$(basename "$dir")" ] || fail "the previous snapshot must be the only one left: $(ls "$root")"
 
-echo "OK: clickstack snapshot keeps one snapshot and restarts after a failure"
+restore() { # <VPS marker dir>
+  : >"$tmp/log"
+  HOME="$tmp/home" PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" STUB_RUNNING=false CLICKSTACK_VPS_MARKER="$1" \
+    "$script" restore-dev "$dir" >"$tmp/out" 2>&1
+}
+line() { grep -n -e "$1" "$tmp/log" | head -1 | cut -d: -f1; }
+replaced='vps_clickstack-db:/v '
+
+if restore "$tmp/marker"; then fail "restore-dev must refuse on the VPS"; fi
+[ ! -s "$tmp/log" ] || fail "restore-dev touched docker on the VPS"
+
+restore "$tmp/no-marker" || fail "restore-dev exited non-zero"
+[ "$(line mongod)" -lt "$(line "$replaced")" ] || fail "the dev Mongo volume was touched before the webhooks were muted"
+grep -q 'vps_clickstack-db-staged:/from:ro' "$tmp/log" || fail "the muted copy was not used"
+if grep -e "-i .*$replaced" "$tmp/log" >/dev/null; then fail "a prod tar was unpacked straight into the dev Mongo volume"; fi
+
+sleep 1
+if STUB_MUTE_FAIL=1 restore "$tmp/no-marker"; then fail "a failing mute must exit non-zero"; fi
+[ -z "$(line "$replaced")" ] || fail "a failing mute must leave the dev Mongo volume alone"
+
+echo "OK: clickstack snapshot keeps one snapshot and restarts after a failure; restore-dev mutes first"
