@@ -375,6 +375,46 @@
       "w": 6,
       "x": 0,
       "y": 3
+    },
+    {
+      "config": {
+        "color": "chart-success",
+        "colorRules": [
+          {
+            "color": "chart-error",
+            "label": "> 3s",
+            "operator": "gte",
+            "value": 3000000000
+          }
+        ],
+        "displayType": "number",
+        "numberFormat": {
+          "factor": 1e-09,
+          "output": "duration"
+        },
+        "select": [
+          {
+            "aggFn": "quantile",
+            "alias": "p95",
+            "level": 0.95,
+            "numberFormat": {
+              "factor": 1e-09,
+              "output": "duration"
+            },
+            "valueExpression": "Duration",
+            "where": "ServiceName = 'argo-api' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Traces"
+      },
+      "containerId": "health",
+      "h": 3,
+      "id": "9287f7628e572cd432f1b906",
+      "name": "p95 latency without headless Chrome (15m)",
+      "w": 6,
+      "x": 6,
+      "y": 3
     }
   ]
 }

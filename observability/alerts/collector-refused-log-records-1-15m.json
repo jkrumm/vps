@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Infra \u2014 Hosts",
+  "displayName": "Infra \u2014 Hosts - collector refused log records (15m)",
+  "interval": "15m",
+  "message": null,
+  "name": "collector refused log records >= 1 (15m)",
+  "note": "The ClickStack collector refused log records at its receiver (otelcol_receiver_refused_log_records), for example from the memory limiter: that data is lost.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "agent"
+  ],
+  "threshold": 1,
+  "thresholdType": "above",
+  "tile": "collector refused log records (15m)"
+}

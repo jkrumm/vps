@@ -604,6 +604,102 @@
       "w": 24,
       "x": 0,
       "y": 30
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Samples",
+            "metricName": "line.probe.sent",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'linewatch-app'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "host",
+      "h": 3,
+      "id": "a3ee63a4ef7926ab9fec5789",
+      "name": "linewatch line.probe.sent samples (30m silence alert)",
+      "w": 24,
+      "x": 0,
+      "y": 33
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "increase",
+            "alias": "Refused spans",
+            "metricName": "otelcol_receiver_refused_spans",
+            "metricType": "sum",
+            "valueExpression": "",
+            "where": "ServiceName = 'otelcol-hyperdx'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "host",
+      "h": 3,
+      "id": "2eb0f6dce2d1156178fc183e",
+      "name": "collector refused spans (15m)",
+      "w": 24,
+      "x": 0,
+      "y": 36
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "increase",
+            "alias": "Refused log records",
+            "metricName": "otelcol_receiver_refused_log_records",
+            "metricType": "sum",
+            "valueExpression": "",
+            "where": "ServiceName = 'otelcol-hyperdx'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "host",
+      "h": 3,
+      "id": "441322084d6c4adef321b838",
+      "name": "collector refused log records (15m)",
+      "w": 24,
+      "x": 0,
+      "y": 39
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "increase",
+            "alias": "Refused metric points",
+            "metricName": "otelcol_receiver_refused_metric_points",
+            "metricType": "sum",
+            "valueExpression": "",
+            "where": "ServiceName = 'otelcol-hyperdx'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "host",
+      "h": 3,
+      "id": "f10c61129bc60c2cf3e1c70f",
+      "name": "collector refused metric points (15m)",
+      "w": 24,
+      "x": 0,
+      "y": 42
     }
   ]
 }

@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Infra \u2014 Hosts",
+  "displayName": "Infra \u2014 Hosts - collector refused metric points (15m)",
+  "interval": "15m",
+  "message": null,
+  "name": "collector refused metric points >= 1 (15m)",
+  "note": "The ClickStack collector refused metric points at its receiver (otelcol_receiver_refused_metric_points), for example from the memory limiter: that data is lost.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "agent"
+  ],
+  "threshold": 1,
+  "thresholdType": "above",
+  "tile": "collector refused metric points (15m)"
+}

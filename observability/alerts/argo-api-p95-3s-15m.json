@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Argo API",
+  "displayName": "Argo API - p95 latency without headless Chrome (15m)",
+  "interval": "15m",
+  "message": null,
+  "name": "argo-api p95 > 3s (15m)",
+  "note": "argo-api server spans without headless Chrome: the p95 over 15 minutes is above 3 s. The 10 s alert stays for stalls; this one sees a regression.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "argo"
+  ],
+  "threshold": 3000000000,
+  "thresholdType": "above",
+  "tile": "p95 latency without headless Chrome (15m)"
+}

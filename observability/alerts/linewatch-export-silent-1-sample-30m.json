@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Infra \u2014 Hosts",
+  "displayName": "Infra \u2014 Hosts - linewatch line.probe.sent samples (30m silence alert)",
+  "interval": "30m",
+  "message": null,
+  "name": "linewatch export silent < 1 sample (30m)",
+  "note": "linewatch-app sent no line.probe.sent sample for 30 minutes: its export is broken or it is down, and the Argo Line page is going stale.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "agent"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "linewatch line.probe.sent samples (30m silence alert)"
+}

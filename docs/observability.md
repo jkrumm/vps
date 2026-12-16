@@ -633,6 +633,7 @@ Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), e
 | `email-gateway errors >= 3 (15m)` | email-gateway | email-gateway error spans |
 | `rollhook error logs >= 1 (15m)` | rollhook | rollhook error logs |
 | `software-factory error logs >= 20 (15m)` | software-factory | software-factory error logs |
+| `argo-api p95 > 3s (15m)` | argo | p95 of argo-api server spans over 15 min above 3 s, headless Chrome left out (tile on `Argo API`); `argo-api p95 > 10s (5m)` stays for stalls |
 
 A service marked `standard: basalt-server` gets its three alerts from a template instead ("Standard defaults").
 
@@ -681,6 +682,7 @@ Metric labels are `build` plus fixed enums only, so every `groupBy` is a bounded
 | `fpp-api silent < 1 sample (10m)` (added with the first image) | no `fpp.ws.connections.active` sample for 10 min (two 5 min windows) | The metric reader exports every 60 s, so ten silent minutes is a dead or wedged process. Sits beside the container healthcheck and the Kuma monitor on `/api/health`; same shape as the host-silent alerts |
 | `fpp-api command p99 > 250ms (15m)` | command p99 above 250 ms in two 15 min windows | ARCHITECTURE.md scale target: p99 command-to-fan-out under 100 ms at 500 rooms and 5,000 sockets. 250 ms is 2.5 times that and the next histogram bucket bound (buckets: 100, 250, 500 ms), so the estimate crosses it only when commands land in the 250-500 ms bucket |
 | `fpp-api abnormal closes >= 5 (15m)` | 5 or more closes with 1008, 1009, 1011 or 1013 | Expected codes are excluded: 1000 leave, 1001 idle, 4001-4005 (version, draining, kicked, expired, access). 1011 is a bug handling a frame and 1013 is a full table or an unanswering store; 1008 and 1009 can be one misbehaving client, hence five, not one |
+| `fpp-room browser errors >= 20 (1h)` | 20 or more `fpp-room` error logs in 1 h (tile `Browser errors (count)`) | The v1 browser alert's threshold and window; v9 has no traffic to tune against yet |
 | `fpp-api handoff p95 > 10s (1h)` | a drain took over 10 s | The old process exits after 20 s with a 30 s grace period; a healthy drain (flush snapshots, close sockets with 4002) is a few seconds (buckets up to 20 s). Above 10 s it is close to the deadline and a room may be left unwritten. One sample per deploy, so a 1 h window |
 
 `docs/v9/evidence/load.md` of free-planning-poker does not exist yet, so none of these thresholds is measured: they come from the scale target and the histogram buckets. Revisit them when that file lands.
@@ -689,7 +691,7 @@ Metric labels are `build` plus fixed enums only, so every `groupBy` is a bounded
 
 Drill, 2026-11-22: with the threshold of the silence alert raised to 1000 and the window count to 1, the alert went `ALERT` at the next 5 min boundary (20:45) and, with the file restored and applied, back to `OK` at the following one (20:50). The applied file is the committed one; a drill raises the threshold, never adds an alert (hyperdx-apply has no delete).
 
-**fpp-room** sends uncaught errors, rejected promises and connection state changes as OTLP logs through `/api/otel` on fpp-api. The browser facade ships with free-planning-poker's `v9-room-errors`; the tiles use the attribute names registered in `names.ts` (`fpp.component`, `event.name`) and are to be re-checked against real records. No alert on the browser yet: errors there are a view, not a page.
+**fpp-room** sends uncaught errors, rejected promises and connection state changes as OTLP logs through `/api/otel` on fpp-api. The browser facade ships with free-planning-poker's `v9-room-errors`; the tiles use the attribute names registered in `names.ts` (`fpp.component`, `event.name`) and are to be re-checked against real records. Those errors alert through `fpp-room browser errors >= 20 (1h)`.
 
 **fpp-site** is the static Astro site: it has no server process and its only measurement is Umami (a separate tool), so it emits no OTLP at runtime and is deliberately not in the registry. Register it, with a view, in the change that first makes it emit.
 
@@ -769,6 +771,12 @@ The threshold is part of the name; changing one is a new monitor and needs a new
 | `Infra container restarts >= 1 (15m)` | `container.restarts` increased | 15 m |
 | `Infra container unhealthy >= 1 (10m)` | a container with a healthcheck reports `unhealthy` | 2 × 5 m |
 | `<host> host silent < 1 sample (10m)` | no `system.cpu.utilization` sample of that host: `vps host silent`, `homelab host silent`, `mini host silent` | 2 × 5 m |
+| `linewatch export silent < 1 sample (30m)` | no `line.probe.sent` sample from `linewatch-app` (routes to `linewatch`, not here) | 30 m |
+| `collector refused spans >= 1 (15m)` | `otelcol_receiver_refused_spans` of `otelcol-hyperdx` increased | 15 m |
+| `collector refused log records >= 1 (15m)` | `otelcol_receiver_refused_log_records` increased | 15 m |
+| `collector refused metric points >= 1 (15m)` | `otelcol_receiver_refused_metric_points` increased | 15 m |
+
+The collector alerts read the receiver's *refused* counters because that is where the `memory_limiter` drops data silently; the exporter's `otelcol_exporter_send_failed_*` counters have no series until the first failure. The linewatch alert covers only the telemetry export behind the Argo Line page; the Uptime Kuma heartbeat stays the alert surface for the service itself.
 
 The alerts above the load and mini host-silent rows were proved once on 2026-11-17: each threshold lowered until it fired, the Issue arrived at the door (`incident` on the route's Issue), the threshold restored and the state back to OK. The first firing at 19:05 UTC went nowhere: HyperDX 2.45 refuses a webhook whose host resolves to a private or CGNAT address, which the door's tailnet name does, so every alert since the 2.45 pin failed with `WEBHOOK_ERROR` in its `executionErrors`. `WEBHOOK_HOSTNAME_ALLOWLIST` on the clickstack service names the door host; if alerts stop arriving, read `executionErrors` first (`agw hdx rest /alerts/<id>`).
 
