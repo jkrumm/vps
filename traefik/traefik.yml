@@ -68,8 +68,8 @@ tracing:
     http:
       endpoint: http://clickstack:4319
   serviceName: traefik
-  # No sampleRate (default 1.0): the sampler is parent-based, so a lower rate also drops the backends' spans. The OTLP
-  # ingest router opts out with the label observability.tracing=false (compose.monitoring.yml).
+  # No sampleRate (default 1.0): the sampler is parent-based, so a lower rate also drops the backends' spans. A router
+  # opts out with the label observability.tracing=false, as the OTLP ingest router does (compose.monitoring.yml).
 
 metrics:
   otlp:

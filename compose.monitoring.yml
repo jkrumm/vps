@@ -228,7 +228,7 @@ services:
       - "traefik.http.routers.clickstack-otel.service=clickstack-otel"
       - "traefik.http.services.clickstack-otel.loadbalancer.server.port=4318"
       - "traefik.http.routers.clickstack-otel.middlewares=rate-limit@file,security-headers@file"
-      # No spans for telemetry ingest: it is most of the edge's requests, and every other router is traced in full.
+      # No spans for telemetry ingest: it is most of the edge's requests. The edge samples every request (traefik.yml).
       - "traefik.http.routers.clickstack-otel.observability.tracing=false"
     logging:
       driver: json-file

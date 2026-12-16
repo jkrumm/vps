@@ -342,7 +342,7 @@ metrics:
 ```
 
 Traefik must be on `monitoring-net` (already wired). One trace per inbound
-request hitting any router: no `sampleRate` (default 1.0), because the sampler is parent-based and backends that honour it would drop the same requests. The one exception is the OTLP ingest router, which opts out with the label `traefik.http.routers.clickstack-otel.observability.tracing=false` (`compose.monitoring.yml`): it is most of the edge's requests. Per-service request metrics (`traefik_service_*`)
+request hitting any router: no `sampleRate` (default 1.0), because the sampler is parent-based and backends that honour it would drop the same requests. A router that must not be traced opts out with the label `traefik.http.routers.<name>.observability.tracing=false`: the OTLP ingest router does (`compose.monitoring.yml`, most of the edge's requests), as do shutterflow's `shutterflow-links` and `shutterflow-custom` routers (`apps/shutterflow/compose.yml`). Per-service request metrics (`traefik_service_*`)
 land in `default.otel_metrics_*` tables for HyperDX.
 
 ### Backend services (email-gateway as canonical example)
