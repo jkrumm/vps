@@ -2,7 +2,7 @@
 
 **cloudflared** — all public ingress via Cloudflare Tunnel, outbound-only, no ports exposed. Remote-managed ingress (edit via the `/cloudflare` skill, or `scripts/edge-cache.py` for the edge-cache pattern below): `*.DOMAIN` → `https://traefik:443`, TLS verify disabled (internal cert), **plus one explicit entry per apex / other-zone host** (`DOMAIN`, `basalt-ui.com`, …) — a wildcard never matches its own apex, and a missing entry shows as a bodiless `404`. `--no-autoupdate` lets Watchtower manage the image. Static sites behind Cloudflare's edge cache (proxied CNAME + ingress entry + Cache Rule, verified live): `make edge-cache-status` / `edge-cache-apply` — full pattern in `docs/edge-cache.md`.
 
-**Traefik** — reads Docker labels via `socket-proxy` (TCP, not docker.sock). Publishes port 443 on the Tailscale IP only (dashboard); public apps enter via cloudflared, not this port. Wildcard cert via DNS-01 (still required so cloudflared can verify the TLS handshake). Image pinned to `v3.7` (minor); upgrade by hand, then `make traefik-recreate`. Trace sampling `0.1`.
+**Traefik** — reads Docker labels via `socket-proxy` (TCP, not docker.sock). Publishes port 443 on the Tailscale IP only (dashboard); public apps enter via cloudflared, not this port. Wildcard cert via DNS-01 (still required so cloudflared can verify the TLS handshake). Image pinned to `v3.7` (minor); upgrade by hand, then `make traefik-recreate`. Every request is traced, except the OTLP ingest router: its label `observability.tracing=false` keeps telemetry ingest, most of the edge's requests, out of the traces.
 
 **Valkey** — `container_name: redis` so apps reference it as `redis:6379`. Persistence enabled (`--save 60 1`). Major version pinned — update manually.
 

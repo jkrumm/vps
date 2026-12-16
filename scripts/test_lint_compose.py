@@ -46,6 +46,20 @@ class LintComposeTest(unittest.TestCase):
         self.assertEqual(run({"image": "postgres:18", "labels": [f"{lint.WATCHTOWER_LABEL}=false"]}), [])
         self.assertTrue(run({"image": "valkey/valkey:latest", "labels": WT}))
 
+    def test_edge_traces_every_request(self):
+        self.assertEqual(lint.lint_traefik("t.yml", {"tracing": {"serviceName": "traefik"}}), [])
+        self.assertEqual(lint.lint_traefik("t.yml", {"tracing": {"sampleRate": 1.0}}), [])
+        self.assertEqual(len(lint.lint_traefik("t.yml", {"tracing": {"sampleRate": 0.1}})), 1)
+
+    def test_ingest_router_is_not_traced(self):
+        def errors(labels):
+            return lint.lint_service("compose.monitoring.yml", "clickstack",
+                                     {"image": "clickstack:2", "labels": {**WT, **labels}})
+
+        self.assertEqual(errors({lint.INGEST_UNTRACED_LABEL: "false"}), [])
+        self.assertEqual(len(errors({})), 1)
+        self.assertEqual(len(errors({lint.INGEST_UNTRACED_LABEL: "true"})), 1)
+
     def test_internal_pipelines_scrub_client_addresses(self):
         def config(logs_processors, error_mode="propagate"):
             return {"processors": {"transform/scrub": {"error_mode": error_mode}},

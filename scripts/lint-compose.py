@@ -55,6 +55,9 @@ def lint_service(path, name, svc):
             if not isinstance(port, str) or not TAILSCALE_BIND.match(port):
                 errors.append(f"{where}: port {port!r} must bind ${{VPS_TAILSCALE_IP:?...}} or 127.0.0.1")
 
+    if (path, name) == INGEST_SERVICE and labels_of(svc).get(INGEST_UNTRACED_LABEL) != "false":
+        errors.append(f"{where}: needs label {INGEST_UNTRACED_LABEL}=false (telemetry ingest is not traced)")
+
     if rollhook:
         if ports:
             errors.append(f"{where}: RollHook app must not publish ports")
@@ -99,6 +102,19 @@ def lint_collector(path, config):
     return errors
 
 
+# traefik/traefik.yml samples every request (the sampler is parent-based, so a lower rate also drops the backends'
+# spans); the OTLP ingest router alone opts out, on its own router label.
+INGEST_SERVICE = ("compose.monitoring.yml", "clickstack")
+INGEST_UNTRACED_LABEL = "traefik.http.routers.clickstack-otel.observability.tracing"
+
+
+def lint_traefik(path, config):
+    rate = (config.get("tracing") or {}).get("sampleRate", 1)
+    if rate < 1:
+        return [f"{path}:tracing.sampleRate: {rate} samples the edge; remove it (every request is traced)"]
+    return []
+
+
 def load_compose(path):
     with open(path) as f:
         config = yaml.safe_load(f)
@@ -115,6 +131,8 @@ def main():
         errors += lint_compose(path, load_compose(path))
     collector = "clickstack/otel-custom.yaml"
     errors += lint_collector(collector, load_compose(collector))
+    traefik = "traefik/traefik.yml"
+    errors += lint_traefik(traefik, load_compose(traefik))
     load_compose("compose.dev.yml")  # dev stack: syntax only, it mirrors prod and is not held to the prod invariants
     for line in errors:
         print(f"✗ {line}", file=sys.stderr)

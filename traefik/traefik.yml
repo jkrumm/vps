@@ -68,12 +68,13 @@ tracing:
     http:
       endpoint: http://clickstack:4319
   serviceName: traefik
-  sampleRate: 0.1
+  # No sampleRate (default 1.0): the sampler is parent-based, so a lower rate also drops the backends' spans. The OTLP
+  # ingest router opts out with the label observability.tracing=false (compose.monitoring.yml).
 
 metrics:
   otlp:
     # Router and entrypoint families are off: nothing reads them (issue 7439).
-    # traefik_service_* stays: the only unsampled per-backend request count.
+    # traefik_service_* stays: a per-backend request count that needs no traces.
     addEntryPointsLabels: false
     addServicesLabels: true
     pushInterval: 30s

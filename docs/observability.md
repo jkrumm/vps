@@ -332,18 +332,17 @@ tracing:
     http:
       endpoint: http://clickstack:4319    # unauthed internal port
   serviceName: traefik
-  sampleRate: 0.1
 
 metrics:
   otlp:
     addEntryPointsLabels: false         # router and entrypoint families: nothing reads them
-    addServicesLabels: true             # traefik_service_*: the only unsampled per-backend count
+    addServicesLabels: true             # traefik_service_*: a per-backend count that needs no traces
     http:
       endpoint: http://clickstack:4319
 ```
 
 Traefik must be on `monitoring-net` (already wired). One trace per inbound
-request hitting any router. Per-service request metrics (`traefik_service_*`)
+request hitting any router: no `sampleRate` (default 1.0), because the sampler is parent-based and backends that honour it would drop the same requests. The one exception is the OTLP ingest router, which opts out with the label `traefik.http.routers.clickstack-otel.observability.tracing=false` (`compose.monitoring.yml`): it is most of the edge's requests. Per-service request metrics (`traefik_service_*`)
 land in `default.otel_metrics_*` tables for HyperDX.
 
 ### Backend services (email-gateway as canonical example)
