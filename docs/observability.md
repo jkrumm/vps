@@ -901,7 +901,7 @@ use `ttl_only_drop_parts = 1`: a part goes when its newest row expires.
 `/etc/clickhouse-server/config.d/`) caps `trace_log`, `part_log`, `query_log`,
 `metric_log`, `asynchronous_metric_log`, `processors_profile_log`,
 `opentelemetry_span_log` and `query_views_log` at 7
-days (`<ttl>event_date + INTERVAL 7 DAY DELETE</ttl>`). These are ClickHouse's
+days (`<ttl>event_date + INTERVAL 7 DAY DELETE</ttl>`; `opentelemetry_span_log` puts the same clause inside its `<engine>`, because the default config gives it one and ClickHouse rejects a `<ttl>` beside it). These are ClickHouse's
 internal diagnostic logs and ship with no TTL at all — unrelated to the OTel
 data (`otel_*`/`hyperdx_*` tables), whose retention is tiered (next section).
 

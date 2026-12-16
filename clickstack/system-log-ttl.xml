@@ -36,8 +36,14 @@
   <processors_profile_log>
     <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
   </processors_profile_log>
+  <!-- ClickHouse's default config gives this table an <engine>, which rejects a <ttl> beside it: the TTL goes inside the engine. -->
   <opentelemetry_span_log>
-    <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    <engine>
+      engine MergeTree
+      partition by toYYYYMM(event_date)
+      order by (event_date, finish_time_us, trace_id)
+      ttl event_date + INTERVAL 7 DAY DELETE
+    </engine>
   </opentelemetry_span_log>
   <query_views_log>
     <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
