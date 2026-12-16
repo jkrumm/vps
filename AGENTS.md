@@ -98,7 +98,7 @@ git push && ssh vps "cd ~/vps && git pull"
 make deploy APP=<name>      # on the VPS, ENV=prod
 ```
 
-Off the VPS (e.g. on the mini), `make deploy` / `make verify` / `make rollhook-update` forward there: `ssh vps` → `git pull --ff-only` → `ENV=prod make <target>`, where `.deploy-sha` / `.deploy-apps` live.
+Off the VPS (no `/etc/vps`, e.g. on the mini), `make deploy` / `make verify` / `make rollhook-update` forward there: `ssh vps` → `git pull --ff-only` → `ENV=prod make <target>`, where `.deploy-sha` / `.deploy-apps` live. `make logs` runs its `docker` calls over `ssh vps` with no pull.
 
 `make deploy APP=<name>` runs that app's `<name>-up` target, which recreates it from `apps/<name>/compose.yml` **pinning the currently running image** (one Makefile helper, `PIN_SH` / `pin_all SVC:VAR …`, for every RollHook app), so a config change never rolls an app back to a stale `:latest`. A service with no container yet starts from the bootstrap-seeded `:latest`; a container whose image cannot be read fails the target. `rollhook-marketing` is CI-only: the target prints `deployed by CI on push` and exits 0. `weatherorb` is plain nginx over `apps/weatherorb/site`: the target recreates it.
 

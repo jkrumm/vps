@@ -2,6 +2,10 @@
 export
 
 ENV ?= dev
+
+# "On the VPS", defined once: the host that has /etc/vps. ENV does not say where a target
+# runs (the mini passes ENV=prod too), so logs, deploy and verify key on this.
+ON_VPS := $(wildcard /etc/vps)
 # gid RollHook's container runs as (it re-runs compose and reads apps/*/.env); see fpp-env
 ROLLHOOK_GID ?= 999
 
@@ -823,7 +827,7 @@ findings:
 # and exits 0.
 ## Apply a merged vps-repo change on the VPS: make deploy [APP=<name>].
 deploy:
-ifneq ($(ENV),prod)
+ifeq ($(ON_VPS),)
 	@# Off the VPS (the mini runs plain `make deploy`): pull there and run it there —
 	@# every <app>-up is require-prod, and .deploy-sha/.deploy-apps live on the VPS checkout.
 	@ssh vps "cd ~/vps && git pull --ff-only -q && ENV=prod make --no-print-directory deploy$(if $(APP), APP=$(APP))"
@@ -896,7 +900,7 @@ _deploy-affected:
 ## app recorded in .deploy-apps by the last `make deploy`; infra stacks (which
 ## have no app health check) are skipped. Exits non-zero if any app is unhealthy.
 verify:
-ifneq ($(ENV),prod)
+ifeq ($(ON_VPS),)
 	@# Off the VPS (the mini runs plain `make verify`): pull there and run it there —
 	@# every <app>-up is require-prod, and .deploy-sha/.deploy-apps live on the VPS checkout.
 	@ssh vps "cd ~/vps && git pull --ff-only -q && ENV=prod make --no-print-directory verify$(if $(APP), APP=$(APP))"
@@ -955,8 +959,8 @@ else
 endif
 
 ## Bounded 200-line tail of one app's production container, then exits (no -f): make logs APP=<name>.
-## On the VPS (ENV=prod) docker runs locally — the VPS cannot `ssh vps` to itself.
-VPS_SH := $(if $(filter prod,$(ENV)),sh -c,ssh vps)
+## On the VPS (ON_VPS, see the top) docker runs locally — the VPS cannot `ssh vps` to itself.
+VPS_SH := $(if $(ON_VPS),sh -c,ssh vps)
 logs:
 	@[ -n "$(APP)" ] || { echo "usage: make logs APP=<app>"; echo "known apps: $(KNOWN_APPS)"; exit 1; }
 	@[ "$(filter $(APP),$(KNOWN_APPS))" = "$(APP)" ] || { echo "ERROR: unknown app '$(APP)'"; echo "known apps: $(KNOWN_APPS)"; exit 1; }
