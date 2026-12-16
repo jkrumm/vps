@@ -130,6 +130,10 @@ snapshot() {
 # restore-dev
 # ---------------------------------------------------------------------------
 mute_webhooks() { # <image> <volume>
+  if [ -n "$PLAN" ]; then
+    printf 'point every webhook in %s%s at %s; ' "$PREFIX" "$2" "$MUTED_URL"
+    return 0
+  fi
   docker run --rm --entrypoint sh -v "${PREFIX}$2:/data/db" "$1" -c "
     set -e
     mongod --dbpath /data/db --bind_ip 127.0.0.1 >/tmp/mongod.log &
@@ -140,8 +144,66 @@ mute_webhooks() { # <image> <volume>
   "
 }
 
+# Runs DOCKER_ARGS with an optional stdin file, or prints it in plan mode: `make -n` shows the restore's own steps.
+step() { # [stdin file]
+  if [ -n "$PLAN" ]; then
+    printf '%s%s; ' "${DOCKER_ARGS[*]}" "${1:+ < $1}"
+  elif [ -n "${1:-}" ]; then
+    "${DOCKER_ARGS[@]}" <"$1"
+  else
+    "${DOCKER_ARGS[@]}"
+  fi
+}
+
+PLAN=""        # set by plan-restore: print the steps instead of running them
+STAGED=""      # set once the scratch volume may exist
+DIRTY=""       # set while the dev volumes are half replaced
+BACKUP_DIR=""
+
+# Not `|| handler` around the steps: that would switch set -e off inside them.
+restore_cleanup() {
+  local rc=$?
+  set +e
+  if [ -n "$STAGED" ]; then
+    docker volume rm -f "${PREFIX}$STAGED" >/dev/null ||
+      echo "ERROR: remove the volume ${PREFIX}$STAGED by hand, it holds unmuted prod data" >&2
+  fi
+  [ -z "$DIRTY" ] || echo "ERROR: the dev volumes are half replaced, do not start dev; the old dev data is in $BACKUP_DIR" >&2
+  exit "$rc"
+}
+
+replace_volumes() { # <image> <snapshot dir>
+  local image="$1" snapshot="$2" volume staged=""
+  # A dev backup (SOURCE=dev) goes back as it was. Anything else carries prod's webhooks: its Mongo is unpacked
+  # and muted in a scratch volume first, so the dev volume never holds a live webhook, however the run ends.
+  if [ "$(cat "$snapshot/SOURCE" 2>/dev/null)" != dev ]; then
+    staged=clickstack-db-staged
+    STAGED="$staged"
+    clear_volume "$image" "$staged"
+    step
+    tar_in "$image" "$staged"
+    step "$snapshot/clickstack-db.tar"
+    mute_webhooks "$image" "$staged"
+  fi
+
+  for volume in "${VOLUMES[@]}"; do
+    [ -n "$PLAN" ] || echo "replace ${PREFIX}${volume}"
+    DIRTY=1
+    clear_volume "$image" "$volume"
+    step
+    if [ "$volume" = clickstack-db ] && [ -n "$staged" ]; then
+      copy_volume "$image" "$staged" "$volume"
+      step
+    else
+      tar_in "$image" "$volume"
+      step "$snapshot/${volume}.tar"
+    fi
+  done
+  DIRTY=""
+}
+
 restore_dev() { # <snapshot dir>
-  local snapshot="$1" image tag volume dev_image backup staged=""
+  local snapshot="$1" image tag volume dev_image backup
   [ ! -d "$VPS_MARKER" ] || die "restore-dev never runs on the VPS"
   [ -f "$snapshot/SHA256SUMS" ] && [ -f "$snapshot/TAG" ] || die "$snapshot is not a complete snapshot (SHA256SUMS, TAG)"
   (cd "$snapshot" && checksum -c SHA256SUMS) || die "checksum mismatch in $snapshot"
@@ -166,33 +228,11 @@ restore_dev() { # <snapshot dir>
   echo dev >"$backup/SOURCE"
   seal "$backup" "${dev_image##*:}"
   echo "dev volumes saved: $backup"
+  BACKUP_DIR="$backup"
+  trap restore_cleanup EXIT
+  trap 'exit 130' INT TERM HUP
 
-  # A dev backup (SOURCE=dev) goes back as it was. Anything else carries prod's webhooks: its Mongo is unpacked
-  # and muted in a scratch volume first, so the dev volume never holds a live webhook, however the run ends.
-  if [ "$(cat "$snapshot/SOURCE" 2>/dev/null)" != dev ]; then
-    staged=clickstack-db-staged
-    trap 'docker volume rm -f "${PREFIX}clickstack-db-staged" >/dev/null 2>&1 || true' EXIT
-    trap 'exit 130' INT TERM HUP
-    clear_volume "$image" "$staged"
-    "${DOCKER_ARGS[@]}"
-    tar_in "$image" "$staged"
-    "${DOCKER_ARGS[@]}" <"$snapshot/clickstack-db.tar"
-    mute_webhooks "$image" "$staged"
-  fi
-
-  for volume in "${VOLUMES[@]}"; do
-    echo "replace ${PREFIX}${volume}"
-    clear_volume "$image" "$volume"
-    "${DOCKER_ARGS[@]}"
-    if [ "$volume" = clickstack-db ] && [ -n "$staged" ]; then
-      copy_volume "$image" "$staged" "$volume"
-      "${DOCKER_ARGS[@]}"
-    else
-      tar_in "$image" "$volume"
-      "${DOCKER_ARGS[@]}" <"$snapshot/${volume}.tar"
-    fi
-  done
-
+  replace_volumes "$image" "$snapshot"
   echo "restored $snapshot (written by $tag). Start it: CLICKSTACK_TAG=<tag> make clickstack-up"
 }
 
@@ -211,16 +251,13 @@ plan() {
 }
 
 plan_restore() { # <snapshot dir>
-  local image volume
+  local image
+  PLAN=1
   image=$(prod_image)
+  [ ! -f "$1/TAG" ] || image="clickhouse/clickstack-all-in-one:$(cat "$1/TAG")"
   printf 'verify %s/SHA256SUMS; save dev volumes to ~/clickstack-dev-backup/<UTC>/; ' "$1"
-  for volume in "${VOLUMES[@]}"; do
-    clear_volume "$image" "$volume"
-    printf '%s; ' "${DOCKER_ARGS[*]}"
-    tar_in "$image" "$volume"
-    printf '%s < %s/%s.tar; ' "${DOCKER_ARGS[*]}" "$1" "$volume"
-  done
-  printf 'of which %sclickstack-db is unpacked in a scratch volume, its webhooks pointed at %s, then copied\n' "$PREFIX" "$MUTED_URL"
+  replace_volumes "$image" "$1"
+  echo
 }
 
 case "${1:-}" in

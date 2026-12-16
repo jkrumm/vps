@@ -17,6 +17,7 @@ case "$*" in
 *mongod*) [ -z "${STUB_MUTE_FAIL:-}" ] || exit 1 ;;
 ps\ *) ;;
 "inspect -f {{.Config.Image}} clickstack") echo clickhouse/clickstack-all-in-one:9.9.9 ;;
+run\ *-i\ *clickstack-ch-data:*) [ -z "${STUB_FAIL_UNPACK:-}" ] || exit 1; echo data ;;
 run\ *clickstack-ch-data:*) [ -z "${STUB_FAIL:-}" ] || exit 1; echo data ;;
 run\ *) echo data ;;
 esac
@@ -71,5 +72,15 @@ if grep -e "-i .*$replaced" "$tmp/log" >/dev/null; then fail "a prod tar was unp
 sleep 1
 if STUB_MUTE_FAIL=1 restore "$tmp/no-marker"; then fail "a failing mute must exit non-zero"; fi
 [ -z "$(line "$replaced")" ] || fail "a failing mute must leave the dev Mongo volume alone"
+grep -q 'volume rm -f vps_clickstack-db-staged' "$tmp/log" || fail "the scratch volume was left behind"
+
+sleep 1
+if STUB_FAIL_UNPACK=1 restore "$tmp/no-marker"; then fail "a failing unpack must exit non-zero"; fi
+grep -q 'half replaced' "$tmp/out" || fail "a half replaced dev stack was not reported"
+
+: >"$tmp/log"
+CLICKSTACK_VOLUME_PREFIX=vps_ PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" "$script" plan-restore "$dir" >"$tmp/out"
+[ ! -s "$tmp/log" ] || fail "plan-restore ran docker"
+grep -q 'clickstack-all-in-one:9.9.9.*point every webhook in vps_clickstack-db-staged.*cp -a' "$tmp/out" || fail "the plan does not show the restore's own order"
 
 echo "OK: clickstack snapshot keeps one snapshot and restarts after a failure; restore-dev mutes first"

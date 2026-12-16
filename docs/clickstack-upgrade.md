@@ -68,6 +68,7 @@ Afterwards put dev back and delete the copies of prod data:
 make clickstack-down
 make clickstack-rehearse-restore SNAPSHOT=$HOME/clickstack-dev-backup/<first UTC>
 rm -rf ~/clickstack-dev-backup ~/clickstack-snapshots
+docker volume rm -f vps_clickstack-db-staged   # only exists if a restore was killed; holds unmuted prod data
 ```
 
 and restore `~/.config/hyperdx/local.env`.
