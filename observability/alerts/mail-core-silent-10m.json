@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "mail-core (standard)",
+  "displayName": "mail-core (standard) - mail-core uptime samples (10m silence alert)",
+  "interval": "5m",
+  "message": null,
+  "name": "mail-core silent (10m)",
+  "note": "mail-core (email-gateway, repo argo) sent no process.uptime sample for 10 minutes: the process is dead or wedged, or its export is broken.",
+  "numConsecutiveWindows": 2,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "mail-core uptime samples (10m silence alert)"
+}

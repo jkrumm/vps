@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "mail-core (standard)",
+  "displayName": "mail-core (standard) - mail-core errors (error spans or 5xx; count)",
+  "interval": "15m",
+  "message": null,
+  "name": "mail-core errors >= 3 (15m)",
+  "note": "Error burst of mail-core (email-gateway, repo argo): 3 or more error spans or 5xx in 15 minutes.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 3,
+  "thresholdType": "above",
+  "tile": "mail-core errors (error spans or 5xx; count)"
+}
