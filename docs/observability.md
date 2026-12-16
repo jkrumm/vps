@@ -226,8 +226,8 @@ the two tiles the alerts read. Every tile filters on `service.name` and the entr
 **Changes go into the template**, never into a generated file or the HyperDX UI: `make check` runs
 `gen-standard-check`, `hyperdx-export` skips what carries the tag `generated`, and the next `apply` overwrites a UI edit
 (it keeps the live tile ids, so the alerts and their state survive). Unmarking a service removes its files on the next
-`make gen-standard`; delete the dashboard and alerts in HyperDX too (`apply` has no delete, and the lint's `drift` rule
-reports them).
+`make gen-standard`; delete the dashboard and alerts in HyperDX too, with `make hyperdx-delete` (`apply` has no delete, and
+the lint's `drift` rule reports them).
 
 ## ClickStack custom config — merge semantics
 

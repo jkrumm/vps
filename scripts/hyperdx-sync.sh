@@ -20,8 +20,9 @@
 #   scripts/hyperdx-sync.sh delete <dev|prod> <alert|dashboard|webhook> <name>
 #
 # `delete` removes the one object whose name is exactly <name> and prints its JSON
-# to stdout (the only copy there is: redirect it to a file first if it matters; a
-# webhook's JSON can hold tokens). Zero or several matches delete nothing, exit 2.
+# to stdout: redirect it to a file if it matters. It is the raw API object with this
+# env's ids, not the file shape `apply` reads, and a webhook's can hold tokens.
+# Zero or several matches delete nothing, exit 2.
 # It takes one name, never a pattern or a list.
 #
 # Env/key resolution:
