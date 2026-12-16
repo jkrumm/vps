@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "iris-server (standard)",
+  "displayName": "iris-server (standard) - iris-server event loop lag (max ms, 15m)",
+  "interval": "15m",
+  "message": null,
+  "name": "iris-server event loop lag > 250ms (30m)",
+  "note": "iris-server (iris, repo iris): the event loop lagged above 250 ms in three 15-minute windows in a row (the max of basalt.event_loop.lag, one sample a minute). A sustained stall means a wedged loop, not one GC pause or a deploy.",
+  "numConsecutiveWindows": 3,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 250,
+  "thresholdType": "above",
+  "tile": "iris-server event loop lag (max ms, 15m)"
+}

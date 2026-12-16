@@ -16,11 +16,11 @@ spec.loader.exec_module(gen)
 
 MARKED = "  - { name: demo-server, namespace: demo, host: vps, env: prod, repo: demo-repo, signals: [traces], standard: basalt-server }\n"
 UNMARKED = "  - { name: other-server, namespace: demo, host: vps, env: prod, repo: demo-repo, signals: [traces] }\n"
-FILES = [
-    "alerts/demo-server-errors-3-15m.json",
-    "alerts/demo-server-silent-10m.json",
-    "dashboards/demo-server-standard.json",
-]
+DASHBOARD = "dashboards/demo-server-standard.json"
+ERRORS = "alerts/demo-server-errors-3-15m.json"
+LOOP = "alerts/demo-server-event-loop-lag-250ms-30m.json"
+SILENT = "alerts/demo-server-silent-10m.json"
+FILES = sorted([DASHBOARD, ERRORS, LOOP, SILENT])
 
 
 class Generator(unittest.TestCase):
@@ -50,16 +50,17 @@ class Generator(unittest.TestCase):
         with open(os.path.join(self.out, path)) as f:
             return json.load(f)
 
-    def test_marked_entry_yields_one_dashboard_and_two_alerts(self):
+    def test_marked_entry_yields_one_dashboard_and_three_alerts(self):
         self.assertEqual(self.run_gen()[0], 0)
         self.assertEqual(sorted(self.written()), FILES)
-        dashboard = self.load(FILES[2])
+        dashboard = self.load(DASHBOARD)
         self.assertEqual(dashboard["name"], "demo-server (standard)")
         tiles = {t["name"] for t in dashboard["tiles"]}
-        errors, silent = self.load(FILES[0]), self.load(FILES[1])
+        errors, loop, silent = self.load(ERRORS), self.load(LOOP), self.load(SILENT)
         self.assertEqual(errors["name"], "demo-server errors >= 3 (15m)")
+        self.assertEqual(loop["name"], "demo-server event loop lag > 250ms (30m)")
         self.assertEqual(silent["name"], "demo-server silent (10m)")
-        for alert in (errors, silent):
+        for alert in (errors, loop, silent):
             self.assertEqual(alert["dashboard"], dashboard["name"])
             self.assertIn(alert["tile"], tiles)
         self.assertEqual(len({t["id"] for t in dashboard["tiles"]}), len(dashboard["tiles"]))
@@ -84,23 +85,23 @@ class Generator(unittest.TestCase):
         self.assertEqual(self.run_gen("--check")[0], 1)
         self.run_gen()
         self.assertEqual(self.run_gen("--check")[0], 0)
-        path = os.path.join(self.out, FILES[0])
+        path = os.path.join(self.out, ERRORS)
         with open(path) as f:
             text = f.read()
         with open(path, "w") as f:
             f.write(text.replace('"threshold": 3', '"threshold": 30'))
         code, output = self.run_gen("--check")
         self.assertEqual(code, 1)
-        self.assertIn("differs: " + FILES[0], output)
+        self.assertIn("differs: " + ERRORS, output)
         os.remove(path)
-        self.assertIn("missing: " + FILES[0], self.run_gen("--check")[1])
+        self.assertIn("missing: " + ERRORS, self.run_gen("--check")[1])
 
     def test_unmarking_makes_the_files_stale_and_generate_removes_them(self):
         self.run_gen()
         self.registry = self.write_registry(UNMARKED)
         code, output = self.run_gen("--check")
         self.assertEqual(code, 1)
-        self.assertIn("stale: " + FILES[2], output)
+        self.assertIn("stale: " + DASHBOARD, output)
         self.assertEqual(self.run_gen()[0], 0)
         self.assertEqual(self.written(), {})
 
@@ -125,7 +126,16 @@ class Generator(unittest.TestCase):
         self.assertEqual(output, [
             'factory door route-set --source hyperdx --monitor "demo-server errors >= 3 (15m)" --repo demo-repo',
             'factory door route-set --source hyperdx --monitor "demo-server silent (10m)" --repo demo-repo',
+            'factory door route-set --source hyperdx --monitor "demo-server event loop lag > 250ms (30m)" --repo demo-repo',
         ])
+
+    def test_latency_and_volume_tiles_leave_headless_chrome_out(self):
+        self.run_gen()
+        queries = {t["name"]: t["config"]["sqlTemplate"] for t in self.load(DASHBOARD)["tiles"] if "sqlTemplate" in t["config"]}
+        screenshots = "SpanAttributes['user_agent.name'] != 'HeadlessChrome'"
+        self.assertIn(screenshots, queries["Requests per minute"])
+        self.assertIn(screenshots, queries["p95 latency by route (ms), 8 busiest routes"])
+        self.assertNotIn(screenshots, queries["Error rate (%): requests answered with a 5xx or an error"])
 
     def test_committed_files_match_the_shipped_registry(self):
         self.assertEqual(gen.differences(gen.expected_files(gen.REGISTRY), gen.OUT), [])

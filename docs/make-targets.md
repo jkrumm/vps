@@ -21,7 +21,7 @@ make fpp-beta-refresh            # REPLACES the beta's data with a fresh v1 dump
 make weatherorb-up    / make weatherorb-down   # the one static page at weatherorb.com (apps/weatherorb/site, nginx, no RollHook)
 make imgproxy-up / make imgproxy-down
 make shutterflow-key-broker-deploy TAG=<40-char sha> SRC_DIR=<dir>   # build + swap the key broker stop-then-start, back to the previous image if unhealthy; unattended (shutterflow's make deploy calls it over ssh)
-make gen-standard             # write the dashboard + 2 alerts of every registry entry marked standard (docs/observability.md → Standard defaults)
+make gen-standard             # write the dashboard + 3 alerts of every registry entry marked standard (docs/observability.md → Standard defaults)
 make gen-standard-check       # fail when a committed generated file differs (part of make check)
 make telemetry-lint           # registry vs prod ClickHouse + standing queries (docs/observability.md → Telemetry lint); mini only, keyless, read-only; non-zero on findings
 make findings                 # the same as the factory's hygiene probe runs it: finding lines, exit 0 with findings

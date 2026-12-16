@@ -15,7 +15,7 @@
         "displayType": "line",
         "fillNulls": true,
         "source": "Traces",
-        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(count() * 60 / $__interval_s, 2) AS requests_per_min FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(count() * 60 / $__interval_s, 2) AS requests_per_min FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
       },
       "h": 6,
       "id": "cebd5354152bc1ef80785f7a",
@@ -47,7 +47,7 @@
         "displayType": "line",
         "fillNulls": true,
         "source": "Traces",
-        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, SpanName AS Route, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND $__filters AND SpanName IN (SELECT SpanName FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['http.route'] != '' GROUP BY SpanName ORDER BY count() DESC LIMIT 8) GROUP BY ts, Route ORDER BY ts LIMIT 5000"
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, SpanName AS Route, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND $__filters AND SpanName IN (SELECT SpanName FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND SpanAttributes['http.route'] != '' GROUP BY SpanName ORDER BY count() DESC LIMIT 8) GROUP BY ts, Route ORDER BY ts LIMIT 5000"
       },
       "h": 7,
       "id": "42b5dab80f3773a9b3b3fe9d",
@@ -171,6 +171,34 @@
       "w": 6,
       "x": 18,
       "y": 28
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "numberFormat": {
+          "mantissa": 0,
+          "output": "number",
+          "thousandSeparated": true
+        },
+        "select": [
+          {
+            "aggFn": "max",
+            "alias": "Event loop lag (ms)",
+            "metricName": "basalt.event_loop.lag",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "34c58adc7585b47ddce58194",
+      "name": "argo-api event loop lag (max ms, 15m)",
+      "w": 12,
+      "x": 0,
+      "y": 33
     }
   ]
 }
