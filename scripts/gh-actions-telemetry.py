@@ -25,6 +25,7 @@ ClickStack failed (state is kept, the next tick retries), 64 on bad config.
 import concurrent.futures
 import datetime
 import hashlib
+import http.client
 import json
 import os
 import subprocess
@@ -42,6 +43,8 @@ MAX_RUNS_PER_TICK = 50  # completed runs turned into spans per tick (one jobs ca
 MAX_JOB_TRIES = 3  # failed jobs fetches of one run before its run span goes out alone
 WORKERS = 8
 HTTP_TIMEOUT = 30
+# What one HTTP call can raise. A timeout or reset while the answer is read is a bare OSError or HTTPException, not a URLError.
+CALL_ERRORS = (OSError, http.client.HTTPException)
 
 QUEUED_STATES = {"queued", "waiting", "requested", "pending"}
 RESULTS = {
@@ -272,13 +275,22 @@ def paged_jobs(gh, repo, run):
         page += 1
 
 
+def named(what, call, *args):
+    """call(*args); a failure warns which call it was, since it ends the tick and the error alone does not say."""
+    try:
+        return call(*args)
+    except CALL_ERRORS:
+        print(f"warn: {what} failed", file=sys.stderr)
+        raise
+
+
 def list_repos(gh, state, owner, now):
     cached = state["repo_list"]
     if cached["names"] and now - cached["at"] < REPO_LIST_TTL:
         return cached["names"]
     names, page = [], 1
     while True:
-        _, body, _ = gh(f"/user/repos?affiliation=owner&per_page=100&page={page}")
+        _, body, _ = named("repo list", gh, f"/user/repos?affiliation=owner&per_page=100&page={page}")
         names.extend(r["full_name"] for r in body if not r.get("archived") and r["owner"]["login"] == owner)
         if len(body) < 100:
             break
@@ -295,7 +307,7 @@ def poll_runs(gh, state, repos, now):
             return gh(f"/repos/{repo}/actions/runs?per_page=100", state["repos"].get(repo, {}).get("etag"))
         except RateLimited:
             raise
-        except urllib.error.URLError as err:
+        except CALL_ERRORS as err:
             return err  # one repo failing (Actions disabled, a 404) never stops the others
 
     due = [r for r in repos if state["repos"].get(r, {}).get("next_check", 0) <= now]
@@ -312,7 +324,7 @@ def fetch_all(gh, work):
             return key, paged_jobs(gh, repo, run)
         except RateLimited:
             raise
-        except urllib.error.URLError as err:
+        except CALL_ERRORS as err:
             return key, err
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
@@ -376,7 +388,7 @@ def tick(cfg, state, gh, post, now):
         spans.extend(run_spans(repo, run, jobs))
         done.append(key)
     for i in range(0, len(spans), 500):
-        post("traces", traces_payload(spans[i : i + 500], cfg["version"]))
+        named("OTLP traces", post, "traces", traces_payload(spans[i : i + 500], cfg["version"]))
     for key in done:
         state["emitted"][key] = now
     stats["runs"], stats["spans"] = len(done), len(spans)
@@ -415,7 +427,7 @@ def tick(cfg, state, gh, post, now):
         metrics.append(gauge("ci.worker.busy", points, now))
     if active:
         metrics.append(gauge("ci.pipeline.run.active", active, now))
-    post("metrics", metrics_payload(metrics, cfg["version"]))
+    named("OTLP metrics", post, "metrics", metrics_payload(metrics, cfg["version"]))
 
     # 4. forget what is old
     state["emitted"] = {k: t for k, t in state["emitted"].items() if now - t <= lookback + EMITTED_MEMORY}
@@ -521,7 +533,7 @@ def main():
     try:
         stats = tick_or_wait(cfg, state, gh, post, time.time())
         print("tick " + " ".join(f"{k}={v}" for k, v in stats.items()))
-    except (urllib.error.URLError, OSError) as err:
+    except CALL_ERRORS as err:
         print(f"gh-actions-telemetry: {err}", file=sys.stderr)
         code = 1
     finally:

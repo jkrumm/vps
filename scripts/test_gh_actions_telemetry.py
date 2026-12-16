@@ -1,7 +1,9 @@
 """Tests of scripts/gh-actions-telemetry.py through its two ports: a fake GitHub and a recording OTLP sink."""
 
+import contextlib
 import email.message
 import importlib.util
+import io
 import os
 import unittest
 import urllib.error
@@ -235,6 +237,34 @@ class Tick(unittest.TestCase):
         for i in range(ghat.MAX_JOB_TRIES - 1):
             self.assertEqual(ghat.tick(CFG, self.state, flaky, self.sink, NOW + i)["runs"], 0)
         self.assertEqual(ghat.tick(CFG, self.state, flaky, self.sink, NOW + 10)["spans"], 1)
+
+
+class Stalling(FakeGitHub):
+    """Reading the answer of every call whose path holds `stall` times out."""
+
+    stall = "/repos/jkrumm/slow/"
+
+    def __call__(self, path, etag=None):
+        if self.stall in path:
+            raise TimeoutError("The read operation timed out")
+        return super().__call__(path, etag)
+
+
+class ReadTimeout(unittest.TestCase):
+    def test_a_read_timeout_on_one_repo_warns_and_the_tick_goes_on(self):
+        gh = Stalling({"jkrumm/rb": [run(1)], "jkrumm/slow": [run(2)]}, {1: [job(11)]})
+        sink = Sink()
+        stats = ghat.tick(CFG, ghat.new_state(), gh, sink, NOW)
+        self.assertEqual((stats["errors"], stats["runs"]), (1, 1))
+        self.assertIn("ci.poll.repos", sink.gauges())
+
+    def test_a_failure_that_ends_the_tick_names_its_call(self):
+        gh = Stalling({}, {})
+        gh.stall = "/user/repos"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(TimeoutError):
+            ghat.tick(CFG, ghat.new_state(), gh, Sink(), NOW)
+        self.assertEqual(err.getvalue(), "warn: repo list failed\n")
 
 
 class Spent(FakeGitHub):
