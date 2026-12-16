@@ -616,7 +616,7 @@ notification title, the door's monitor is that name, and `factory door route-set
 change is a new monitor and needs a new route — rename and re-route together.
 
 Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), except `fpp browser errors`, which reuses the
-`Browser errors` tile of the Free Planning Poker dashboard, and the rows marked `(standard template)` below, whose tiles are on the `<service> (standard)` dashboard. Each counts error spans (or error logs) over the alert window;
+`Browser errors` tile of the Free Planning Poker dashboard, the `argo-api p95` row, whose tile is on `Argo API`, and the rows marked `(standard template)` below, whose tiles are on the `<service> (standard)` dashboard. Apart from that latency row, each counts error spans (or error logs) over the alert window;
 4xx are left out on purpose (imgproxy dead sources, bad signatures, scanners).
 
 | Alert name (= door monitor) | Repo | Counts |
@@ -756,8 +756,8 @@ Both containers run with `mem_limit: 128m` (3.7 × the larger peak, which includ
 
 ### Infra alerts
 
-All alerts are on `Infra — Hosts` (`observability/dashboards/infra-hosts.json`), go to the `Factory door` webhook, and are routed
-to this repo (`factory door route-set --source hyperdx --monitor "<name>" --repo vps`). Disk, memory, load, swap and container
+All alerts are on `Infra — Hosts` (`observability/dashboards/infra-hosts.json`), go to the `Factory door` webhook, and each needs a door route
+(`factory door route-set --source hyperdx --monitor "<name>" --repo vps`; `linewatch export silent` routes to `linewatch`). Until its route is set, an alert whose name holds no project name files nothing. Disk, memory, load, swap and container
 alerts group by `host.name` (and mount or container name), so a host that starts reporting is alerted on without an edit: the homelab's `/`, `/mnt/hdd`, `/boot`, `/boot/efi` and `/mnt/transfer` are on the filesystem alert and its memory on the memory alert from the first sample. The container tiles group by host and container name, since `cloudflared`, `dozzle` and `watchtower` run on both machines. The homelab's containers report no `container.state.health.status` series (none has a healthcheck), so `Infra container unhealthy` has nothing to say about it until one does.
 The threshold is part of the name; changing one is a new monitor and needs a new route.
 
