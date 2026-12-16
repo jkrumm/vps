@@ -10,7 +10,7 @@ Per tick:
   2. A run that completed since the last tick becomes spans: one `run` span (the workflow run), and for each of its
      jobs a `job` span (started -> completed) and a `queue` span (created -> started), all in one trace.
   3. Gauges: `ci.worker.busy` per self-hosted runner (1 while a job of an in-progress run is on it, else 0, so the
-     busy share is the average of the gauge), `ci.pipeline.run.active` per repo and state, `ci.poll.repos` heartbeat.
+     busy share is the average of the gauge; no point while its repo's jobs call fails), `ci.pipeline.run.active` per repo and state, `ci.poll.repos` heartbeat.
 
 Attribute names follow the OpenTelemetry CI/CD and VCS conventions (`cicd.*`, `vcs.*`); what they do not name is `ci.*`.
 Environment (launchd/gh-actions-telemetry.env.tpl resolves the first three through secrets-run): GH_TOKEN (read access to
