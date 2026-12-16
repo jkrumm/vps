@@ -72,7 +72,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         basalt-ui-marketing-up basalt-ui-marketing-down basalt-ui-marketing-bootstrap-image \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image shutterflow-key-broker-deploy \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
-        hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
+        hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
         check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
@@ -476,6 +476,11 @@ hyperdx-export:
 ## observability/alerts/, into ENV.
 hyperdx-apply:
 	./scripts/hyperdx-sync.sh apply $(ENV) $(FILES)
+
+## Delete the one alert, dashboard or webhook named NAME in ENV; its JSON goes to stdout.
+## make -s hyperdx-delete ENV=prod KIND=alert NAME='<exact name>' > backup.json
+hyperdx-delete:
+	@./scripts/hyperdx-sync.sh delete $(ENV) "$(KIND)" "$(NAME)"
 
 ## Dev — one service only. `make up` / `make down` act on the whole dev project; these touch
 ## nothing else (no removal, the volume and the other services stay as they are).

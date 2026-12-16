@@ -164,7 +164,7 @@ class Parse(unittest.TestCase):
         self.assertEqual(rules(found), [("version", "svc")])
 
     def test_owned_elsewhere_tags_come_from_hyperdx_sync(self):
-        self.assertEqual(lint.owned_elsewhere_tags(), {"weatherorb", "agw"})
+        self.assertEqual(lint.owned_elsewhere_tags(), {"agw"})
 
 
 FIXTURE = """

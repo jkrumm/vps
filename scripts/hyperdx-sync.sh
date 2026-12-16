@@ -17,6 +17,12 @@
 #                                                            # plus every
 #                                                            # *.json in
 #                                                            # observability/alerts/
+#   scripts/hyperdx-sync.sh delete <dev|prod> <alert|dashboard|webhook> <name>
+#
+# `delete` removes the one object whose name is exactly <name> and prints its JSON
+# to stdout (the only copy there is: redirect it to a file first if it matters; a
+# webhook's JSON can hold tokens). Zero or several matches delete nothing, exit 2.
+# It takes one name, never a pattern or a list.
 #
 # Env/key resolution:
 #   dev  → ~/.config/hyperdx/local.env (HYPERDX_LOCAL_ACCESS_KEY), base
@@ -50,8 +56,8 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 DASH_DIR="${REPO_ROOT}/observability/dashboards"
 ALERT_DIR="${REPO_ROOT}/observability/alerts"
 # `export` skips dashboards and alerts carrying one of these tags: another repo owns and applies
-# them (weatherorb: ops/clickstack/alerts.json; agw: agent-workflows packages/hyperdx, `make hyperdx-apply`).
-OWNED_ELSEWHERE_TAGS="weatherorb agw"
+# them (agw: agent-workflows packages/hyperdx, `make hyperdx-apply`).
+OWNED_ELSEWHERE_TAGS="agw"
 # Dashboards and alerts with this tag are written by scripts/gen-standard-observability.py: `export` never
 # overwrites them, and `apply` keeps the tile ids HyperDX assigned (a PUT with unknown ids drops the tiles' alerts).
 GENERATED_TAG="generated"
@@ -59,6 +65,7 @@ GENERATED_TAG="generated"
 usage() {
   echo "Usage: $0 export <dev|prod>" >&2
   echo "       $0 apply  <dev|prod> [file ...]" >&2
+  echo "       $0 delete <dev|prod> <alert|dashboard|webhook> <name>" >&2
 }
 
 resolve_env() {
@@ -577,6 +584,35 @@ print(match['id'] if match else '')
   [[ "$failed" -eq 0 ]]
 }
 
+cmd_delete() {
+  local env="$1" kind="$2" name="$3"
+  case "$kind" in
+  alert | dashboard | webhook) ;;
+  *)
+    echo "ERROR: unknown kind '${kind}' (expected alert|dashboard|webhook)" >&2
+    exit 1
+    ;;
+  esac
+  resolve_env "$env"
+
+  local resp object id
+  resp=$(curl -fsS "${BASE}/api/api/v2/${kind}s" -H "Authorization: Bearer ${KEY}")
+  object=$(HDX_NAME="$name" HDX_KIND="$kind" python3 -c '
+import json, os, sys
+name, kind = os.environ["HDX_NAME"], os.environ["HDX_KIND"]
+matches = [o for o in json.load(sys.stdin).get("data", []) if o.get("name") == name]
+if len(matches) != 1:
+    print(f"ERROR: {len(matches)} {kind}s named {name!r}, nothing deleted", file=sys.stderr)
+    sys.exit(2)
+print(json.dumps(matches[0], indent=2, sort_keys=True))
+' <<<"$resp")
+  id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<<"$object")
+
+  printf '%s\n' "$object"
+  curl -fsS -X DELETE "${BASE}/api/api/v2/${kind}s/${id}" -H "Authorization: Bearer ${KEY}" >/dev/null
+  echo "deleted ${kind} '${name}' (${id})" >&2
+}
+
 main() {
   [[ $# -ge 1 ]] || {
     usage
@@ -600,6 +636,13 @@ main() {
     local env="$1"
     shift
     cmd_apply "$env" "$@"
+    ;;
+  delete)
+    [[ $# -eq 3 && -n "$3" ]] || {
+      usage
+      exit 1
+    }
+    cmd_delete "$@"
     ;;
   *)
     usage

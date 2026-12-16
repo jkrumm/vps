@@ -147,7 +147,7 @@ ClickHouse actually received, and runs three standing queries. It is the factory
 | `untraced-logs` | the share of logs without a `TraceId` is above `budget.untraced_logs` | share ≤ ceiling |
 | `volume` | rows in 24 h of a signal are above `budget.<signal>` | rows ≤ ceiling |
 | `standard-names` | a service marked `standard: basalt-server` has no server span named `{METHOD} {route}` (equal to its `http.request.method` and `http.route`), or no `process.uptime` gauge ("Standard defaults") | ≥ 1 of each |
-| `drift` | an alert or dashboard exists in prod but not in `observability/`, or the reverse (names compared; those tagged for another repo, `weatherorb` and `agw`, are left out as in `hyperdx-export`). Fix with `make hyperdx-export` or `make hyperdx-apply`, so it has no registry switch | 0 |
+| `drift` | an alert or dashboard exists in prod but not in `observability/`, or the reverse (names compared; those tagged for another repo, `agw`, are left out as in `hyperdx-export`). Fix with `make hyperdx-export` or `make hyperdx-apply`, so it has no registry switch | 0 |
 | `route-name` | a server span of a `standard: basalt-server` service is not named `{METHOD} {route template}` (the template of `http.route` where set), or holds a raw value (number, UUID, long token, query string). A method alone is accepted for an unmatched request (404, 405) | 0 spans |
 | `uptime` | a `standard: basalt-server` service has no `process.uptime` sample in the last 10 minutes | ≥ 1 sample |
 | `error-class` | standing query, below | spans ≤ `budget.error_spans` (default 0) |
@@ -597,9 +597,7 @@ Every alert in this directory lists exactly one `channel` in `channels` (HyperDX
 (`factory door route`, kept in the factory's database, matched on the quoted name in HyperDX's alert title) and forwards an unsolved one after 30 minutes. The `ntfy alerts` webhook still exists
 (`make hyperdx-webhook-setup`) but no alert uses it; add it back to an alert's `channels` for a direct push. A generic `Warden ingest` webhook used to
 sit next to it until warden was switched off (2026-10-27); it was deleted from HyperDX and
-the alert files. weatherorb's four alerts are not in this directory: that repo
-applies them with its own `WeatherOrb ops.alert` webhook, and `export` skips
-the `weatherorb` tag. The `agw` dashboard and its alerts belong to agent-workflows
+the alert files. The `agw` dashboard and its alerts belong to agent-workflows
 (`packages/hyperdx`, `make hyperdx-apply`); `export` skips the `agw` tag on dashboards
 and alerts. `apply` always sends `channels` (+ the `channel` mirror):
 a body with only `channel` would silently reduce an alert to one webhook.
@@ -621,11 +619,9 @@ Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), e
 |-|-|-|
 | `fpp server errors >= 3 (15m)` | free-planning-poker | fpp-server / fpp-analytics 5xx or error spans |
 | `fpp browser errors >= 20 (1h)` | free-planning-poker | browser SDK error spans and `console.error` |
-| `argo-api server errors >= 5 (15m)` | argo | argo-api HTTP 5xx |
 | `argo-dashboard browser errors >= 20 (1h)` | argo | argo-dashboard error spans and `console.error` |
 | `mail-core errors >= 3 (15m)` | argo | mail-core 5xx or error spans (standard template) |
 | `mail-core silent (10m)` | argo | no `process.uptime` sample in two 5 min windows (standard template) |
-| `iris-server errors >= 10 (1h)` | iris | iris-server error spans |
 | `iris app errors >= 3 (1h)` | iris | iris-ios / iris-macos error logs |
 | `imgproxy 5xx >= 3 (15m)` | vps | imgproxy HTTP 5xx |
 | `shutterflow imgproxy 5xx >= 3 (15m)` | shutterflow | shutterflow-imgproxy(-small) HTTP 5xx |
@@ -638,7 +634,7 @@ A service marked `standard: basalt-server` gets its two alerts from a template i
 
 The older hand-written alerts (email-gateway ops, shutterflow ops, VPS edge/error logs, OTel ingest) keep their routes.
 `VPS error logs` and the log tiles of `VPS — Overview` count `host.name = 'vps'` only: a service on the mini or a device needs its own alert here, or its errors alert nobody.
-weatherorb's alerts live in its own repo. Not covered: `agw`, `agw-gateway`, `opencode` (tooling; their error spans carry no HTTP status and
+Not covered: `agw`, `agw-gateway`, `opencode` (tooling; their error spans carry no HTTP status and
 sit at 5–6 % steady state), the error logs of `linewatch-app` and `agw-audio` (both on the mini, which `VPS error logs` no
 longer counts), and `traefik` (the `VPS edge` alerts).
 
