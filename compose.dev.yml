@@ -76,8 +76,10 @@ services:
     # query is OOM-killed inside this cgroup instead of taking the guest (and the VPN) down. Not measured
     # above the budget: if it OOMs on real use, raise the VM (dotfiles COLIMA_MEMORY) before this cap.
     profiles: [observability]
-    mem_limit: 2g
-    image: clickhouse/clickstack-all-in-one:latest
+    mem_limit: ${CLICKSTACK_DEV_MEM:-2g}
+    # The default is prod's tag (compose.monitoring.yml, held by scripts/lint-compose.py). A bump is rehearsed
+    # with CLICKSTACK_TAG=<target> make clickstack-up (docs/clickstack-upgrade.md).
+    image: clickhouse/clickstack-all-in-one:${CLICKSTACK_TAG:-2.45.0}
     container_name: clickstack
     ports:
       - "127.0.0.1:7707:8080"   # HyperDX UI

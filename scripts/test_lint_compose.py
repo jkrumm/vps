@@ -46,6 +46,15 @@ class LintComposeTest(unittest.TestCase):
         self.assertEqual(run({"image": "postgres:18", "labels": [f"{lint.WATCHTOWER_LABEL}=false"]}), [])
         self.assertTrue(run({"image": "valkey/valkey:latest", "labels": WT}))
 
+    def test_dev_clickstack_tag_follows_prod(self):
+        def errors(dev_image):
+            stack = lambda image: {"services": {"clickstack": {"image": image}}}
+            return lint.lint_dev_tag(stack(dev_image), stack("clickhouse/clickstack-all-in-one:2.45.0"))
+
+        self.assertEqual(errors("clickhouse/clickstack-all-in-one:${CLICKSTACK_TAG:-2.45.0}"), [])
+        self.assertEqual(len(errors("clickhouse/clickstack-all-in-one:${CLICKSTACK_TAG:-2.49.0}")), 1)
+        self.assertEqual(len(errors("clickhouse/clickstack-all-in-one:latest")), 1)
+
     def test_edge_traces_every_request(self):
         self.assertEqual(lint.lint_traefik("t.yml", {"tracing": {"serviceName": "traefik"}}), [])
         self.assertEqual(lint.lint_traefik("t.yml", {"tracing": {"sampleRate": 1.0}}), [])

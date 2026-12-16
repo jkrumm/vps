@@ -115,6 +115,19 @@ def lint_traefik(path, config):
     return []
 
 
+# Dev rehearses a ClickStack bump: its default tag is prod's, CLICKSTACK_TAG overrides it.
+DEV_CLICKSTACK_IMAGE = re.compile(r"^clickhouse/clickstack-all-in-one:\$\{CLICKSTACK_TAG:-([^}]+)\}$")
+
+
+def lint_dev_tag(dev, monitoring):
+    prod = image_tag(monitoring["services"]["clickstack"]["image"])
+    image = dev["services"]["clickstack"]["image"]
+    match = DEV_CLICKSTACK_IMAGE.match(image)
+    if not match or match.group(1) != prod:
+        return [f"compose.dev.yml:clickstack: image must default to the prod tag, ${{CLICKSTACK_TAG:-{prod}}} (is {image})"]
+    return []
+
+
 def load_compose(path):
     with open(path) as f:
         config = yaml.safe_load(f)
@@ -133,7 +146,8 @@ def main():
     errors += lint_collector(collector, load_compose(collector))
     traefik = "traefik/traefik.yml"
     errors += lint_traefik(traefik, load_compose(traefik))
-    load_compose("compose.dev.yml")  # dev stack: syntax only, it mirrors prod and is not held to the prod invariants
+    # The dev stack mirrors prod and is not held to the prod invariants: syntax, and the ClickStack tag.
+    errors += lint_dev_tag(load_compose("compose.dev.yml"), load_compose("compose.monitoring.yml"))
     for line in errors:
         print(f"✗ {line}", file=sys.stderr)
     if errors:

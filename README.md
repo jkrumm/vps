@@ -354,7 +354,7 @@ trust the sync/restore scripts' own summaries — only `db-counts` runs a real
 All three (and ClickStack, pinned `2.45.0`) are excluded from Watchtower auto-updates, and a restart alone does not
 help — Docker reuses the image already on disk. They only move when `make
 infra-upgrade` / `make fpp-mariadb-upgrade` runs (`AGENTS.md` → Upgrade
-Procedures), so check them periodically (`/audit` phase 8).
+Procedures), so check them periodically (`/audit` phase 8). A ClickStack bump follows `docs/clickstack-upgrade.md`.
 
 Both targets name their services explicitly rather than recreating the whole
 file — load-bearing for MariaDB, since `apps/fpp/compose.yml` also holds the

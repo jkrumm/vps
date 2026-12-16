@@ -76,7 +76,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         basalt-ui-marketing-up basalt-ui-marketing-down basalt-ui-marketing-bootstrap-image \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image shutterflow-key-broker-deploy \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
-        hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade host-agent-recreate \
+        hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade clickstack-snapshot clickstack-rehearse-restore host-agent-recreate \
         check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
@@ -523,14 +523,19 @@ clickstack-mounts-check: require-dev
 clickstack-down: require-dev
 	$(OP_RUN_DEV) docker compose -f compose.dev.yml --profile observability stop clickstack
 
+## Dev — save the dev ClickStack volumes, then replace them with a prod snapshot: SNAPSHOT=<dir> (docs/clickstack-upgrade.md).
+clickstack-rehearse-restore: require-dev
+	@test -n "$(SNAPSHOT)" || { echo "ERROR: SNAPSHOT=<snapshot dir> is required"; exit 1; }
+	@# $(shell ./scripts/clickstack-snapshot.sh plan-restore "$(SNAPSHOT)")
+	./scripts/clickstack-snapshot.sh restore-dev "$(SNAPSHOT)"
+
 ## Dev — restart clickstack only. Fixes a dead local ClickHouse process while
 ## the all-in-one container still reports healthy (the healthcheck only covers the UI).
 clickstack-restart: require-dev
 	$(OP_RUN_DEV) docker compose -f compose.dev.yml --profile observability restart clickstack
 
-## Dev — pull the latest clickstack image and recreate the container (data volumes
-## persist). `make up` never pulls, so the dev HyperDX drifts behind prod (Watchtower)
-## until this runs — tile features differ between versions.
+## Dev — pull the image of CLICKSTACK_TAG (default: prod's tag, compose.dev.yml) and recreate the
+## container; data volumes persist.
 clickstack-upgrade: require-dev
 	$(OP_RUN_DEV) docker compose -f compose.dev.yml --profile observability pull clickstack
 	$(OP_RUN_DEV) docker compose -f compose.dev.yml --profile observability up -d clickstack
@@ -783,6 +788,7 @@ _check-deploy:
 
 _check-disk:
 	@bash scripts/test_disk_pressure.sh
+	@bash scripts/test_clickstack_snapshot.sh
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
 	@python3 -I scripts/disk_budget.py --table
 
@@ -852,7 +858,11 @@ endif
 traefik-recreate: require-prod
 	$(OP_RUN) docker compose -f compose.networking.yml up -d --force-recreate --no-deps traefik
 clickstack-recreate: require-prod
-	$(OP_RUN) docker compose -f compose.monitoring.yml up -d --force-recreate --no-deps clickstack
+	$(OP_RUN) docker compose -f compose.monitoring.yml up -d --force-recreate --no-deps --wait --wait-timeout 300 clickstack
+## Prod — stop ClickStack, tar its Mongo and ClickHouse volumes to ~/clickstack-snapshots/, start it; keeps one (docs/clickstack-upgrade.md).
+clickstack-snapshot: require-prod
+	@# $(shell ./scripts/clickstack-snapshot.sh plan)
+	$(OP_RUN) ./scripts/clickstack-snapshot.sh snapshot
 ## Recreate host-agent and host-probe after a change to agent/config/*.yaml: the file is bind-mounted, so `up -d` alone keeps the old one running.
 host-agent-recreate: require-prod
 	$(OP_RUN) docker compose -f compose.monitoring.yml up -d --build --force-recreate --no-deps host-agent host-probe

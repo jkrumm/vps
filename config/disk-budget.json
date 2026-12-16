@@ -101,6 +101,16 @@
       "enforced_by": "small, named; a path that grows past this joins its own row"
     },
     {
+      "id": "clickstack-snapshots",
+      "paths": [
+        "/home/jkrumm/clickstack-snapshots"
+      ],
+      "owner": "vps",
+      "cap_gib": 12,
+      "class": "data",
+      "enforced_by": "the snapshot target keeps one (scripts/clickstack-snapshot.sh)"
+    },
+    {
       "id": "rest",
       "paths": [],
       "rest": true,

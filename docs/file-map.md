@@ -57,6 +57,8 @@ scripts/firewall.sh           UFW status — provider-level firewall configured 
 scripts/seed-cron-env.sh      Materializes cron/*.env.tpl → /etc/vps/*.env, chmod 600 — run via make cron-env-seed
 scripts/hyperdx-agent-setup.sh  Prod — idempotent HyperDX agent user + accessKey setup, MCP smoke test (make hyperdx-agent-setup)
 scripts/hyperdx-dev-bootstrap.sh  Dev — idempotent local HyperDX user + accessKey bootstrap, MCP smoke test (make hyperdx-dev-bootstrap)
+docs/clickstack-upgrade.md    ClickStack version bump: snapshot, rehearsal on the mini, bump, way back
+scripts/clickstack-snapshot.sh  Prod — snapshot both ClickStack volumes (make clickstack-snapshot); dev — restore one into dev (make clickstack-rehearse-restore); test: scripts/test_clickstack_snapshot.sh
 scripts/hyperdx-webhook-setup.sh  Prod — idempotent ntfy webhook ("ntfy alerts", topic `alerts`) setup, token from op://common/ntfy/TOKEN (make hyperdx-webhook-setup)
 scripts/hyperdx-sync.sh       Dashboards + alerts-as-code over REST v2 — export/apply (make hyperdx-export / hyperdx-apply; test_hyperdx_sync.py)
 scripts/gen-standard-observability.py  Dashboard + three alerts of every registry entry marked standard (make gen-standard; test_gen_standard_observability.py)

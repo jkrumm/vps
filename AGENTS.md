@@ -12,6 +12,7 @@ Read the one that matches the work before you change it:
 - Which Makefile target does what: `docs/make-targets.md`.
 - Networks, socket proxies, Traefik routing, tunnel ingress: `docs/networks.md`.
 - Cloudflared, Traefik, Valkey, Watchtower, ClickStack, Umami, imgproxy, gh runners, photo-gallery: `docs/service-notes.md`.
+- A ClickStack version bump (snapshot, rehearsal, way back): `docs/clickstack-upgrade.md`.
 - Postgres apps, roles, limits, statistics or restart: `docs/postgres-schema-model.md`.
 - GitHub Actions telemetry (mini LaunchAgent → ClickStack, CI dashboard): `docs/observability.md` → CI telemetry.
 - Backups and what is not backed up: `docs/object-storage.md`. Which file owns what: `docs/file-map.md`.
@@ -62,7 +63,7 @@ A RollHook-managed app has:
 
 ## Upgrade Procedures
 
-Postgres, Valkey, MariaDB and ClickStack (pinned `2.45.0`; bump the tag, `make deploy`) opt out of Watchtower — a plain restart reuses the image on disk, so they drift until `make infra-upgrade` / `make fpp-mariadb-upgrade` runs (patch/minor) or the gated `scripts/restore-pg.sh` DR pattern runs for a major version. Full commands + verification: `README.md` → Upgrading. Both upgrade targets are scoped to their own services and wait for health (`up -d --wait`): a bare `compose up -d` on `apps/fpp/compose.yml` would also recreate the RollHook-managed `fpp-server` / `fpp-analytics` off `:latest` and revert the last deploy.
+Postgres, Valkey, MariaDB and ClickStack (pinned `2.45.0`; a bump follows `docs/clickstack-upgrade.md`) opt out of Watchtower — a plain restart reuses the image on disk, so they drift until `make infra-upgrade` / `make fpp-mariadb-upgrade` runs (patch/minor) or the gated `scripts/restore-pg.sh` DR pattern runs for a major version. Full commands + verification: `README.md` → Upgrading. Both upgrade targets are scoped to their own services and wait for health (`up -d --wait`): a bare `compose up -d` on `apps/fpp/compose.yml` would also recreate the RollHook-managed `fpp-server` / `fpp-analytics` off `:latest` and revert the last deploy.
 
 ## Validate
 

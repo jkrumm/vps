@@ -24,8 +24,9 @@ no row covers.
 | `factory-steps` | `~/factory-steps` | software-factory | cache | 30 | The factory's own step-host trim (`trim.ts`, at most hourly, runs only with no step running). Slot copies whose `.run` is idle 7 days go, or 1 day while the disk is over 75 %; while the folder is over its 30 GiB, copies go least recently used first (one set up in the last 15 min stays). The bun cache stays under 12 GiB: entries idle 14 days go, tightening to 7, 3 and then 1 days while it is over that, and its `.tmp` is cleared after an hour. Bare repos (50 to 140 MB each) stay. The 30 GiB cap bounds the folder, and nothing is removed while a step runs, so it can sit above the cap then. |
 | `exp` | `~/exp<issue>`, `~/agw<issue>` | vps | build | 6 | `scripts/exp-sweep.sh` 04:45 (root: containers leave root-owned files): (a letter suffix counts too: `exp2803x`) removed once the Issue is closed, kept while the factory says it is open, else removed after 2 idle days (`EXP_DAYS`). |
 | `home-other` | `~/{cache,orb-sites,orb-corpus,sizing-probe,shutterflow-releases,photo-gallery-dist,vps,backups}` | vps | data | 3 | Small and named; a path that grows past its share gets its own row. `orb-sites` is the working directory of weatherorb's site record, a job on the mini that runs its pass here. |
+| `clickstack-snapshots` | `~/clickstack-snapshots` | vps | data | 12 | The snapshot target keeps one (`make clickstack-snapshot`, `docs/clickstack-upgrade.md`), about 9.5 GB. A run holds the old and the new copy for its minutes (about 19 GiB at peak); `make check` sums caps and does not see it. |
 | `rest` | everything else | vps | data | 10 | `/usr` 3.5, swap 1.9, `/var` outside the rows 2.9 (journald capped at 1 GB, `config/journald-vps.conf`), `/tmp` 0.7, `/boot`; measured as df used minus the rows above. |
-| | **Sum** | | | **117** | 66 % of 178 GiB; the line is 133.5. |
+| | **Sum** | | | **129** | 72 % of 178 GiB; the line is 133.5. |
 
 ## The daily jobs
 
