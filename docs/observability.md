@@ -900,7 +900,8 @@ use `ttl_only_drop_parts = 1`: a part goes when its newest row expires.
 
 `clickstack/system-log-ttl.xml` (mounted to
 `/etc/clickhouse-server/config.d/`) caps `trace_log`, `part_log`, `query_log`,
-`metric_log`, `asynchronous_metric_log` and `processors_profile_log` at 7
+`metric_log`, `asynchronous_metric_log`, `processors_profile_log`,
+`opentelemetry_span_log` and `query_views_log` at 7
 days (`<ttl>event_date + INTERVAL 7 DAY DELETE</ttl>`). These are ClickHouse's
 internal diagnostic logs and ship with no TTL at all — unrelated to the OTel
 data (`otel_*`/`hyperdx_*` tables), whose retention is tiered (next section).
@@ -915,9 +916,14 @@ hand. First cleanup (2026-09-08) reclaimed ~47 GB this way.
 ClickStack is pinned at `2.45.0` (bundled ClickHouse 26.10; 2.43.1 shipped 26.8).
 The 2.45.0 bump (2026-11-17) renamed every TTL'd log table aside (`trace_log_5`,
 `part_log_1`, `metric_log_4`, …; `metric_log` switched to the bucketed schema) and the
-renamed copies kept the old 7-day TTL. `query_views_log` and `opentelemetry_span_log`
-are not in `system-log-ttl.xml`, so their `_N` copies had none. All `_N` tables were
-dropped after the upgrade. Each bump is followed by the check below.
+renamed copies kept the old 7-day TTL. All `_N` tables were dropped after the upgrade.
+Each bump is followed by the check below.
+
+Measured 2026-12-15, before `query_views_log` and `opentelemetry_span_log` joined the file:
+`opentelemetry_span_log` 381.9 MiB (19.06 M rows since 2026-11-18, bursty: 0.9 thousand to
+5.6 million rows a day, up to 117 MiB on a busy day), `query_views_log` 291.0 MiB (3.84 M rows
+since 2026-11-17, about 10 MiB a day) and an orphan `opentelemetry_span_log_0` 18.3 MiB
+(2026-08-27 to 2026-09-29), together 691 MiB without any TTL.
 
 Check for orphans and confirm the live table is the one being written:
 
