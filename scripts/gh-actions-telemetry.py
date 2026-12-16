@@ -43,8 +43,9 @@ MAX_RUNS_PER_TICK = 50  # completed runs turned into spans per tick (one jobs ca
 MAX_JOB_TRIES = 3  # failed jobs fetches of one run before its run span goes out alone
 WORKERS = 8
 HTTP_TIMEOUT = 30
-# What one HTTP call can raise. A timeout or reset while the answer is read is a bare OSError or HTTPException, not a URLError.
-CALL_ERRORS = (OSError, http.client.HTTPException)
+# What one HTTP call can raise. A timeout or reset while the answer is read is a bare OSError or HTTPException, not a
+# URLError, and a cut-off or non-JSON body is a ValueError.
+CALL_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
 QUEUED_STATES = {"queued", "waiting", "requested", "pending"}
 RESULTS = {
@@ -398,9 +399,10 @@ def tick(cfg, state, gh, post, now):
 
     # 3. gauges: busy runners (jobs of in-progress runs), active runs per repo, the heartbeat
     live = [(f"{repo}#{r['id']}#{r['run_attempt']}", repo, r) for repo in repos for r in state["repos"].get(repo, {}).get("in_progress", [])]
-    busy = {}
+    busy, unknown = {}, set()
     for key, jobs in fetch_all(gh, live).items():
         if isinstance(jobs, Exception):
+            unknown.add(key.split("#", 1)[0])
             continue
         for job in jobs:
             if job.get("status") == "in_progress" and "self-hosted" in (job.get("labels") or []) and job.get("runner_name"):
@@ -409,7 +411,8 @@ def tick(cfg, state, gh, post, now):
                 state["runners"][job["runner_name"]] = {"repo": repo, "seen": now}
     points = []
     for name, info in sorted(state["runners"].items()):
-        if now - info["seen"] <= RUNNER_MEMORY:
+        # no reading for a runner whose repo's jobs call failed: it may be running one, and 0 would say idle
+        if now - info["seen"] <= RUNNER_MEMORY and (name in busy or info["repo"] not in unknown):
             points.append((1 if name in busy else 0, {"ci.runner.name": name, "vcs.repository.name": info["repo"].split("/", 1)[1]}))
     active, nonzero = [], []
     for repo in repos:

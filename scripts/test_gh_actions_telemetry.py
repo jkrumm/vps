@@ -267,6 +267,19 @@ class ReadTimeout(unittest.TestCase):
         self.assertEqual(err.getvalue(), "warn: repo list failed\n")
 
 
+class JobsReadTimeout(unittest.TestCase):
+    def test_a_timed_out_live_jobs_call_leaves_the_runner_out_of_the_busy_gauge(self):
+        running = [run(2, status="in_progress")]
+        gh = Stalling({"jkrumm/rb": running}, {2: [job(22, status="in_progress")]})
+        gh.stall = "/attempts/"
+        state = ghat.new_state()
+        state["runners"]["vps-rb"] = {"repo": "jkrumm/rb", "seen": NOW}
+        sink = Sink()
+        ghat.tick(CFG, state, gh, sink, NOW)
+        self.assertNotIn("ci.worker.busy", sink.gauges())
+        self.assertIn("ci.pipeline.run.active", sink.gauges())
+
+
 class Spent(FakeGitHub):
     """Every call is refused while `down` is set, as a spent quota refuses them."""
 
