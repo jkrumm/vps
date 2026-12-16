@@ -223,8 +223,8 @@ the event-loop lag tile. The three alerts read the errors, samples and event-loo
 1. Add `standard: basalt-server` to its entry and run `make gen-standard`. A hand-written file or alert with a generated
    name stops the run: delete it and its tile on `Apps — Errors` in the same change.
 2. `make hyperdx-apply ENV=prod` (`make deploy` never applies dashboards or alerts).
-3. Each new alert name needs a door route, which only the owner can set. `python3 scripts/gen-standard-observability.py
-   --routes` prints the commands. Until a route is set the alert files nothing in the service's repo.
+3. A new alert name is placed on its first fire when it contains a project name (`argo-api`, `iris-server`). Any other name needs a door route: `factory door route-set --source hyperdx --monitor "<name>" --repo <repo> --issue <id>`, set by the owner or a lead (`python3 scripts/gen-standard-observability.py
+   --routes` prints the commands). Until a route is set the alert files nothing in the service's repo.
 
 **Changes go into the template**, never into a generated file or the HyperDX UI: `make check` runs
 `gen-standard-check`, `hyperdx-export` skips what carries the tag `generated`, and the next `apply` overwrites a UI edit
@@ -612,7 +612,7 @@ Every app that sends telemetry, except the ones named under "Not covered" below,
 `Factory door` webhook, so an app's errors become an Issue in its own repo. The door's `hyperdx` source (one token, held in the `Factory door` webhook's headers) takes every alert;
 the **repo comes from a door route**, not from the alert: with an alert's `name` set, HyperDX uses it verbatim as the
 notification title, the door's monitor is that name, and `factory door route-set --source hyperdx --monitor "<name>" --repo
-<repo>` (owner-only, kept in the factory database) sends it to a repo. The threshold is part of the name, so a threshold
+<repo>` (kept in the factory database; the owner, or a lead with `--issue`) sends it to a repo. The threshold is part of the name, so a threshold
 change is a new monitor and needs a new route — rename and re-route together.
 
 Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), except `fpp browser errors`, which reuses the
