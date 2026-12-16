@@ -86,6 +86,7 @@ a service that is not in it does not exist as far as dashboards and alerts are c
 | `host.name` | The machine: `vps`, `mini`, `homelab`, `home`, `macbook`. Never a container ID; that belongs in `container.id`. Browser and phone code leaves it unset. |
 | Signals | Every service sends traces and OTLP logs, and every log record has a non-empty `Body`. |
 | Custom metrics | Names are prefixed with the namespace (`fpp.room.count`). |
+| Client addresses | No visitor or client address is stored in a span attribute or a log body. The gateway enforces this on `:4319` only, for the fields `transform/scrub` names ("Gateway normalisation"). |
 
 **Where each rule is enforced.** Apps set what they can; the ClickStack gateway corrects what
 it can reach, so a violation does not reach the tables ("Gateway normalisation", below).
@@ -299,8 +300,8 @@ docker exec clickstack cat /etc/otel/supervisor-data/effective.yaml | grep -A 6 
 
 ## Gateway normalisation
 
-`clickstack/otel-custom.yaml` runs three `transform` processors (OTTL on the resource, so one
-statement list serves traces, metrics and logs). `transform` is beta upstream for all three
+`clickstack/otel-custom.yaml` runs four `transform` processors (three are OTTL on the resource,
+so one statement list serves traces, metrics and logs; `transform/scrub` edits spans and log bodies). `transform` is beta upstream for all three
 signals; the schema processor is alpha and not used. The bundled collector (0.155) ships
 `transform`, `resource`, `attributes` and `filter`; check with
 `docker exec clickstack /otelcontribcol components` after a bump.
@@ -310,6 +311,7 @@ signals; the schema processor is alpha and not used. The bundled collector (0.15
 | `transform/env` | every pipeline | `production`→`prod`, any other value besides `prod`/`dev`→`dev` on `deployment.environment` and `deployment.environment.name`; copies the old key into `.name` when `.name` is missing |
 | `transform/internal` | `:4319` pipelines (`*/internal`) | container-ID-looking `host.name` (12–64 hex) → `container.id`; `host.name` = `${TELEMETRY_HOST_NAME:-vps}` (everything on the docker bridge runs on this VPS; the dev stack sets `mini`) |
 | `transform/authed` | the base `traces`, `metrics`, `logs/in` pipelines | container-ID-looking `host.name` → `container.id`, `host.name` dropped; for `otelcol-hyperdx` and `clickhouse` (nothing else sets their resource) `host.name`, `service.namespace=vps`, `deployment.environment.name` are stamped, and `clickhouse` also gets `service.version=${TELEMETRY_VERSION}` (the ClickStack tag, set beside the image in `compose.monitoring.yml`) |
+| `transform/scrub` | `traces/internal`, `logs/in-internal` | deletes the span attributes `http.client_ip` and `net.sock.peer.addr`; a log body's `client_ip="..."` → `client_ip="redacted"` (not a hash: an IPv4 hash is reversible by enumeration). Only those names, and only a string body: a map body passes through. `error_mode: propagate`: a failing statement drops the batch instead of storing it unredacted |
 
 `logs/in` runs before the routing connector, so session replay (`hyperdx_sessions`) is
 normalised too. `session.id` handling of the base pipelines (`transform/session_id`) is kept in

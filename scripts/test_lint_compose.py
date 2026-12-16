@@ -46,6 +46,16 @@ class LintComposeTest(unittest.TestCase):
         self.assertEqual(run({"image": "postgres:18", "labels": [f"{lint.WATCHTOWER_LABEL}=false"]}), [])
         self.assertTrue(run({"image": "valkey/valkey:latest", "labels": WT}))
 
+    def test_internal_pipelines_scrub_client_addresses(self):
+        def config(logs_processors, error_mode="propagate"):
+            return {"processors": {"transform/scrub": {"error_mode": error_mode}},
+                    "service": {"pipelines": {"traces/internal": {"processors": ["transform/scrub", "batch"]},
+                                              "logs/in-internal": {"processors": logs_processors}}}}
+
+        self.assertEqual(lint.lint_collector("c.yaml", config(["transform/scrub"])), [])
+        self.assertEqual(len(lint.lint_collector("c.yaml", config(["transform/env"]))), 1)
+        self.assertEqual(len(lint.lint_collector("c.yaml", config(["transform/scrub"], "ignore"))), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -99,6 +99,23 @@ processors:
     metric_statements: *authed_statements
     log_statements: *authed_statements
 
+  # Internal tier only: no client address is stored. imgproxy writes it into every
+  # request log body (client_ip="..."); the span attributes are removed so a later
+  # imgproxy setting cannot start leaking through them. propagate fails closed: a
+  # statement that errors drops the batch instead of storing it unredacted. Do not
+  # turn on OTTL debug logging here: it logs records as they were before this.
+  transform/scrub:
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(span.attributes, "http.client_ip")
+          - delete_key(span.attributes, "net.sock.peer.addr")
+    log_statements:
+      - context: log
+        statements:
+          - replace_pattern(log.body, "client_ip=\"[^\"]*\"", "client_ip=\"redacted\"")
+
 service:
   pipelines:
     # --- authed tier: the base pipelines, processors only (see header) ---
@@ -114,11 +131,11 @@ service:
     # fan into the same clickhouse exporter / routing connector.
     traces/internal:
       receivers: [otlp/internal]
-      processors: [memory_limiter, transform/env, transform/internal, batch]
+      processors: [memory_limiter, transform/env, transform/internal, transform/scrub, batch]
       exporters: [clickhouse]
     logs/in-internal:
       receivers: [otlp/internal]
-      processors: [transform/env, transform/internal]
+      processors: [transform/env, transform/internal, transform/scrub]
       exporters: [routing/logs]
     metrics/internal:
       receivers: [otlp/internal]

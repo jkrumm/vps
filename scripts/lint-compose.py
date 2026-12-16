@@ -83,6 +83,22 @@ def lint_compose(path, config):
     return errors
 
 
+# clickstack/otel-custom.yaml: the internal-tier pipelines that must scrub client addresses before storage.
+SCRUB_PIPELINES = ("traces/internal", "logs/in-internal")
+
+
+def lint_collector(path, config):
+    errors = []
+    pipelines = (config.get("service") or {}).get("pipelines") or {}
+    for name in SCRUB_PIPELINES:
+        if "transform/scrub" not in (pipelines.get(name) or {}).get("processors", []):
+            errors.append(f"{path}:{name}: pipeline must run transform/scrub (no client address is stored)")
+    scrub = (config.get("processors") or {}).get("transform/scrub") or {}
+    if scrub.get("error_mode") != "propagate":
+        errors.append(f"{path}:transform/scrub: error_mode must be propagate (ignore stores the record unredacted)")
+    return errors
+
+
 def load_compose(path):
     with open(path) as f:
         config = yaml.safe_load(f)
@@ -97,6 +113,8 @@ def main():
     errors = []
     for path in files:
         errors += lint_compose(path, load_compose(path))
+    collector = "clickstack/otel-custom.yaml"
+    errors += lint_collector(collector, load_compose(collector))
     load_compose("compose.dev.yml")  # dev stack: syntax only, it mirrors prod and is not held to the prod invariants
     for line in errors:
         print(f"✗ {line}", file=sys.stderr)
