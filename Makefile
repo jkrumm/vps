@@ -173,13 +173,19 @@ infra-upgrade: require-prod
 
 ## Pull the newest ghcr.io/jkrumm/rollhook:latest and recreate the container.
 ## RollHook deploys every other app but cannot deploy itself; Watchtower only
-## picks it up at the 04:00 sweep. Use this on the VPS (ENV=prod) to take a fresh release immediately; the mini cannot run it (its secret refs are not cached there).
+## picks it up at the 04:00 sweep. Use it to take a fresh release immediately.
+## Off the VPS (the mini passes ENV=prod too) it forwards there like deploy: the local
+## Docker would pull the wrong image. The VPS is the host that has /etc/vps.
 ## Prints the running version afterwards — the container publishes no host port,
 ## so the probe goes through `docker exec`.
 rollhook-update: require-prod
+ifneq ($(wildcard /etc/vps),)
 	$(OP_RUN) docker compose -f compose.networking.yml pull rollhook
 	$(OP_RUN) docker compose -f compose.networking.yml up -d --wait rollhook
 	@echo "  running: $$(docker exec rollhook curl -sf http://localhost:7700/health || echo '<not answering yet>')"
+else
+	@ssh vps "cd ~/vps && git pull --ff-only -q && ENV=prod make --no-print-directory rollhook-update"
+endif
 
 ## FPP stack (MariaDB now; fpp-server + fpp-analytics later) — apps/fpp/compose.yml
 ## On a fresh server: networking-up first, then fpp-cert-sync, then fpp-up.
