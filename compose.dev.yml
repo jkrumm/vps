@@ -72,7 +72,7 @@ services:
   # ---------------------------------------------------------------------------
   clickstack:
     # On demand only: `make clickstack-up` / `clickstack-down`. The profile keeps it out of a plain `make up`.
-    # Registry budget is 1500 MiB resident. The 2g cap sits under the mini's 2.5 GiB Colima VM, so a runaway
+    # Registry budget is 1500 MiB resident. The 2g cap sits under the mini's 3.5 GiB Colima VM, so a runaway
     # query is OOM-killed inside this cgroup instead of taking the guest (and the VPN) down. Not measured
     # above the budget: if it OOMs on real use, raise the VM (dotfiles COLIMA_MEMORY) before this cap.
     profiles: [observability]
