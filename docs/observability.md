@@ -332,15 +332,14 @@ tracing:
 
 metrics:
   otlp:
-    addEntryPointsLabels: true
-    addRoutersLabels: true
-    addServicesLabels: true
+    addEntryPointsLabels: false         # router and entrypoint families: nothing reads them
+    addServicesLabels: true             # traefik_service_*: the only unsampled per-backend count
     http:
       endpoint: http://clickstack:4319
 ```
 
 Traefik must be on `monitoring-net` (already wired). One trace per inbound
-request hitting any router. Request-duration metrics per router/entrypoint/service
+request hitting any router. Per-service request metrics (`traefik_service_*`)
 land in `default.otel_metrics_*` tables for HyperDX.
 
 ### Backend services (email-gateway as canonical example)

@@ -40,7 +40,7 @@
 
 services:
   # --- this VPS: platform ---
-  - { name: traefik, namespace: vps, host: vps, env: prod, repo: vps, signals: [traces, metrics], budget: { traces: 55000, metrics: 7800000 }, notes: "service.version is the Traefik release (3.x), not a deploy SHA: third-party image. No OTLP logs: access logs stay on stdout. Sampled at 0.1." }
+  - { name: traefik, namespace: vps, host: vps, env: prod, repo: vps, signals: [traces, metrics], budget: { traces: 55000, metrics: 4700000 }, notes: "service.version is the Traefik release (3.x), not a deploy SHA: third-party image. No OTLP logs: access logs stay on stdout. Sampled at 0.1." }
   - { name: otelcol-hyperdx, namespace: vps, host: vps, env: prod, repo: vps, signals: [metrics], budget: { metrics: 590000 }, notes: "The ClickStack collector's own scrape (authed tier); the gateway stamps host, namespace and environment (clickstack/otel-custom.yaml)." }
   - { name: clickhouse, namespace: vps, host: vps, env: prod, repo: vps, signals: [metrics], budget: { metrics: 44000 }, notes: "Prometheus scrape of ClickHouse inside ClickStack; stamped like otelcol-hyperdx. service.version is the ClickStack tag (TELEMETRY_VERSION in compose.monitoring.yml), bumped with the image." }
   - { name: imgproxy, namespace: vps, host: vps, env: prod, repo: vps, signals: [traces, logs, metrics], budget: { traces: 730, logs: 3900, metrics: 570000, untraced_logs: 1 }, notes: "Third-party image: service.version is the imgproxy release." }

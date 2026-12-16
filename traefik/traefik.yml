@@ -72,8 +72,9 @@ tracing:
 
 metrics:
   otlp:
-    addEntryPointsLabels: true
-    addRoutersLabels: true
+    # Router and entrypoint families are off: nothing reads them (issue 7439).
+    # traefik_service_* stays: the only unsampled per-backend request count.
+    addEntryPointsLabels: false
     addServicesLabels: true
     pushInterval: 30s
     http:
