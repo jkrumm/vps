@@ -90,7 +90,7 @@ RollHook-managed images pull from `rollhook.jkrumm.com/<name>` unless noted (`..
 | postgres | postgres:18 | Primary DB — pinned major version | **manual only** |
 | valkey | valkey/valkey:9 | Cache + queues — `container_name: redis` | **manual only** |
 | mariadb | mariadb:11.4 | FPP-only DB, publicly exposed on 33306 — see FPP MariaDB exception | **manual only** |
-| clickstack | clickhouse/clickstack-all-in-one:2.45.0 | Observability — OTel + ClickHouse + HyperDX UI. See [docs/observability.md](docs/observability.md) | **manual only** (pinned, `mem_limit` 6g) |
+| clickstack | clickhouse/clickstack-all-in-one:2.49.0 | Observability — OTel + ClickHouse + HyperDX UI. See [docs/observability.md](docs/observability.md) | **manual only** (pinned, `mem_limit` 6g) |
 | host-agent | built from `agent/` (OpenTelemetry Collector 0.165.0) | Host metrics (CPU, memory, load, swap, disk, filesystem, network) into ClickStack; host network namespace. See [docs/observability.md](docs/observability.md) → Host agent | built by `make monitoring-up`, Watchtower off |
 | host-probe | same image as host-agent | Container metrics via socket-proxy-monitoring, HTTP checks of the public sites, ICMP | built by `make monitoring-up`, Watchtower off |
 | dozzle | amir20/dozzle | Log streaming agent | auto |
@@ -351,7 +351,7 @@ trust the sync/restore scripts' own summaries — only `db-counts` runs a real
 
 ## Upgrading Postgres, Valkey or MariaDB
 
-All three (and ClickStack, pinned `2.45.0`) are excluded from Watchtower auto-updates, and a restart alone does not
+All three (and ClickStack, pinned `2.49.0`) are excluded from Watchtower auto-updates, and a restart alone does not
 help — Docker reuses the image already on disk. They only move when `make
 infra-upgrade` / `make fpp-mariadb-upgrade` runs (`AGENTS.md` → Upgrade
 Procedures), so check them periodically (`/audit` phase 8). A ClickStack bump follows `docs/clickstack-upgrade.md`.

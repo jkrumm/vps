@@ -63,7 +63,7 @@ A RollHook-managed app has:
 
 ## Upgrade Procedures
 
-Postgres, Valkey, MariaDB and ClickStack (pinned `2.45.0`; a bump follows `docs/clickstack-upgrade.md`) opt out of Watchtower — a plain restart reuses the image on disk, so they drift until `make infra-upgrade` / `make fpp-mariadb-upgrade` runs (patch/minor) or the gated `scripts/restore-pg.sh` DR pattern runs for a major version. Full commands + verification: `README.md` → Upgrading. Both upgrade targets are scoped to their own services and wait for health (`up -d --wait`): a bare `compose up -d` on `apps/fpp/compose.yml` would also recreate the RollHook-managed `fpp-server` / `fpp-analytics` off `:latest` and revert the last deploy.
+Postgres, Valkey, MariaDB and ClickStack (pinned `2.49.0`; a bump follows `docs/clickstack-upgrade.md`) opt out of Watchtower — a plain restart reuses the image on disk, so they drift until `make infra-upgrade` / `make fpp-mariadb-upgrade` runs (patch/minor) or the gated `scripts/restore-pg.sh` DR pattern runs for a major version. Full commands + verification: `README.md` → Upgrading. Both upgrade targets are scoped to their own services and wait for health (`up -d --wait`): a bare `compose up -d` on `apps/fpp/compose.yml` would also recreate the RollHook-managed `fpp-server` / `fpp-analytics` off `:latest` and revert the last deploy.
 
 ## Validate
 
