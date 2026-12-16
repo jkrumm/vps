@@ -30,7 +30,7 @@ and alerts filter on `service.name`, so a service listed there is the only kind 
 
 ## Generated files
 
-A registry entry marked `standard: basalt-server` has one dashboard and two alerts written by `make gen-standard` from
+A registry entry marked `standard: basalt-server` has one dashboard and three alerts written by `make gen-standard` from
 `templates/basalt-server.json`; they carry the tag `generated`. Edit the template, not the file: `make check` fails on a
 difference and `export` skips them. Names, routing and how to mark a service: `docs/observability.md` → "Standard defaults".
 

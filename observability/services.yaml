@@ -18,7 +18,7 @@
 #   signals    what it emits today: traces | logs | metrics
 #   status     active (default) | retired (no longer deployed; kept until its rows age out)
 #   standard   basalt-server: the service emits that package's names (server spans `{METHOD} {route template}`, the
-#              `process.uptime` gauge), so `make gen-standard` writes its dashboard and two alerts and the lint's
+#              `process.uptime` and `basalt.event_loop.lag` gauges), so `make gen-standard` writes its dashboard and three alerts and the lint's
 #              `standard-names`, `route-name` and `uptime` rules hold it to them (docs/observability.md → "Standard defaults"). Mark a
 #              service only once it emits them; `name`, `namespace` and `repo` must be lowercase words joined by `-`.
 #   notes      the open gap against the contract, or what is not obvious

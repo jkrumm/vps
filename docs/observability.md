@@ -632,7 +632,7 @@ Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), e
 | `rollhook error logs >= 1 (15m)` | rollhook | rollhook error logs |
 | `software-factory error logs >= 20 (15m)` | software-factory | software-factory error logs |
 
-A service marked `standard: basalt-server` gets its two alerts from a template instead ("Standard defaults").
+A service marked `standard: basalt-server` gets its three alerts from a template instead ("Standard defaults").
 
 The older hand-written alerts (email-gateway ops, shutterflow ops, VPS edge/error logs, OTel ingest) keep their routes.
 `VPS error logs` and the log tiles of `VPS — Overview` count `host.name = 'vps'` only: a service on the mini or a device needs its own alert here, or its errors alert nobody.

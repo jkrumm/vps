@@ -776,7 +776,7 @@ _check-disk:
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
 	@python3 -I scripts/disk_budget.py --table
 
-## Write the dashboard and two alerts of every registry entry marked `standard:` into observability/
+## Write the dashboard and three alerts of every registry entry marked `standard:` into observability/
 ## (docs/observability.md → Standard defaults). gen-standard-check fails when a committed file differs.
 gen-standard:
 	@$(PY_YAML) scripts/gen-standard-observability.py $(GEN_ARGS)
