@@ -1,0 +1,174 @@
+{
+  "filters": [],
+  "name": "RollHook",
+  "savedFilterValues": [],
+  "savedQuery": null,
+  "savedQueryLanguage": null,
+  "tags": [
+    "rollhook"
+  ],
+  "tiles": [
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "stacked_bar",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, SpanAttributes['deploy.status'] AS Result, count() AS Deploys FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanName LIKE 'deploy %' AND SpanAttributes['deploy.status'] != '' AND $__filters GROUP BY ts, Result ORDER BY ts LIMIT 5000"
+      },
+      "h": 6,
+      "id": "47eaa6212306a007095815b3",
+      "name": "Deploys by result (per interval)",
+      "w": 12,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "line",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, SpanAttributes['deploy.service'] AS Service, round(quantile(0.5)(Duration) / 1e9, 1) AS p50_s, round(quantile(0.95)(Duration) / 1e9, 1) AS p95_s FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanName LIKE 'deploy %' AND $__filters GROUP BY ts, Service ORDER BY ts LIMIT 5000"
+      },
+      "h": 6,
+      "id": "3453b1fdf27c638daa6307db",
+      "name": "Deploy duration p50 / p95 by service (s)",
+      "w": 12,
+      "x": 12,
+      "y": 0
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "table",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT SpanName AS Step, count() AS Runs, countIf(StatusCode = 'Error') AS Failed, round(quantile(0.5)(Duration) / 1e6) AS p50_ms, round(quantile(0.95)(Duration) / 1e6) AS p95_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanName IN ('discover', 'validate', 'image', 'load image', 'rollout', 'scale up', 'wait healthy', 'drain', 'prune') AND $__filters GROUP BY Step ORDER BY p95_ms DESC LIMIT 20"
+      },
+      "h": 8,
+      "id": "e890fac9b1d5e13bdd5d41e3",
+      "name": "Time per step (ms): where a deploy spends its time",
+      "w": 24,
+      "x": 0,
+      "y": 6
+    },
+    {
+      "config": {
+        "displayType": "line",
+        "fillNulls": false,
+        "select": [
+          {
+            "aggFn": "quantile",
+            "alias": "p50",
+            "level": 0.5,
+            "metricName": "rollhook.image.load.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          },
+          {
+            "aggFn": "quantile",
+            "alias": "p95",
+            "level": 0.95,
+            "metricName": "rollhook.image.load.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 6,
+      "id": "34a72a87d451e9c77181e8c9",
+      "name": "Image load p50 / p95 (s)",
+      "w": 12,
+      "x": 0,
+      "y": 14
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "table",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT SpanAttributes['failure.kind'] AS Kind, count() AS Failures FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanName LIKE 'deploy %' AND SpanAttributes['deploy.status'] = 'failed' AND $__filters GROUP BY Kind ORDER BY Failures DESC LIMIT 20"
+      },
+      "h": 6,
+      "id": "78f87464cf7cb0eb4d287b2c",
+      "name": "Failures by kind (deploys)",
+      "w": 12,
+      "x": 12,
+      "y": 14
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "table",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT Timestamp AS Time, SpanAttributes['deploy.service'] AS App, SpanAttributes['deploy.image_tag'] AS Image, SpanAttributes['failure.kind'] AS Kind, round(Duration / 1e9, 1) AS Seconds, TraceId AS Trace FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanName LIKE 'deploy %' AND SpanAttributes['deploy.status'] = 'failed' AND $__filters ORDER BY Timestamp DESC LIMIT 20"
+      },
+      "h": 8,
+      "id": "9719563184c3ac15d5da909a",
+      "name": "Last 20 failed deploys, with their trace",
+      "w": 24,
+      "x": 0,
+      "y": 20
+    },
+    {
+      "config": {
+        "displayType": "line",
+        "fillNulls": false,
+        "select": [
+          {
+            "aggFn": "max",
+            "alias": "Queue depth",
+            "metricName": "rollhook.queue.depth",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "7f10e68799f9d7860ea9b431",
+      "name": "Queue depth (jobs waiting or running)",
+      "w": 12,
+      "x": 0,
+      "y": 28
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Samples",
+            "metricName": "rollhook.queue.depth",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'rollhook' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "7d69f754f3b0e7c9c6d13cf5",
+      "name": "rollhook samples (15m silence alerts)",
+      "w": 12,
+      "x": 12,
+      "y": 28
+    }
+  ]
+}

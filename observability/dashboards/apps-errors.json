@@ -345,7 +345,7 @@
             "aggFn": "count",
             "alias": "Errors",
             "valueExpression": "",
-            "where": "ServiceName = 'rollhook' AND SeverityNumber >= 17",
+            "where": "ServiceName = 'rollhook' AND SeverityNumber >= 17 AND LogAttributes['deploy.status'] = 'failed'",
             "whereLanguage": "sql"
           }
         ],

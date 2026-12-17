@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "RollHook",
+  "displayName": "RollHook - rollhook samples (15m silence alerts)",
+  "interval": "5m",
+  "message": null,
+  "name": "rollhook silent < 1 sample (15m)",
+  "note": null,
+  "numConsecutiveWindows": 3,
+  "source": "tile",
+  "tags": [
+    "rollhook"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "rollhook samples (15m silence alerts)"
+}

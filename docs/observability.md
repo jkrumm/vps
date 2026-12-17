@@ -99,7 +99,7 @@ it can reach, so a violation does not reach the tables ("Gateway normalisation",
 
 Set `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` in the compose env of a VPS service whose
 SDK reads them (Node `NodeSDK`, Python `Resource.create`, Go SDKs, Traefik). An app that builds its resource in code and ignores the variable (fpp-server,
-rollhook, email-gateway, shutterflow-key-broker, shutterflow-share) is not patched around here: the violation is in the registry
+email-gateway, shutterflow-key-broker, shutterflow-share) is not patched around here: the violation is in the registry
 `notes` and filed as a signal on its repo. Confirm after any change that rows actually carry
 the attributes (see Verification commands); an SDK that ignores the variable fails silently.
 
@@ -1009,6 +1009,10 @@ recreate-with-config-change work without pulling.
 To deploy new code, always go through RollHook: push to the app's master (or use
 the dev-only `make <app>-redeploy` where one exists). RollHook builds the
 SHA-tagged image, pushes, and rolling-restarts the containers.
+
+## RollHook deploy telemetry
+
+Each deploy is one trace: the request that created the job (`POST /deploy`, or the manifest PUT that carries the image) holds `load image` and the job span `deploy <app>`, whose steps are `discover`, `validate`, `image`, `rollout` (`scale up`, `wait healthy`, `drain`) and `prune`. The per-job `Deploy:` log record sits inside that span. Dashboard `RollHook` (`observability/dashboards/rollhook.json`). Alert `rollhook silent < 1 sample (15m)` watches the `rollhook.queue.depth` gauge, which exports once a minute while RollHook runs. `rollhook error logs >= 1 (15m)` counts only failed deploy records (`deploy.status = failed`); the other error lines (daemon unreachable, a failed image load) are not paged.
 
 ## References
 
