@@ -449,8 +449,8 @@
         "displayType": "search",
         "select": "Timestamp, Body",
         "source": "Logs",
-        "where": "ServiceName:rollhook",
-        "whereLanguage": "lucene"
+        "where": "ServiceName = 'rollhook' AND LogAttributes['deploy.status'] != ''",
+        "whereLanguage": "sql"
       },
       "containerId": "errors",
       "h": 7,
