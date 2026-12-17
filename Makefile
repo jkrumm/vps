@@ -690,8 +690,8 @@ prune:
 	@echo "→ Pruning stopped containers..."
 	@docker container prune -f
 	@echo ""
-	@echo "→ Pruning unused images (tagged + dangling)..."
-	@docker image prune -af
+	@echo "→ Pruning unused images (tagged + dangling; RollHook's kept)..."
+	@bash scripts/prune-images.sh --older-than 0
 	@echo ""
 	@echo "→ Pruning build cache..."
 	@docker builder prune -af
@@ -787,6 +787,7 @@ _check-deploy:
 	@bash scripts/test_key_broker_deploy.sh
 
 _check-disk:
+	@bash scripts/test_prune_images.sh
 	@bash scripts/test_disk_pressure.sh
 	@bash scripts/test_clickstack_snapshot.sh
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'

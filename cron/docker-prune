@@ -5,7 +5,8 @@
 # Per-directory bounds and the budget table: docs/disk.md.
 #
 # Prod daemon (images live in /var/lib/containerd — the containerd image store):
-# - Images no container uses and older than 48h. Weekly was too slow: 7.6 GB of superseded
+# - Images no container uses and older than 48h, except RollHook's (tagged under its host: kept at any
+#   age, scripts/prune-images.sh). Weekly was too slow: 7.6 GB of superseded
 #   RollHook tags and factory step images piled up in the 2.4 days after the Sunday run
 #   (measured 2026-11-17, issue_2033); the 48h window keeps this week's rollback targets and
 #   the factory's fresh step image warm.
@@ -21,7 +22,7 @@
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 
-30 4 * * * jkrumm /bin/bash -c 'echo "=== $(date -u +\%FT\%TZ)"; docker image prune -af --filter until=48h | tail -n 1; docker builder prune -af --max-used-space 3GB | tail -n 1; docker system df' >> /home/jkrumm/docker-prune.log 2>&1
+30 4 * * * jkrumm /bin/bash -c 'echo "=== $(date -u +\%FT\%TZ)"; /home/jkrumm/vps/scripts/prune-images.sh --older-than 48 | tail -n 1; docker builder prune -af --max-used-space 3GB | tail -n 1; docker system df' >> /home/jkrumm/docker-prune.log 2>&1
 # Same for the Actions runners' rootless daemon (docs/gh-runner.md) — every CI and deploy build
 # lands there. Volumes too, unlike above: on this daemon they are only what jobs' service
 # containers left behind, never data. A no-op until `make gh-runner-setup` has created the user.
@@ -43,6 +44,6 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 # signal per owner over a cap (an ntfy push while this host has no factory CLI). Env as disk-watch's, when seeded.
 0 5 * * * root /bin/bash -c '[ ! -r /etc/vps/disk-watch.env ] || { set -a; . /etc/vps/disk-watch.env; set +a; }; /usr/bin/python3 -I /home/jkrumm/vps/scripts/disk_budget.py' >> /var/log/disk-budget.log 2>&1
 # Between the daily runs: at 82 % used or over, below the 85 % HyperDX alert (disk-watch pushes at 80 %), scripts/disk-pressure.sh drops
-# rebuildable data (both build caches to 3 GB, unused prod images older than 12 h, runner containers
+# rebuildable data (both build caches to 3 GB, unused prod images older than 12 h except RollHook's, runner containers
 # older than 24 h). Silent below the line. Minutes avoid the 04:30-04:45 runs (one prune per daemon).
 7,22,37,52 * * * * root /home/jkrumm/vps/scripts/disk-pressure.sh >> /var/log/disk-pressure.log 2>&1

@@ -19,16 +19,22 @@ case "$1" in
       builder) echo '2026-01-01T00:00:00.5Z /buildx_buildkit_x0' ;;
       *) exit 1 ;;
     esac ;;
-  image) [ -z "${FAIL_IMAGE:-}" ] || { echo 'a prune operation is already running'; exit 1; }; echo 'Total reclaimed space: 1GB' ;;
   *) echo 'Total: 1GB' ;;
 esac
 STUB
 chmod +x "$root/docker"
 cp "$root/docker" "$root/runner-docker"
+cat > "$root/prune-images" <<'STUB'
+#!/usr/bin/env bash
+echo "prune-images $*" >> "$CALLS"
+[ -z "${FAIL_IMAGE:-}" ] || { echo 'a prune operation is already running'; exit 1; }
+echo 'prune-images: older than 12 h: removed 0, failed 0, kept 0'
+STUB
+chmod +x "$root/prune-images"
 
 run() { # used_pct
   : > "$root/calls"
-  CALLS="$root/calls" USED_PCT="$1" DOCKER="$root/docker" RUNNER_DOCKER="$root/runner-docker" \
+  CALLS="$root/calls" USED_PCT="$1" DOCKER="$root/docker" RUNNER_DOCKER="$root/runner-docker" PRUNE_IMAGES="$root/prune-images" \
     STALE_BEFORE=2026-01-02T00:00:00 bash "$here/disk-pressure.sh" >"$root/out" 2>&1
 }
 bad() { echo "✗ $1" >&2; cat "$root/out" "$root/calls" >&2; fail=1; }
@@ -39,11 +45,11 @@ run 81 || bad "below the line: non-zero exit"
 
 run 82 || bad "at the line: non-zero exit"
 called "docker builder prune -af --max-used-space 3GB"
-called "docker image prune -af --filter until=12h"
+called "prune-images --older-than 12"
 called "runner-docker builder prune -af --max-used-space 3GB"
 called "runner-docker rm -f old"
 [ "$(grep -c ' rm ' "$root/calls")" = 1 ] || bad "only the stale container may be removed"
-! grep -Eq 'volume|system prune|container prune|^docker (rm|ps)|^runner-docker image' "$root/calls" || bad "a forbidden call"
+! grep -Eq 'volume|system prune|container prune|^docker (rm|ps|image)|^runner-docker image' "$root/calls" || bad "a forbidden call"
 grep -q 'runners removed container hung_test' "$root/out" || bad "no log line for the removed container"
 
 FAIL_IMAGE=1 run 90 && bad "a failed step must exit non-zero"

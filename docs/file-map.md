@@ -39,6 +39,7 @@ scripts/gh-runner-sync.sh     Registers the runner(s) of every private repo with
 scripts/gh-runner-clean.sh    Trims a runner's old bin/externals and _work/_update left by self-updates, pytest leftovers, the apt cache (cron/docker-prune, root, daily)
 scripts/exp-sweep.sh         Removes ~/exp<issue> and ~/agw<issue> scratch of closed Issues, else idle 2 days (cron/docker-prune 04:45, root; test: scripts/test_exp_sweep.sh)
 scripts/disk-pressure.sh     At 82 % disk use or over: build caches to 3 GB, unused prod images >12 h, runner containers >24 h (cron/docker-prune every 15 min, root; test: scripts/test_disk_pressure.sh)
+scripts/prune-images.sh     Removes unused prod images older than N hours, never RollHook's (tagged under its host): cron 04:30 (48 h), disk-pressure (12 h), make prune (0 h) (test: scripts/test_prune_images.sh)
 scripts/disk_budget.py       Daily disk budget check: sum of caps under 75 %, measure every row, one signal per over-cap owner (cron/docker-prune 05:00; test: scripts/test_disk_budget.py)
 config/disk-budget.json      The budget table as data: row, paths, owner, cap_gib, class, enforced_by (docs/disk.md has the same table)
 scripts/gh-runner-watchdog.sh Restarts runners stuck in reconnect back-off — installed by setup as a 5-min systemd timer
