@@ -58,7 +58,7 @@ A RollHook-managed app has:
 - no `ports:` — Docker DNS routes traffic, `ports` blocks scaling to 2 instances
 - no `container_name:` — a fixed name prevents the second instance during rollout
 - a `healthcheck:` — the rollout waits for healthy before removing the old container
-- image `${IMAGE_TAG:-<registry>/<image>:latest}` — RollHook passes `IMAGE_TAG=<full-uri>` as inline env
+- image `${IMAGE_TAG:-rollhook.<DOMAIN>/<image>:latest}` — a `docker push` to RollHook loads the image into the host's Docker (no registry, no pull); RollHook passes `IMAGE_TAG=<full-uri>` as inline env. Re-pushing the tag of the running container leaves that container untagged, so RollHook finds no service and a deploy answers 403: roll the app to another tag first
 - graceful SIGTERM — `503` from `/health`, wait 2–3 s, drain, exit cleanly
 
 ## Upgrade Procedures

@@ -78,7 +78,7 @@ Docker API — four socket-proxy instances, never docker.sock: `docs/networks.md
 
 ## Stack
 
-RollHook-managed images pull from `rollhook.jkrumm.com/<name>` unless noted (`...` below).
+RollHook-managed images are named `rollhook.jkrumm.com/<name>`: a `docker push` to RollHook loads them straight into the host's Docker, and nothing pulls them (`...` below).
 
 | Service | Image | Purpose | Update policy |
 |-|-|-|-|
@@ -255,7 +255,7 @@ it after rotating any referenced secret.
 
 | Variable | Value | How to get |
 |-|-|-|
-| `ROLLHOOK_SECRET` | `<generated>` | `vps/rollhook/SECRET`. Doubles as the registry password (`docker login rollhook.jkrumm.com -u rollhook`) — no separate registry secret. |
+| `ROLLHOOK_SECRET` | `<generated>` | `vps/rollhook/SECRET`. Also the login secret of a `docker push` to RollHook (`docker login rollhook.jkrumm.com -u rollhook`); RollHook serves no images back, so nobody can `docker pull` from it. |
 | `NTFY_URL` | `https://ntfy.<your-domain>/updates` | Deploy success/failure as a native ntfy message, authenticated with `NTFY_TOKEN`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://clickstack:4319` | Unauthed OTLP HTTP on the docker bridge — RollHook is on `monitoring-net`. |
 | `DEPLOY_ENVIRONMENT` | `prod` | Tag attached to deploy logs/markers. |

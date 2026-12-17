@@ -206,13 +206,12 @@ fpp-up: require-prod
 	@$(MAKE) --no-print-directory fpp-api-up
 ## fpp-api (the v9 beta host) — pins the running image like the three above. Its first image comes
 ## from the free-planning-poker repo, not from fpp-bootstrap-images: with no container and no image
-## in the registry the target says so and exits 0, so `make fpp-up` and `make deploy APP=fpp` do not
+## on the host the target says so and exits 0, so `make fpp-up` and `make deploy APP=fpp` do not
 ## fail before that image exists. Re-run it once the image is there (a container then keeps RollHook
 ## able to authorize that repo's deploys).
 fpp-api-up: require-prod
 	@$(PIN_SH); PINS=$$(pin_all fpp-api:IMAGE_TAG) || exit 1; \
-	if [ -z "$$(echo $$PINS)" ] && ! docker image inspect rollhook.jkrumm.com/fpp-api:latest >/dev/null 2>&1 \
-	   && ! docker pull -q rollhook.jkrumm.com/fpp-api:latest >/dev/null 2>&1; then \
+	if [ -z "$$(echo $$PINS)" ] && ! docker image inspect rollhook.jkrumm.com/fpp-api:latest >/dev/null 2>&1; then \
 	  echo "  · fpp-api: no container and no image yet — skipped (first image: free-planning-poker v9-next-deploy; then make fpp-api-up)"; exit 0; \
 	fi; \
 	$(OP_RUN) env $$PINS docker compose -f apps/fpp/compose.yml up -d --no-deps fpp-api
