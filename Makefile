@@ -691,7 +691,7 @@ prune:
 	@docker container prune -f
 	@echo ""
 	@echo "→ Pruning unused images (tagged + dangling; RollHook's kept)..."
-	@bash scripts/prune-images.sh --older-than 0
+	@-bash scripts/prune-images.sh --older-than 0
 	@echo ""
 	@echo "→ Pruning build cache..."
 	@docker builder prune -af

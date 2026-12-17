@@ -9,7 +9,7 @@
 # Untagged images stay candidates. `docker image rm` runs without -f: a failed removal is counted and
 # the rest still go. A failed listing removes nothing. The last line is the total; the cron logs only it.
 #
-# Usage: prune-images.sh --older-than <hours>   (root on the prod host)
+# Usage: prune-images.sh --older-than <hours>   (cron/docker-prune 04:30 as jkrumm; scripts/disk-pressure.sh as root)
 # Env: ROLLHOOK_HOST (rollhook.jkrumm.com). Tests: DOCKER, PRUNE_BEFORE (the cutoff, UTC RFC 3339).
 # =============================================================================
 set -euo pipefail
