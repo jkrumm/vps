@@ -53,7 +53,7 @@ services:
       options: { max-size: "10m", max-file: "3" }
 
   # ---------------------------------------------------------------------------
-  # Valkey 9.1 — Redis-compatible cache (allkeys-lru eviction: keys may be dropped under memory pressure;
+  # Valkey 9.2 — Redis-compatible cache (allkeys-lru eviction: keys may be dropped under memory pressure;
   # a queue backend would need noeviction).
   # container_name: redis so apps can connect via redis:6379 unchanged.
   # Pinned to the minor line, NOT the bare major: the `9` tag floats across minors
@@ -61,7 +61,7 @@ services:
   # silently jump a minor. Update manually.
   # ---------------------------------------------------------------------------
   valkey:
-    image: valkey/valkey:9.1
+    image: valkey/valkey:9.2
     container_name: redis
     restart: unless-stopped
     security_opt:
