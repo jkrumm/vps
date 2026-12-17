@@ -309,7 +309,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
 ```
 
-First deploy, no bootstrap image: for an app here, commit `apps/<name>/compose.yml`, run `make <name>-env` if it has secrets, push `master`, `git pull` on the VPS, then push the first image (`docker login rollhook.<DOMAIN>` with `ROLLHOOK_SECRET`, `docker push`) and run `rollhook deploy <image> --wait`. Later deploys come from the app repo's CI.
+First deploy, no bootstrap image: for an app here, commit `apps/<name>/compose.yml`, run `make <name>-env` if it has secrets, push `master`, `git pull` on the VPS, then push the first `:latest` image (`docker login rollhook.<DOMAIN>` with `ROLLHOOK_SECRET`, `docker push`; the app's compose header names what to build) and run `rollhook deploy <image> --wait`. Later deploys come from the app repo's CI.
 
 Hard constraints for RollHook-managed apps (no `ports:`, no `container_name:`,
 graceful SIGTERM, …): `AGENTS.md` → RollHook.

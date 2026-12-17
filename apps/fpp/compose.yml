@@ -22,8 +22,8 @@
 #   2. make fpp-cert-sync           (extracts that wildcard cert into apps/fpp/certs/)
 #   3. make fpp-up                  (MariaDB starts, refuses to start without certs)
 #   4. make fpp-mariadb-setup       (provisions fpp user + grants)
-#   5. Manual one-shot: docker login rollhook.jkrumm.com, build+push initial
-#      fpp-server / fpp-analytics images so the host has something to start.
+#   5. Manual one-shot: docker login rollhook.jkrumm.com, build+push :latest of
+#      fpp-server, fpp-analytics and fpp-analytics-updater (the same fpp-analytics image under its own name: RollHook matches containers by bare image name) so the host has something to start.
 #   6. fpp-api: make pg-apply from the mini (role + schema fpp), make fpp-env, then `make fpp-api-up` once
 #      its first image is on the host (`make fpp-up` runs it and skips while there is none).
 
