@@ -11,6 +11,10 @@ deploy:
 hygiene:
   probes:
     - { name: telemetry-lint, target: findings }
+  # Versions this repo deliberately does not take; the reasons sit beside the image tags (compose files).
+  holds:
+    - { name: mariadb, version: "13", reason: "13.x is a rolling non-LTS line and mariadb-upgrade makes a downgrade unsupported; v1 retires at the Postgres cutover. A real bump goes 11.4 -> 11.8 -> 12.3 (apps/fpp/compose.yml)" }
+    - { name: postgres, version: "19", reason: "a major bump is a dump and restore through the gated scripts/restore-pg.sh in a maintenance window (compose.infra.yml)" }
 ship:
   - { via: push }
 signals:
