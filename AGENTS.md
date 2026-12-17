@@ -22,7 +22,7 @@ Read the one that matches the work before you change it:
 
 `ENV=dev` locally, `ENV=prod` on the server, set in `.env` (gitignored). All container operations go through the Makefile, never raw `docker` / `docker compose`: a raw call can miss `op run` and a required secret. Bare `make` prints an ENV-aware help; prod-only and dev-only targets refuse to run with the wrong ENV.
 
-- `make up` / `make down` — dev: compose.dev.yml. Prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy (reverse for down). weatherorb, shutterflow and basalt-ui-marketing are not in it: `make <app>-up`, the RollHook ones after their own bootstrap.
+- `make up` / `make down` — dev: compose.dev.yml. Prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy (reverse for down). weatherorb, shutterflow and basalt-ui-marketing are not in it: `make <app>-up`, the RollHook ones after their first deploy.
 - Targeted restart (prod): `make <stack>-up` / `-down` for networking, infra, monitoring, fpp, weatherorb, imgproxy.
 - Restoring PROD from S3 has no make target by design (it overwrites production): the gated, human-only scripts `scripts/restore-pg.sh` and `apps/fpp/scripts/restore-mariadb.sh`, see `docs/disaster-recovery.md`.
 - Dev seeding from prod (`make pg-sync-schema SCHEMA=<app>`, `make fpp-sync-from-prod`, `make restore-local`) never touches prod. HyperDX, edge-cache, gh-runner, mini-Postgres and telemetry-lint targets: `docs/make-targets.md`.
@@ -101,7 +101,7 @@ make deploy APP=<name>      # on the VPS, ENV=prod
 
 Off the VPS (no `/etc/vps`, e.g. on the mini), `make deploy` / `make verify` / `make rollhook-update` forward there: `ssh vps` → `git pull --ff-only` → `ENV=prod make <target>`, where `.deploy-sha` / `.deploy-apps` live. `make logs` runs its `docker` calls over `ssh vps` with no pull.
 
-`make deploy APP=<name>` runs that app's `<name>-up` target, which recreates it from `apps/<name>/compose.yml` **pinning the currently running image** (one Makefile helper, `PIN_SH` / `pin_all SVC:VAR …`, for every RollHook app), so a config change never rolls an app back to a stale `:latest`. A service with no container yet starts from the bootstrap-seeded `:latest`; a container whose image cannot be read fails the target. `rollhook-marketing` is CI-only: the target prints `deployed by CI on push` and exits 0. `weatherorb` is plain nginx over `apps/weatherorb/site`: the target recreates it.
+`make deploy APP=<name>` runs that app's `<name>-up` target, which recreates it from `apps/<name>/compose.yml` **pinning the currently running image** (one Makefile helper, `PIN_SH` / `pin_all SVC:VAR …`, for every RollHook app), so a config change never rolls an app back to a stale `:latest`. A service with no container yet starts from `:latest`; a container whose image cannot be read fails the target. `rollhook-marketing` is CI-only: the target prints `deployed by CI on push` and exits 0. `weatherorb` is plain nginx over `apps/weatherorb/site`: the target recreates it.
 
 With no `APP`, `make deploy` deploys what changed since the last deployed SHA (`.deploy-sha`, gitignored; the first run seeds `HEAD` and deploys nothing) and records the apps in `.deploy-apps`. The path-to-action map is in `docs/deploy.md`. Bind-mounted config (`traefik/traefik.yml`, `clickstack/*`) needs a recreate, which the map covers; `observability/**` only prints a hint, so run `make hyperdx-apply ENV=prod` yourself.
 

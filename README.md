@@ -8,7 +8,7 @@ Production Docker Compose stack for a VPS (12 vCPU · 24 GB · 180 GB SSD · Ubu
 
 ```bash
 make up              # prod: networking → infra → monitoring → fpp → email-gateway → photo-gallery → imgproxy
-                      # weatherorb, shutterflow, basalt-ui-marketing: `make <app>-up` (the RollHook ones after their own bootstrap)
+                      # weatherorb, shutterflow, basalt-ui-marketing: `make <app>-up` (the RollHook ones after their first deploy)
 make down             # stop everything (reverse order)
 make ps               # container status
 
@@ -264,7 +264,7 @@ it after rotating any referenced secret.
 
 ## Adding an App
 
-Minimal `compose.yml` in the app repo:
+Minimal `apps/<name>/compose.yml` in this repo (RollHook reads it from the VPS checkout):
 
 ```yaml
 networks:
@@ -309,7 +309,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
 ```
 
-Deploy: `op run --env-file=.env.tpl -- docker compose up -d`
+First deploy, no bootstrap image: for an app here, commit `apps/<name>/compose.yml`, run `make <name>-env` if it has secrets, push `master`, `git pull` on the VPS, then push the first image (`docker login rollhook.<DOMAIN>` with `ROLLHOOK_SECRET`, `docker push`) and run `rollhook deploy <image> --wait`. Later deploys come from the app repo's CI.
 
 Hard constraints for RollHook-managed apps (no `ports:`, no `container_name:`,
 graceful SIGTERM, …): `AGENTS.md` → RollHook.

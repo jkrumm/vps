@@ -52,11 +52,11 @@ endif
 #   $(PIN_SH); PINS=$$(pin_all SVC:VAR [SVC:VAR ...]) || exit 1; $(OP_RUN) env $$PINS docker compose ... up -d
 # pin_all prints " VAR=<image of SVC's container>" per pair (stdout, for `env`) and the progress
 # lines on stderr. A service without any container (`docker ps -a`: a stopped one still counts)
-# is a genesis start from the bootstrap-seeded :latest and contributes nothing; a container whose
+# is a genesis start from :latest and contributes nothing; a container whose
 # image cannot be read fails the target (return 1 -> `|| exit 1`).
 PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
 	name=$$(docker ps -a --filter "label=com.docker.compose.service=$$svc" --format '{{.Names}}' | head -1); \
-	if [ -z "$$name" ]; then echo "  no $$svc container exists — genesis start from :latest (bootstrap-seeded)" >&2; return 0; fi; \
+	if [ -z "$$name" ]; then echo "  no $$svc container exists — genesis start from :latest" >&2; return 0; fi; \
 	img=$$(docker inspect --format '{{.Config.Image}}' "$$name" 2>/dev/null || echo ""); \
 	[ -n "$$img" ] || { echo "  ✗ $$svc container '$$name' exists but its image could not be read — inspect it manually" >&2; return 1; }; \
 	echo "  pinning $$svc → $$img" >&2; printf '%s=%s\n' "$$var" "$$img"; }; \
@@ -67,14 +67,14 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
 .PHONY: help require-prod require-dev weatherorb-up weatherorb-down gh-runner-setup gh-runner-remove gh-runner-reapply gh-runner-sync \
         up down networking-up networking-down infra-up infra-down infra-upgrade monitoring-up monitoring-down \
         rollhook-update \
-        fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-bootstrap-images fpp-env \
+        fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-env \
         fpp-backup fpp-mariadb-upgrade fpp-shell fpp-restore-local fpp-sync-from-prod fpp-beta-refresh \
-        email-gateway-up email-gateway-down email-gateway-env email-gateway-bootstrap-image \
+        email-gateway-up email-gateway-down email-gateway-env \
         photo-gallery-up photo-gallery-down \
         imgproxy-up imgproxy-down \
         edge-cache-status edge-cache-apply \
-        basalt-ui-marketing-up basalt-ui-marketing-down basalt-ui-marketing-bootstrap-image \
-        shutterflow-up shutterflow-down shutterflow-env shutterflow-bootstrap-image shutterflow-key-broker-image shutterflow-key-broker-deploy \
+        basalt-ui-marketing-up basalt-ui-marketing-down \
+        shutterflow-up shutterflow-down shutterflow-env shutterflow-key-broker-image shutterflow-key-broker-deploy \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade clickstack-snapshot clickstack-rehearse-restore host-agent-recreate \
         check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
@@ -205,7 +205,7 @@ fpp-up: require-prod
 	done
 	@$(MAKE) --no-print-directory fpp-api-up
 ## fpp-api (the v9 beta host) — pins the running image like the three above. Its first image comes
-## from the free-planning-poker repo, not from fpp-bootstrap-images: with no container and no image
+## from the free-planning-poker repo: with no container and no image
 ## on the host the target says so and exits 0, so `make fpp-up` and `make deploy APP=fpp` do not
 ## fail before that image exists. Re-run it once the image is there (a container then keeps RollHook
 ## able to authorize that repo's deploys).
@@ -220,10 +220,6 @@ fpp-mariadb-setup: require-prod
 	$(OP_RUN) ./apps/fpp/scripts/setup-mariadb.sh
 fpp-cert-sync: require-prod
 	$(OP_RUN) ./apps/fpp/scripts/cert-sync.sh
-## One-shot bootstrap — pushes :initial fpp-server/fpp-analytics images to rollhook.jkrumm.com
-## so RollHook has running containers to authorize OIDC deploys against. Re-runnable.
-fpp-bootstrap-images: require-prod
-	$(OP_RUN) ./apps/fpp/scripts/bootstrap-images.sh
 ## Materialize apps/fpp/.env from apps/fpp/.env.tpl (via `op inject`). Required so
 ## RollHook's `docker compose up --scale` — which doesn't go through `op run` —
 ## can resolve ${VAR} interpolations in apps/fpp/compose.yml. Re-run after secret
@@ -278,11 +274,6 @@ email-gateway-up: require-prod
 	@$(PIN_SH); PINS=$$(pin_all email-gateway:IMAGE_TAG) || exit 1; \
 	$(OP_RUN) env $$PINS docker compose -f apps/email-gateway/compose.yml up -d
 email-gateway-down: require-prod ; $(OP_RUN) docker compose -f apps/email-gateway/compose.yml down
-## One-shot bootstrap — clone email-gateway repo, build, and push :initial to
-## rollhook.jkrumm.com so RollHook has a running container to authorize OIDC
-## deploys against. Re-runnable.
-email-gateway-bootstrap-image: require-prod
-	$(OP_RUN) ./apps/email-gateway/scripts/bootstrap-image.sh
 ## Materialize apps/email-gateway/.env from .env.tpl (via `op inject`). Required so
 ## RollHook's `docker compose up --scale` — which doesn't go through `op run` —
 ## can resolve ${VAR} interpolations in apps/email-gateway/compose.yml. Re-run
@@ -295,7 +286,7 @@ email-gateway-env: require-prod
 ## shutterflow stack (share server + signed imgproxy CDN, RollHook-managed) — apps/shutterflow/compose.yml
 ## shutterflow.app + cdn.shutterflow.app via the Cloudflare tunnel. RollHook deploys on push to
 ## jkrumm/shutterflow:master. shutterflow-up pins the running share image (never rolls back to a
-## stale :latest); genesis start uses the bootstrap-seeded :latest. The running key broker image is
+## stale :latest); genesis start uses :latest. The running key broker image is
 ## pinned too; without a broker container `up` leaves its profile off, and shutterflow-key-broker-deploy
 ## creates it. The lock keeps that deploy from swapping it between pin and `up`.
 SHUTTERFLOW_LOCK := /tmp/shutterflow-deploy.lock
@@ -325,13 +316,8 @@ shutterflow-env: require-prod
 	  mv -f apps/shutterflow/key-broker.tmp.env apps/shutterflow/key-broker.env || { rm -f apps/shutterflow/key-broker.tmp.env; exit 1; }
 	@echo "Wrote apps/shutterflow/key-broker.env (0640 owner:$(ROLLHOOK_GID), gitignored)"
 
-## One-shot bootstrap — build + push :initial from a shipped source tree (the repo is private;
-## see apps/shutterflow/scripts/bootstrap-image.sh for the one-line `git archive | ssh` step).
-shutterflow-bootstrap-image: require-prod
-	$(OP_RUN) ./apps/shutterflow/scripts/bootstrap-image.sh
-
 ## Build + push the key broker image (shutterflow 0040) from a shipped source tree — the same
-## `git archive | ssh` step as shutterflow-bootstrap-image, TAG = the shipped commit's sha. Builds only;
+## `git archive | ssh` step in key-broker-image.sh's header, TAG = the shipped commit's sha. Builds only;
 ## shutterflow-key-broker-deploy builds and deploys.
 shutterflow-key-broker-image: require-prod
 	@[ -n "$(TAG)" ] || { echo "  ✗ TAG=<shutterflow commit sha> required"; exit 1; }
@@ -404,12 +390,6 @@ basalt-ui-marketing-up:   require-prod
 	@$(PIN_SH); PINS=$$(pin_all basalt-ui-marketing:IMAGE_TAG) || exit 1; \
 	$(OP_RUN) env $$PINS docker compose -f apps/basalt-ui-marketing/compose.yml up -d
 basalt-ui-marketing-down: require-prod ; $(OP_RUN) docker compose -f apps/basalt-ui-marketing/compose.yml down
-## One-shot bootstrap — clone basalt-ui, build apps/marketing, and push :initial to
-## rollhook.jkrumm.com so RollHook has a running container to authorize OIDC
-## deploys against. Re-runnable.
-basalt-ui-marketing-bootstrap-image: require-prod
-	$(OP_RUN) ./apps/basalt-ui-marketing/scripts/bootstrap-image.sh
-
 ## The VPS's Postgres is declared in config/postgres/cluster.yaml and converged by the dotfiles
 ## tool over an ssh forward, so these run on the mini or the MacBook (not on the VPS) in either ENV.
 ## The mini's own Postgres is dotfiles' declaration (`make -C ~/SourceRoot/dotfiles pg-apply`).

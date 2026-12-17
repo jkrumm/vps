@@ -18,7 +18,7 @@
 # Bootstrap order on a fresh server:
 #   1. make pg-apply (from the mini)          (creates the shutterflow role + schema)
 #   2. make shutterflow-env                   (materializes apps/shutterflow/.env)
-#   3. make shutterflow-bootstrap-image       (seeds rollhook.jkrumm.com/shutterflow-share)
+#   3. docker login rollhook.jkrumm.com; docker push a first shutterflow-share image (seeds rollhook.jkrumm.com/shutterflow-share)
 #   4. make shutterflow-up                    (genesis start; migrations run on boot)
 #   5. make shutterflow-key-broker-deploy TAG=<sha> SRC_DIR=<shipped shutterflow tree>
 #                                             (builds and creates the key broker; step 4 leaves it out)

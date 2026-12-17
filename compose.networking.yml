@@ -185,6 +185,8 @@ services:
       ROLLHOOK_SECRET: ${ROLLHOOK_SECRET}
       ROLLHOOK_URL: https://rollhook.jkrumm.com
       PORT: "7700"
+      # RollHook reads an app's compose.yml from this mount for its first deploy: no bootstrap image.
+      ROLLHOOK_APPS_DIR: /home/jkrumm/vps/apps
       DOCKER_HOST: tcp://socket-proxy-rollhook:2375
       # Deploy notifications — native ntfy message on the topic `updates` (same
       # topic as Watchtower). ROLLHOOK_URL above is the click-through target.
