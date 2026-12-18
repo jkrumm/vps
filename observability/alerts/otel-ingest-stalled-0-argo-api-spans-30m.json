@@ -12,6 +12,7 @@
   "name": "OTel ingest stalled \u2014 0 argo-api spans (30m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

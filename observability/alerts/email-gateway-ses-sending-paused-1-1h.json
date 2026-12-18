@@ -12,6 +12,7 @@
   "name": "email-gateway SES sending paused >= 1 (1h)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "email-gateway"

@@ -12,6 +12,7 @@
   "name": "Infra memory >= 90% (15m)",
   "note": null,
   "numConsecutiveWindows": 3,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

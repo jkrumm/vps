@@ -12,6 +12,7 @@
   "name": "shutterflow master serving tripped >= 1 (5m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "shutterflow"

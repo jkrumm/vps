@@ -12,6 +12,7 @@
   "name": "email-gateway send failed >= 1 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "email-gateway"

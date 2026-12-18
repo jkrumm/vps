@@ -12,6 +12,7 @@
   "name": "homelab host silent < 1 sample (10m)",
   "note": null,
   "numConsecutiveWindows": 2,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

@@ -12,6 +12,7 @@
   "name": "shutterflow imgproxy 5xx >= 3 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "shutterflow"

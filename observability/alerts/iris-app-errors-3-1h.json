@@ -12,6 +12,7 @@
   "name": "iris app errors >= 3 (1h)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "iris"

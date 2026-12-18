@@ -12,6 +12,7 @@
   "name": "fpp-room browser errors >= 20 (1h)",
   "note": "fpp-room (v9 browser) sent 20 or more error logs in an hour. Same threshold and window as the v1 browser alert.",
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "fpp"

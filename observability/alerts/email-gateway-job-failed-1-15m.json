@@ -12,6 +12,7 @@
   "name": "email-gateway job failed >= 1 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "email-gateway"

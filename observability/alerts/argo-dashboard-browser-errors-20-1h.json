@@ -12,6 +12,7 @@
   "name": "argo-dashboard browser errors >= 20 (1h)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "argo"

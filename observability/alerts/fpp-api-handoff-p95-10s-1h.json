@@ -12,6 +12,7 @@
   "name": "fpp-api handoff p95 > 10s (1h)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "fpp"

@@ -12,6 +12,7 @@
   "name": "collector refused spans >= 1 (15m)",
   "note": "The ClickStack collector refused spans at its receiver (otelcol_receiver_refused_spans), for example from the memory limiter: that data is lost.",
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

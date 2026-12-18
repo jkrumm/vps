@@ -12,6 +12,7 @@
   "name": "shutterflow email-otp mail send failed >= 1 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "shutterflow"

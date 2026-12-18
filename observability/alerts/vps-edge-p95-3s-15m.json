@@ -12,6 +12,7 @@
   "name": "VPS edge p95 > 3s (15m)",
   "note": null,
   "numConsecutiveWindows": 2,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

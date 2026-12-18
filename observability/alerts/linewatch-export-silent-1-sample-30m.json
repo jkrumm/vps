@@ -12,6 +12,7 @@
   "name": "linewatch export silent < 1 sample (30m)",
   "note": "linewatch-app sent no line.probe.sent sample for 30 minutes: its export is broken or it is down, and the Argo Line page is going stale.",
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

@@ -12,6 +12,7 @@
   "name": "fpp-api command p99 > 250ms (15m)",
   "note": null,
   "numConsecutiveWindows": 2,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "fpp"

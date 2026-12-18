@@ -12,6 +12,7 @@
   "name": "VPS edge 5xx rate > 5% (5m)",
   "note": null,
   "numConsecutiveWindows": 2,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

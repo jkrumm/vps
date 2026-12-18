@@ -12,6 +12,7 @@
   "name": "Infra container restarts >= 1 (15m)",
   "note": null,
   "numConsecutiveWindows": 1,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

@@ -12,6 +12,7 @@
   "name": "fpp-api abnormal closes >= 5 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "fpp"

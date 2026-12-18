@@ -12,6 +12,7 @@
   "name": "argo-api p95 > 3s (15m)",
   "note": "argo-api server spans without headless Chrome: the p95 over 15 minutes is above 3 s. The 10 s alert stays for stalls; this one sees a regression.",
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "argo"

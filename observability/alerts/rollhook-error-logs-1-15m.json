@@ -12,6 +12,7 @@
   "name": "rollhook error logs >= 1 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "rollhook"

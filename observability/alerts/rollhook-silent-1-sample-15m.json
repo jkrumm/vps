@@ -12,6 +12,7 @@
   "name": "rollhook silent < 1 sample (15m)",
   "note": null,
   "numConsecutiveWindows": 3,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "rollhook"

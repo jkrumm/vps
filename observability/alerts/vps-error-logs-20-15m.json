@@ -12,6 +12,7 @@
   "name": "VPS error logs >= 20 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"

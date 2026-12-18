@@ -12,6 +12,7 @@
   "name": "shutterflow master serving unreachable >= 1 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "shutterflow"

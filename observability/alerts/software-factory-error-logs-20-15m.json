@@ -12,6 +12,7 @@
   "name": "software-factory error logs >= 20 (15m)",
   "note": null,
   "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "software-factory"
