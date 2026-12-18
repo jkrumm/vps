@@ -80,8 +80,10 @@ Verify UFW on the server: `make firewall`
 ```bash
 make networking-up        # issues *.${DOMAIN} cert via DNS-01
 make fpp-cert-sync        # extracts wildcard cert for MariaDB TLS
-make up                   # full stack (networking → infra → monitoring → fpp)
-# from the mini: make pg-apply (Postgres roles, schemas, grants)
+make infra-up             # Postgres must be up before pg-apply
+# from the mini: make pg-apply (Postgres roles, schemas, grants), then make pg-restart on the server
+make monitoring-up        # Umami needs its Postgres role and schema from pg-apply
+make up                   # idempotent re-run: full stack (networking → infra → monitoring → fpp → …)
 make fpp-mariadb-setup    # provision MariaDB fpp user + grants
 ```
 
