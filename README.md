@@ -128,7 +128,7 @@ RollHook-managed images are named `rollhook.jkrumm.com/<name>`: a `docker push` 
 One-time bring-up: `scripts/setup.sh` (user, SSH hardening, UFW, Docker,
 networks, cron) → Tailscale (`--ssh`, note the IP, never rebind sshd to it) →
 1Password CLI service-account token → verify secrets (below) → `make
-networking-up` → `make fpp-cert-sync` → `make up` → `make pg-apply` (from the mini) →
+networking-up` → `make fpp-cert-sync` → `make infra-up` → `make pg-apply` (from the mini), then `make pg-restart` → `make monitoring-up` → `make up` →
 `make fpp-mariadb-setup` → Cloudflare tunnel ingress + DNS via the
 `/cloudflare` skill. Full narrated walkthrough, one step at a time, with the
 reasoning behind each: [docs/provisioning.md](docs/provisioning.md).
