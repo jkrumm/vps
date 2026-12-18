@@ -402,7 +402,7 @@
               "output": "duration"
             },
             "valueExpression": "Duration",
-            "where": "ServiceName = 'argo-api' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "where": "ServiceName = 'argo-api' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND SpanName != 'POST /training/coach/messages' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
             "whereLanguage": "sql"
           }
         ],
@@ -410,7 +410,7 @@
       },
       "containerId": "health",
       "h": 3,
-      "id": "9287f7628e572cd432f1b906",
+      "id": "6b24af1fce49624e64dd6aa7",
       "name": "p95 latency without headless Chrome (15m)",
       "w": 6,
       "x": 6,
