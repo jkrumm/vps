@@ -14,10 +14,10 @@ networks:
 
 services:
   rollhook-marketing:
-    # Built and pushed by rollhook's release workflow to ghcr.io, not to the
-    # private Zot registry the other apps use — the default must match what
-    # RollHook actually pulls, or a bare `compose up` resolves a name that
-    # does not exist.
+    # Built and pushed by rollhook's release workflow to ghcr.io. The other
+    # apps are pushed to RollHook, which loads them into the host's Docker.
+    # The default must match what RollHook actually pulls, or a bare
+    # `compose up` resolves a name that does not exist.
     image: ${IMAGE_TAG:-ghcr.io/jkrumm/rollhook-marketing:latest}
     restart: unless-stopped
     security_opt:

@@ -299,13 +299,13 @@ else
 fi
 
 # =============================================================================
-# 9. Private registry login (rollhook.jkrumm.com — RollHook's built-in Zot)
+# 9. Private registry login (rollhook.jkrumm.com — RollHook's built-in registry)
 # Stores credentials in ~/.docker/config.json — Docker Compose picks them up
 # automatically when pulling images from rollhook.jkrumm.com.
-# The registry password IS ROLLHOOK_SECRET: RollHook derives Zot's credential
-# from it directly (registry.ZotPassword() is the identity function) and writes
-# the bcrypt hash to .htpasswd on every start. The username is the hardcoded
-# internal ZotUser, "rollhook". There is no separate registry secret.
+# The registry password IS ROLLHOOK_SECRET: RollHook derives the registry
+# credential from it directly and writes the bcrypt hash to .htpasswd on every
+# start. The username is the hardcoded internal user, "rollhook". There is no
+# separate registry secret.
 # Requires: OP_SERVICE_ACCOUNT_TOKEN set with access to the vps vault.
 # =============================================================================
 if op read "op://vps/rollhook/SECRET" &>/dev/null; then
