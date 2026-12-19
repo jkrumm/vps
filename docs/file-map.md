@@ -9,6 +9,7 @@ apps/weatherorb/compose.yml        weatherorb-site — nginx:alpine serving `sit
 apps/weatherorb/site/index.html   the page: the name and "WeatherOrb is being rebuilt."
 apps/rollhook-marketing/compose.yml  rollhook.com marketing site — managed by RollHook
 apps/basalt-ui-marketing/compose.yml  basalt-ui.com marketing site (Astro docs) — managed by RollHook
+apps/basalt-ui-draw/compose.yml  basalt-ui-draw: the hosted Draw API, Postgres schema `basalt_ui_draw` and bucket prefix `draw/prod/`, own `.env` (`make basalt-ui-draw-env`). RollHook-managed.
 apps/email-gateway/compose.yml  email-gateway (Bun + Resend) — sends FPP contact-form + daily-analytics + SY Serendipity charter-request emails. RollHook-managed.
 apps/imgproxy/compose.yml     imgproxy — image CDN (resize/convert) over a private B2 bucket, served at img.DOMAIN
 apps/shutterflow/compose.yml  shutterflow-share (shutterflow.app) + signed shutterflow-imgproxy (cdn.shutterflow.app) — RollHook-managed; source repo is private, first image pushed by hand from the source (see its compose header). Plus the `/releases` update-feed mount (`RELEASES_DIR`) on shutterflow-share, and shutterflow-key-broker (internal only, own env file key-broker.env, deployed stop-then-start by `make shutterflow-key-broker-deploy TAG=<sha> SRC_DIR=<dir>` via apps/shutterflow/scripts/key-broker-deploy.sh; behind the `key-broker` compose profile, so RollHook's share rollout never touches it; `make shutterflow-up` keeps the running image and skips a broker that has no container)
@@ -32,6 +33,7 @@ scripts/pg-ro-grants.sql      SELECT for the <schema>_ro roles on existing table
 scripts/pg-fresh-build.sh     Scratch cluster from that declaration + newest dump must plan in sync (make pg-fresh-build, mini)
 scripts/backup-pg.sh          pg_dump → S3 (verified before the Kuma push ping)
 scripts/backup-email-gateway.sh  SQLite `.backup` snapshots of email-gateway.sqlite + mail.sqlite → tar.gz → S3 `backups/vps/email-gateway/`; optional Kuma push via `EMAIL_GATEWAY_BACKUP_KUMA_PUSH_URL` (not yet in any template)
+scripts/backup-draw-objects.sh   Server-side copy of `draw/prod/` into `backups/vps/draw-objects/` (same bucket), fails when the copy holds fewer keys than the source
 scripts/health-pg.sh          SELECT 1 → Uptime Kuma push ping (per-minute liveness)
 scripts/db-counts.sh          Exact per-table COUNT(*) (Postgres + MariaDB) — read-only, diff-friendly verification (make db-counts)
 scripts/setup-gh-runner.sh    Idempotent per-repo Actions runner for private repos — gh-runner user, rootless Docker, headless Chromium + WebKit libraries, systemd unit (make gh-runner-setup / gh-runner-remove REPO=…, docs/gh-runner.md)
@@ -72,6 +74,7 @@ cron/pg-health                Postgres liveness heartbeat, every minute — sour
 cron/pg-health.env.tpl        op template for the seeded pg-health cron env (materialized via make cron-env-seed)
 cron/fpp-mariadb-backup       MariaDB backup, daily 03:30
 cron/email-gateway-backup     email-gateway SQLite backup, daily 03:45
+cron/draw-objects-backup      Draw object copy, daily 03:50
 cron/fpp-cert-sync            MariaDB TLS cert sync, every 6h
 cron/docker-prune             Daily prune: 04:30 prod daemon (images >48h unused except RollHook's, build cache capped 3 GB, never volumes), 04:35 gh-runner rootless daemon (images, volumes, cache capped 3 GB — `--filter until=` matches nothing on this engine), 04:40 scripts/gh-runner-clean.sh, 04:45 scripts/exp-sweep.sh, 05:00 scripts/disk_budget.py; every 15 min scripts/disk-pressure.sh (acts only at >=82 %) (make prune-cron-install; budget table: docs/disk.md)
 cron/disk-watch               Root-disk alert every 15 min: ntfy `alerts` at >= 80 % of bytes or inodes (scripts/disk-watch.sh, env seeded from cron/disk-watch.env.tpl)

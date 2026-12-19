@@ -7,7 +7,9 @@ jkrumm/
 ├── backups/vps/
 │   ├── postgres/       ← backup-pg.sh (daily cron 03:00, 14-day retention)
 │   ├── mariadb/        ← apps/fpp/scripts/backup-mariadb.sh (daily cron 03:30)
-│   └── email-gateway/  ← scripts/backup-email-gateway.sh (daily cron 03:45, SQLite snapshots)
+│   ├── email-gateway/  ← scripts/backup-email-gateway.sh (daily cron 03:45, SQLite snapshots)
+│   └── draw-objects/   ← scripts/backup-draw-objects.sh (daily cron 03:50, copy of draw/prod/)
+├── draw/prod/          ← scenes and share snapshots of basalt-ui-draw, key locked to this name prefix
 ├── img/                ← imgproxy origin — read-only, name-prefix-locked B2 key (docs/image-cdn.md)
 └── weatherorb/
     └── orb-capture-2026-12/  ← one-off archive of the retired ~/orb-capture: a .tar.zst per top-level entry, a sha256 manifest
@@ -17,6 +19,10 @@ jkrumm/
 archive stays until someone deletes it. To restore one
 entry, from a shell holding the `AWS_*` variables:
 `aws s3 cp s3://<bucket>/weatherorb/orb-capture-2026-12/<entry>.tar.zst - --endpoint-url <endpoint> | zstd -d | tar -x -C <dir>`.
+
+The `draw-objects/` copy lives in the same bucket as its source: it protects against an application bug or a
+delete by the app's key, **not** against the loss of the bucket. The 14-day lifecycle rule on `backups/vps/`
+expires the copies and the next run copies every object that is still in the source again.
 
 **Not backed up** (know the gap before a rebuild):
 

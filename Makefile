@@ -70,6 +70,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-env \
         fpp-backup fpp-mariadb-upgrade fpp-shell fpp-restore-local fpp-sync-from-prod fpp-beta-refresh \
         email-gateway-up email-gateway-down email-gateway-env \
+        basalt-ui-draw-up basalt-ui-draw-down basalt-ui-draw-env \
         photo-gallery-up photo-gallery-down \
         imgproxy-up imgproxy-down \
         edge-cache-status edge-cache-apply \
@@ -282,6 +283,26 @@ email-gateway-env: require-prod
 	op --account tkrumm inject -i apps/email-gateway/.env.tpl -o apps/email-gateway/.env -f
 	sudo chgrp $(ROLLHOOK_GID) apps/email-gateway/.env && chmod 640 apps/email-gateway/.env
 	@echo "Wrote apps/email-gateway/.env (0640 owner:$(ROLLHOOK_GID), gitignored)"
+
+## basalt-ui-draw stack (the hosted Draw API, RollHook-managed) — apps/basalt-ui-draw/compose.yml
+## Pinned like email-gateway-up. With no container and no image of it on the host there is nothing to
+## start: RollHook's first deploy (push to jkrumm/basalt-ui-draw) creates the container.
+basalt-ui-draw-up: require-prod
+	@$(PIN_SH); PINS=$$(pin_all basalt-ui-draw:IMAGE_TAG) || exit 1; \
+	if [ -z "$$(echo $$PINS)" ] && [ -z "$$(docker image ls -q --filter 'reference=*/basalt-ui-draw:latest')" ]; then \
+	  echo "  · basalt-ui-draw: no image yet, RollHook's first deploy starts it"; \
+	else $(OP_RUN) env $$PINS docker compose -f apps/basalt-ui-draw/compose.yml --env-file apps/basalt-ui-draw/.env up -d; fi
+basalt-ui-draw-down: require-prod ; $(OP_RUN) docker compose -f apps/basalt-ui-draw/compose.yml --env-file apps/basalt-ui-draw/.env down
+## Materialize apps/basalt-ui-draw/.env from .env.tpl (via `op inject`) plus the `proxy` network
+## CIDR as BASALT_UI_DRAW_TRUSTED_PROXIES. 0640 owner:ROLLHOOK_GID, gitignored. Re-run after rotating
+## any secret.
+basalt-ui-draw-env: require-prod
+	op --account tkrumm inject -i apps/basalt-ui-draw/.env.tpl -o apps/basalt-ui-draw/.env -f
+	@CIDR=$$(docker network inspect proxy --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'); \
+	[ -n "$$CIDR" ] || { echo "  ✗ could not read the proxy network subnet"; exit 1; }; \
+	echo "BASALT_UI_DRAW_TRUSTED_PROXIES=$$CIDR" >> apps/basalt-ui-draw/.env
+	sudo chgrp $(ROLLHOOK_GID) apps/basalt-ui-draw/.env && chmod 640 apps/basalt-ui-draw/.env
+	@echo "Wrote apps/basalt-ui-draw/.env (0640 owner:$(ROLLHOOK_GID), gitignored)"
 
 ## shutterflow stack (share server + signed imgproxy CDN, RollHook-managed) — apps/shutterflow/compose.yml
 ## shutterflow.app + cdn.shutterflow.app via the Cloudflare tunnel. RollHook deploys on push to
@@ -692,7 +713,7 @@ prune-cron-install: require-prod
 # Faces: AGENTS.md → Validate / Deploy / Verify & Monitor / Gotchas.
 
 # Known apps — the app directories under apps/. Both error paths list these.
-KNOWN_APPS := basalt-ui-marketing email-gateway fpp imgproxy photo-gallery rollhook-marketing shutterflow weatherorb
+KNOWN_APPS := basalt-ui-draw basalt-ui-marketing email-gateway fpp imgproxy photo-gallery rollhook-marketing shutterflow weatherorb
 
 # Files changed since the last recorded deploy → the targets `make deploy` (no
 # APP) applies. `apps/<name>/**` maps to that app; the shared stacks map to their
@@ -710,6 +731,7 @@ DEPLOY_AFFECTED = $(shell old=$$(cat .deploy-sha 2>/dev/null) || exit 0; [ -n "$
 # app → primary compose service(s). RollHook-managed apps have no
 # container_name (the name is dynamic), so verify/logs resolve the running
 # container by this service label instead of a hard-coded name.
+APP_SERVICE_basalt-ui-draw      := basalt-ui-draw
 APP_SERVICE_basalt-ui-marketing := basalt-ui-marketing
 APP_SERVICE_email-gateway       := email-gateway
 APP_SERVICE_fpp                 := fpp-server fpp-analytics
@@ -721,6 +743,9 @@ APP_SERVICE_photo-gallery       := photo-gallery
 APP_SERVICE_rollhook-marketing  := rollhook-marketing
 APP_SERVICE_shutterflow         := shutterflow-share
 APP_SERVICE_weatherorb          := weatherorb-site
+# Apps whose first image does not exist yet: verify passes them while the host has neither a
+# container nor an image of the service. Drop an app once RollHook has deployed it.
+FIRST_DEPLOY_PENDING := basalt-ui-draw
 
 # PyYAML for the compose lint: the system python3 when it has it (CI installs it), else uv's.
 # No docker call anywhere in `check` — a check runs on the native toolchain (dotfiles rules/run-on-mini.md).
@@ -798,6 +823,7 @@ findings:
 # push (CI), never here.
 #
 # Per-app mapping — decided from the Makefile + the RollHook section:
+#   basalt-ui-draw → basalt-ui-draw-up ·
 #   basalt-ui-marketing → basalt-ui-marketing-up · email-gateway → email-gateway-up ·
 #   fpp → fpp-up · imgproxy → imgproxy-up ·
 #   photo-gallery → photo-gallery-up ·
@@ -924,6 +950,9 @@ else
 	else \
 		for s in $(APP_SERVICE_$(APP)); do \
 			id=$$(docker ps -q --filter label=com.docker.compose.service=$$s | head -1); \
+			if [ -z "$$id" ] && [ -n "$(filter $(APP),$(FIRST_DEPLOY_PENDING))" ] && [ -z "$$(docker image ls -q --filter "reference=*/$$s")" ]; then \
+			  echo "  · $$s: no image yet (awaiting RollHook's first deploy, skipped)"; continue; \
+			fi; \
 			[ -n "$$id" ] || { echo "✗ $(APP): no running container for service $$s"; exit 1; }; \
 			st=$$(docker inspect -f '{{.State.Health.Status}}' $$id); \
 			[ "$$st" = "healthy" ] || { echo "✗ $(APP): $$s is $$st"; exit 1; }; \

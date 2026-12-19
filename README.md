@@ -104,6 +104,7 @@ RollHook-managed images are named `rollhook.jkrumm.com/<name>`: a `docker push` 
 | shutterflow-imgproxy | ghcr.io/imgproxy/imgproxy:v4.0.20 | Shutterflow's **signed** derivative CDN at `cdn.shutterflow.app` over `shutterflow/prod/derivatives/` | **manual only** (exact pin, Watchtower off) |
 | weatherorb-site | nginx:alpine | The one static page at weatherorb.com (`apps/weatherorb/site`) | auto |
 | email-gateway | `.../email-gateway` | Bun + Resend — FPP contact-form + analytics + SY Serendipity charter-request emails | RollHook |
+| basalt-ui-draw | `.../basalt-ui-draw` | Hosted Draw API behind the draw.basalt-ui.com Worker — Postgres schema `basalt_ui_draw`, scenes under `draw/prod/` | RollHook |
 | basalt-ui-marketing | `.../basalt-ui-marketing` | basalt-ui.com marketing/docs site (Astro) | RollHook |
 | rollhook-marketing | `ghcr.io/jkrumm/rollhook-marketing` | rollhook.com marketing site | RollHook |
 | fpp-server, fpp-analytics, fpp-analytics-updater | `.../fpp-*` | Free Planning Poker backend + analytics — see FPP MariaDB exception | RollHook |
@@ -223,6 +224,24 @@ keys are name-prefix-restricted to `shutterflow/prod/derivatives/` — they cann
 | `SHUTTERFLOW_B2_BUCKET` / `_ENDPOINT` / `_REGION` | | Reused from `op://common/backblaze-s3/*` |
 | `SHUTTERFLOW_TRUSTED_PROXIES` | `<cidr>` | Not a secret — `make shutterflow-env` reads the `proxy` network subnet from docker |
 
+**basalt-ui-draw**
+
+All in `op://vps/basalt-ui-draw/*` via `apps/basalt-ui-draw/.env.tpl` (`make basalt-ui-draw-env`); only
+`BASALT_UI_DRAW_DB_PASSWORD` is also in the root `.env.tpl`. Fields of the item:
+
+| Field | Value | How to get |
+|-|-|-|
+| `DB_PASSWORD` | `<secret>` | `secrets-run put <ref> --generate --length 48` |
+| `BETTER_AUTH_SECRET` | `<secret>` | generated, as above |
+| `EDGE_SECRET` | `<secret>` | generated, as above — the Worker sends it to the origin |
+| `ORIGIN_HOST` | `draw-api.<your-domain>` | the API's origin hostname |
+| `SIGNUP_ALLOWLIST` | `<github-logins>` | GitHub logins allowed to sign up |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | `<secret>` | GitHub OAuth app, callback `https://draw.basalt-ui.com/api/auth/callback/github` |
+| `B2_KEY_ID` / `B2_APP_KEY` | `<key-id>` / `<secret>` | `b2 key create --bucket <bucket> --name-prefix draw/prod/ basalt-ui-draw-prod listBuckets,listFiles,readFiles,writeFiles,deleteFiles` |
+| `B2_BUCKET` / `B2_ENDPOINT` / `B2_REGION` | | Reused from `op://common/backblaze-s3/*` |
+
+`BASALT_UI_DRAW_TRUSTED_PROXIES` is not a secret: `make basalt-ui-draw-env` reads the `proxy` network subnet from docker.
+
 **Backups (S3-compatible object storage)**
 
 | Variable | Value | How to get |
@@ -318,13 +337,14 @@ graceful SIGTERM, …): `AGENTS.md` → RollHook.
 
 ## Backups
 
-Three daily backups, all stream to the same `jkrumm` B2 bucket under `backups/vps/`. Retention (14-day hide → delete) enforced by a single B2 lifecycle rule on the `backups/vps/` prefix — append-only key, no client-side pruning.
+Four daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. Retention (14-day hide → delete) enforced by a single B2 lifecycle rule on the `backups/vps/` prefix — append-only key, no client-side pruning.
 
 | Cron | Time | Script | S3 path | Kuma var |
 |-|-|-|-|-|
 | `/etc/cron.d/pg-backup` | 03:00 | `scripts/backup-pg.sh` | `backups/vps/postgres/` | `UPTIME_KUMA_PUSH_URL` |
 | `/etc/cron.d/fpp-mariadb-backup` | 03:30 | `apps/fpp/scripts/backup-mariadb.sh` | `backups/vps/mariadb/` | `UPTIME_KUMA_FPP_BACKUP_PUSH_URL` |
 | `/etc/cron.d/email-gateway-backup` | 03:45 | `scripts/backup-email-gateway.sh` (SQLite `.backup` of `email-gateway.sqlite` + `mail.sqlite`) | `backups/vps/email-gateway/` | `EMAIL_GATEWAY_BACKUP_KUMA_PUSH_URL` (optional, not yet in a template) |
+| `/etc/cron.d/draw-objects-backup` | 03:50 | `scripts/backup-draw-objects.sh` (server-side copy of `draw/prod/`, same bucket) | `backups/vps/draw-objects/` | — |
 | `/etc/cron.d/pg-health` | every minute | `scripts/health-pg.sh` | n/a (liveness) | `UPTIME_KUMA_POSTGRES_PUSH_URL` |
 | `/etc/cron.d/docker-prune` | daily 04:30 / 04:35 / 04:40 / 04:45 / 05:00, plus every 15 min | `scripts/prune-images.sh --older-than 48` (unused images, RollHook's kept) + `builder prune -af --max-used-space 3GB` (prod, never volumes); the runners' daemon pruned with a 3 GB cache cap; `scripts/gh-runner-clean.sh`; `scripts/exp-sweep.sh`; `scripts/disk_budget.py`; `scripts/disk-pressure.sh` (acts only at ≥ 82 % disk use) — budget table in `docs/disk.md` | n/a (hygiene) | — |
 | `/etc/cron.d/disk-watch` | every 15 min | `scripts/disk-watch.sh` — ntfy `alerts` at >= 80 % of `/` bytes or inodes (env `/etc/vps/disk-watch.env`, `make cron-env-seed`) | n/a (alert) | — |

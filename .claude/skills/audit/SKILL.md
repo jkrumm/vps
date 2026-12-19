@@ -137,7 +137,7 @@ ssh vps "cd ~/vps && op run --env-file=.env.tpl -- bash -c '
 If a backup looks stale, also check cron logs:
 
 ```bash
-ssh vps "grep -E 'pg-backup|fpp-mariadb-backup|email-gateway-backup|fpp-cert-sync' /var/log/syslog 2>/dev/null | tail -10 || journalctl -u cron -n 20 --no-pager"
+ssh vps "grep -E 'pg-backup|fpp-mariadb-backup|email-gateway-backup|draw-objects-backup|fpp-cert-sync' /var/log/syslog 2>/dev/null | tail -10 || journalctl -u cron -n 20 --no-pager"
 ```
 
 ### Phase 7: Pending Updates

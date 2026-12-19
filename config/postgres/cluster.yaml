@@ -35,6 +35,7 @@ server:
 roles:
   umami: { password: op://vps/umami/DB_PASSWORD }
   basalt_ui_playground: { password: op://vps/basalt-ui-playground/DB_PASSWORD }
+  basalt_ui_draw: { password: op://vps/basalt-ui-draw/DB_PASSWORD }
   # Retired: Argo runs on the mini. Kept with its schema until the owner decides on the drop (docs/retired-argo.md).
   argo: { password: op://vps/argo/DB_PASSWORD }
   shutterflow: { password: op://vps/shutterflow/DB_PASSWORD }
@@ -43,6 +44,7 @@ roles:
   # Read-only on one schema each. No consumer yet, so no password: a consumer brings its ref.
   umami_ro: { connection_limit: 5, password: none }
   basalt_ui_playground_ro: { connection_limit: 5, password: none }
+  basalt_ui_draw_ro: { connection_limit: 5, password: none }
   argo_ro: { connection_limit: 5, password: none }
   shutterflow_ro: { connection_limit: 5, password: none }
   fpp_ro: { connection_limit: 5, password: none }
@@ -58,11 +60,13 @@ databases:
       PUBLIC: [CONNECT, TEMPORARY]
       umami: [CONNECT]
       basalt_ui_playground: [CONNECT, CREATE]
+      basalt_ui_draw: [CONNECT, CREATE]
       argo: [CONNECT, CREATE]
       shutterflow: [CONNECT, CREATE]
       fpp: [CONNECT, CREATE]
       umami_ro: [CONNECT]
       basalt_ui_playground_ro: [CONNECT]
+      basalt_ui_draw_ro: [CONNECT]
       argo_ro: [CONNECT]
       shutterflow_ro: [CONNECT]
       fpp_ro: [CONNECT]
@@ -71,6 +75,7 @@ databases:
     role_settings:
       umami: { statement_timeout: 30s, idle_in_transaction_session_timeout: 60s }
       basalt_ui_playground: { statement_timeout: 30s, idle_in_transaction_session_timeout: 60s }
+      basalt_ui_draw: { statement_timeout: 30s, idle_in_transaction_session_timeout: 60s }
       argo: { statement_timeout: 30s, idle_in_transaction_session_timeout: 60s }
       shutterflow: { statement_timeout: 30s, idle_in_transaction_session_timeout: 60s }
       fpp: { statement_timeout: 30s, idle_in_transaction_session_timeout: 60s }
@@ -82,6 +87,7 @@ databases:
       public: { owner: pg_database_owner, privileges: { PUBLIC: [USAGE] } }
       umami: { owner: "${SUPERUSER}", privileges: { umami: [USAGE, CREATE], umami_ro: [USAGE] } }
       basalt_ui_playground: { owner: "${SUPERUSER}", privileges: { basalt_ui_playground: [USAGE, CREATE], basalt_ui_playground_ro: [USAGE] } }
+      basalt_ui_draw: { owner: "${SUPERUSER}", privileges: { basalt_ui_draw: [USAGE, CREATE], basalt_ui_draw_ro: [USAGE] } }
       argo: { owner: "${SUPERUSER}", privileges: { argo: [USAGE, CREATE], argo_ro: [USAGE] } }
       shutterflow: { owner: "${SUPERUSER}", privileges: { shutterflow: [USAGE, CREATE], shutterflow_ro: [USAGE] } }
       fpp: { owner: "${SUPERUSER}", privileges: { fpp: [USAGE, CREATE], fpp_ro: [USAGE] } }
@@ -90,6 +96,8 @@ databases:
       - { for: "${SUPERUSER}", schema: umami, on: sequences, to: umami, grant: [ALL] }
       - { for: "${SUPERUSER}", schema: basalt_ui_playground, on: tables, to: basalt_ui_playground, grant: [ALL] }
       - { for: "${SUPERUSER}", schema: basalt_ui_playground, on: sequences, to: basalt_ui_playground, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: basalt_ui_draw, on: tables, to: basalt_ui_draw, grant: [ALL] }
+      - { for: "${SUPERUSER}", schema: basalt_ui_draw, on: sequences, to: basalt_ui_draw, grant: [ALL] }
       - { for: "${SUPERUSER}", schema: argo, on: tables, to: argo, grant: [ALL] }
       - { for: "${SUPERUSER}", schema: argo, on: sequences, to: argo, grant: [ALL] }
       - { for: "${SUPERUSER}", schema: shutterflow, on: tables, to: shutterflow, grant: [ALL] }
@@ -101,6 +109,8 @@ databases:
       - { for: umami, schema: umami, on: sequences, to: umami_ro, grant: [SELECT] }
       - { for: basalt_ui_playground, schema: basalt_ui_playground, on: tables, to: basalt_ui_playground_ro, grant: [SELECT] }
       - { for: basalt_ui_playground, schema: basalt_ui_playground, on: sequences, to: basalt_ui_playground_ro, grant: [SELECT] }
+      - { for: basalt_ui_draw, schema: basalt_ui_draw, on: tables, to: basalt_ui_draw_ro, grant: [SELECT] }
+      - { for: basalt_ui_draw, schema: basalt_ui_draw, on: sequences, to: basalt_ui_draw_ro, grant: [SELECT] }
       - { for: argo, schema: argo, on: tables, to: argo_ro, grant: [SELECT] }
       - { for: argo, schema: argo, on: sequences, to: argo_ro, grant: [SELECT] }
       - { for: shutterflow, schema: shutterflow, on: tables, to: shutterflow_ro, grant: [SELECT] }

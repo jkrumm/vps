@@ -1,0 +1,95 @@
+# basalt-ui-draw — the hosted Draw API (Bun + Elysia, basalt-server), source jkrumm/basalt-ui-draw.
+# Public at draw.basalt-ui.com through a Cloudflare Worker that proxies /api/* to the origin host
+# BASALT_UI_DRAW_ORIGIN_HOST (kept in 1Password). Accounts and metadata in Postgres (schema
+# basalt_ui_draw), scenes under draw/prod/ of the one bucket, reached by the server only: no
+# presigned URL, no public bucket path. Deployed by RollHook, which also reads this file for the
+# first deploy; until that image exists there is no container.
+#
+# Secrets: `make basalt-ui-draw-env` materializes apps/basalt-ui-draw/.env (RollHook's compose run
+# does not go through `op run`). The B2 key is name-prefix-locked to draw/prod/.
+
+networks:
+  proxy:
+    external: true
+  postgres-net:
+    external: true
+  monitoring-net:
+    external: true
+
+services:
+  basalt-ui-draw:
+    image: ${IMAGE_TAG:-rollhook.${DOMAIN}/basalt-ui-draw:latest}
+    restart: unless-stopped
+    # basalt-server drains within 20 s and asks for 30 s; Docker's 10 s default SIGKILLs a slow drain.
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    environment:
+      NODE_ENV: production
+      APP_ENV: prod
+      PORT: "3000"
+      DRAW_MODE: hosted
+      BETTER_AUTH_URL: https://draw.basalt-ui.com
+      BETTER_AUTH_SECRET: ${BASALT_UI_DRAW_BETTER_AUTH_SECRET}
+      GITHUB_CLIENT_ID: ${BASALT_UI_DRAW_GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${BASALT_UI_DRAW_GITHUB_CLIENT_SECRET}
+      SIGNUP_MODE: allowlist
+      SIGNUP_ALLOWLIST: ${BASALT_UI_DRAW_SIGNUP_ALLOWLIST}
+      # No `?schema=`: postgres.js forwards unknown URL params as server startup parameters.
+      DATABASE_URL: postgresql://basalt_ui_draw:${BASALT_UI_DRAW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      S3_ENDPOINT: ${BASALT_UI_DRAW_B2_ENDPOINT}
+      S3_REGION: ${BASALT_UI_DRAW_B2_REGION}
+      S3_BUCKET: ${BASALT_UI_DRAW_B2_BUCKET}
+      S3_KEY_ID: ${BASALT_UI_DRAW_B2_KEY_ID}
+      S3_APP_KEY: ${BASALT_UI_DRAW_B2_APP_KEY}
+      S3_PREFIX: draw/prod/
+      # The Worker proves itself with this and names the client in x-client-ip
+      # (basalt-ui-draw docs/spikes/edge.md), believed only from a peer on the `proxy` network
+      # (the CIDR is read from docker by `make basalt-ui-draw-env`).
+      EDGE_SECRET: ${BASALT_UI_DRAW_EDGE_SECRET}
+      TRUSTED_PROXY_HEADERS: x-client-ip
+      TRUSTED_PROXIES: ${BASALT_UI_DRAW_TRUSTED_PROXIES}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
+      OTEL_SERVICE_NAME: basalt-ui-draw
+    healthcheck:
+      # A GET: Elysia answers HEAD (what `wget --spider` may send) with 404.
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      # 5 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 5s
+      retries: 5
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.basalt-ui-draw.rule=Host(`${BASALT_UI_DRAW_ORIGIN_HOST}`)"
+      - "traefik.http.routers.basalt-ui-draw.entrypoints=websecure"
+      - "traefik.http.routers.basalt-ui-draw.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.basalt-ui-draw.middlewares=rate-limit@file,security-headers@file"
+      - "traefik.http.routers.basalt-ui-draw.service=basalt-ui-draw"
+      # The sign-in callback and share links carry codes and ids in the URL, and Traefik records
+      # url.path/url.query with no per-router redaction: their own router with tracing and access
+      # log off.
+      - "traefik.http.routers.basalt-ui-draw-secret.rule=Host(`${BASALT_UI_DRAW_ORIGIN_HOST}`) && (PathPrefix(`/api/auth/`) || PathPrefix(`/api/s/`))"
+      - "traefik.http.routers.basalt-ui-draw-secret.priority=100"
+      - "traefik.http.routers.basalt-ui-draw-secret.entrypoints=websecure"
+      - "traefik.http.routers.basalt-ui-draw-secret.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.basalt-ui-draw-secret.middlewares=rate-limit@file,security-headers@file"
+      - "traefik.http.routers.basalt-ui-draw-secret.service=basalt-ui-draw"
+      - "traefik.http.routers.basalt-ui-draw-secret.observability.tracing=false"
+      - "traefik.http.routers.basalt-ui-draw-secret.observability.accesslogs=false"
+      - "traefik.http.services.basalt-ui-draw.loadbalancer.server.port=3000"
+      - "traefik.http.services.basalt-ui-draw.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.basalt-ui-draw.loadbalancer.healthcheck.interval=5s"
+      # Managed by RollHook — Watchtower must not interfere.
+      - "com.centurylinklabs.watchtower.enable=false"
+      # OIDC deploy authorization — only this GitHub repo can trigger deploys.
+      - "rollhook.allowed_repos=jkrumm/basalt-ui-draw"
+    networks:
+      - proxy
+      - postgres-net
+      - monitoring-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

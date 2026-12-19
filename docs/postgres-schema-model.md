@@ -89,6 +89,7 @@ Current schemas:
 | public | (main app / reserved) | ${POSTGRES_USER} |
 | umami | Umami analytics | umami |
 | basalt_ui_playground | basalt-ui-playground | basalt_ui_playground |
+| basalt_ui_draw | basalt-ui-draw | basalt_ui_draw |
 | argo | retired (kept pending drop, see `docs/retired-argo.md`) | argo |
 | shutterflow | shutterflow-share | shutterflow |
 | fpp | Free Planning Poker v9 API (v1 stays on MariaDB until the cutover) | fpp |

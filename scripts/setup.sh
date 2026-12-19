@@ -354,7 +354,7 @@ chown "root:${DEPLOY_USER}" /etc/vps
 chmod 750 /etc/vps
 
 # /etc/vps/op.env holds the cron jobs' OP_SERVICE_ACCOUNT_TOKEN (cron/pg-backup,
-# fpp-mariadb-backup, fpp-cert-sync, email-gateway-backup load it with
+# fpp-mariadb-backup, fpp-cert-sync, email-gateway-backup, draw-objects-backup load it with
 # `set -a; . /etc/vps/op.env`). It is created by hand (next steps), NOT here: an empty
 # file would be sourced in place of the ~/.bashrc fallback and break the backups.
 # If it exists, enforce its ownership and mode.
@@ -369,7 +369,7 @@ fi
 # root-disk alert)
 # =============================================================================
 log "Installing cron jobs..."
-for cronfile in pg-backup pg-health email-gateway-backup fpp-mariadb-backup fpp-cert-sync docker-prune disk-watch; do
+for cronfile in pg-backup pg-health email-gateway-backup draw-objects-backup fpp-mariadb-backup fpp-cert-sync docker-prune disk-watch; do
   cp "${REPO_DIR}/cron/${cronfile}" "/etc/cron.d/${cronfile}"
   chmod 644 "/etc/cron.d/${cronfile}"
   chown root:root "/etc/cron.d/${cronfile}"

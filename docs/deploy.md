@@ -44,6 +44,7 @@ What `make verify` probes per app, and the Kuma monitor that watches it:
 
 | App | Health URL | Kuma monitor |
 |-|-|-|
+| basalt-ui-draw | container healthcheck over SSH (no public probe: the public URL goes through the Worker); skipped until RollHook's first deploy | — |
 | basalt-ui-marketing | `https://basalt-ui.com/` | — |
 | email-gateway | `https://email-gateway.<your-domain>/health` | `EmailGateway - HTTP` |
 | fpp | `https://server.free-planning-poker.com/health` · `https://analytics.free-planning-poker.com/health` · beta `https://next.free-planning-poker.com/api/health` | `FPP - Server - HTTP` · `FPP - Analytics - HTTP` |
