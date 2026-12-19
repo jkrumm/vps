@@ -117,7 +117,7 @@ ssh vps "journalctl -p warning -n 100 --no-pager 2>/dev/null | grep -iE 'sudo|pa
 
 ### Phase 6: Backup Status
 
-Three daily backups, separate S3 prefixes:
+Four daily backups, separate S3 prefixes:
 
 ```bash
 ssh vps "cd ~/vps && op run --env-file=.env.tpl -- bash -c '
@@ -127,10 +127,15 @@ ssh vps "cd ~/vps && op run --env-file=.env.tpl -- bash -c '
   aws s3 ls \$AWS_S3_BUCKET/backups/vps/mariadb/ --endpoint-url \$AWS_S3_ENDPOINT | sort | tail -2
   echo \"--- email-gateway (cron 03:45):\"
   aws s3 ls \$AWS_S3_BUCKET/backups/vps/email-gateway/ --endpoint-url \$AWS_S3_ENDPOINT | sort | tail -2
+  echo \"--- draw-objects (cron 03:50, copy log):\"
+  tail -2 /home/jkrumm/draw-objects-backup.log
 '"
 ```
 
-**Thresholds (apply to each prefix independently):**
+The draw-objects copy only adds new drawings, so its object dates say nothing: the last log line must be
+`Backup complete` from within 25 hours.
+
+**Thresholds (apply to each of the other prefixes independently):**
 - CRITICAL: no backup file from the last 48 hours
 - WARN: no backup file from the last 25 hours (missed last daily run)
 
