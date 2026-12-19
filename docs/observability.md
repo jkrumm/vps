@@ -721,12 +721,12 @@ field (`GET /api/api/v2/dashboards`).
 `host-agent` and `host-probe` (`compose.monitoring.yml`) put the VPS's host and container metrics into ClickStack. Both run the same
 image, a slim OpenTelemetry Collector built from `agent/manifest.yaml` with ocb (`agent/README.md`: why it is built, how to bump it,
 how another machine runs it). Everything lands in `otel_metrics_*` with `host.name=vps`, `service.namespace=infra` and
-`deployment.environment.name=prod`. The same two containers run on the homelab (homelab Issue 2092, 2026-11-18: `host.name=homelab`, containers only, no `httpcheck.*` or `ping.*`, no temperature because the 0.165.0 hostmetrics receiver has no hardware scraper) and `host-agent` on the mini; both send OTLP/HTTP to the authed tier `https://otel.<domain>` with the ingestion key, so the registry lists `host-agent` and `host-probe` once, with every host that runs them.
+`deployment.environment.name=prod`. The same two containers run on the homelab (homelab Issue 2092, 2026-11-18: `host.name=homelab`, containers and ICMP (`ping.*`) to the same three public resolvers, no `httpcheck.*`, no temperature because the 0.165.0 hostmetrics receiver has no hardware scraper) and `host-agent` on the mini; both send OTLP/HTTP to the authed tier `https://otel.<domain>` with the ingestion key, so the registry lists `host-agent` and `host-probe` once, with every host that runs them.
 
 | Container | Network | Collects | Sends to |
 |-|-|-|-|
 | `host-agent` (`service.name=host-agent`) | host namespace | `system.*`: CPU (`utilization` per state), memory, load, swap, disk I/O, filesystem utilisation per mount, network I/O per interface, process counts, uptime | `http://127.0.0.1:4319` |
-| `host-probe` (`service.name=host-probe`) | bridge | `container.*` through `socket-proxy-monitoring` (CPU, memory, restarts, health), `httpcheck.*` for the public sites, `ping.*` (loss, RTT) to two public resolvers | `http://clickstack:4319` |
+| `host-probe` (`service.name=host-probe`) | bridge | `container.*` through `socket-proxy-monitoring` (CPU, memory, restarts, health), `httpcheck.*` for the public sites, `ping.*` (loss, RTT) to two public resolvers on the VPS, three on the homelab | `http://clickstack:4319` |
 
 **Why two containers.** The network scraper reads `/proc/net/dev`, which shows the namespace of the reading process: in a bridge
 container `system.network.io` would be the container's own eth0. So `host-agent` shares the host namespace, and cannot resolve
