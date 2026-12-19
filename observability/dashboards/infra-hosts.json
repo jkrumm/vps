@@ -700,6 +700,54 @@
       "w": 24,
       "x": 0,
       "y": 42
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "avg",
+            "alias": "Loss homelab (%)",
+            "metricName": "ping.loss.ratio",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ResourceAttributes['host.name'] = 'homelab'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "host",
+      "h": 3,
+      "id": "04a402a7aabf595c92d8b9dd",
+      "name": "ping loss: homelab (10m alerts)",
+      "w": 12,
+      "x": 0,
+      "y": 45
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Ping samples homelab",
+            "metricName": "ping.loss.ratio",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ResourceAttributes['host.name'] = 'homelab'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "host",
+      "h": 3,
+      "id": "f74857deb8e4f73244e89dc3",
+      "name": "ping samples: homelab (10m silence alerts)",
+      "w": 12,
+      "x": 12,
+      "y": 45
     }
   ]
 }

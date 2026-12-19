@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Infra — Hosts",
+  "displayName": "Infra — Hosts - ping loss: homelab (10m alerts)",
+  "interval": "5m",
+  "message": null,
+  "name": "homelab ping loss >= 20% (10m)",
+  "note": null,
+  "numConsecutiveWindows": 2,
+  "renotifyIntervalMinutes": null,
+  "source": "tile",
+  "tags": [
+    "agent"
+  ],
+  "threshold": 20,
+  "thresholdType": "above",
+  "tile": "ping loss: homelab (10m alerts)"
+}

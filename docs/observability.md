@@ -770,6 +770,8 @@ The threshold is part of the name; changing one is a new monitor and needs a new
 | `Infra container restarts >= 1 (15m)` | `container.restarts` increased | 15 m |
 | `Infra container unhealthy >= 1 (10m)` | a container with a healthcheck reports `unhealthy` | 2 × 5 m |
 | `<host> host silent < 1 sample (10m)` | no `system.cpu.utilization` sample of that host: `vps host silent`, `homelab host silent`, `mini host silent` | 2 × 5 m |
+| `homelab ping loss >= 20% (10m)` | the mean of `ping.loss.ratio` (unit `%`, percent of packets lost) over the three resolvers of host `homelab` is at least 20 % | 2 × 5 m |
+| `homelab ping silent < 1 sample (10m)` | no `ping.loss.ratio` sample from host `homelab` (`host-probe`, one per resolver a minute) | 2 × 5 m |
 | `linewatch export silent < 1 sample (30m)` | no `line.probe.sent` sample from `linewatch-app` (routes to `linewatch`, not here) | 30 m |
 | `collector refused spans >= 1 (15m)` | `otelcol_receiver_refused_spans` of `otelcol-hyperdx` increased | 15 m |
 | `collector refused log records >= 1 (15m)` | `otelcol_receiver_refused_log_records` increased | 15 m |

@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Infra — Hosts",
+  "displayName": "Infra — Hosts - ping samples: homelab (10m silence alerts)",
+  "interval": "5m",
+  "message": null,
+  "name": "homelab ping silent < 1 sample (10m)",
+  "note": null,
+  "numConsecutiveWindows": 2,
+  "renotifyIntervalMinutes": null,
+  "source": "tile",
+  "tags": [
+    "agent"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "ping samples: homelab (10m silence alerts)"
+}
