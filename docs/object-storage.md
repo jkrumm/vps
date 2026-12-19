@@ -9,13 +9,13 @@ jkrumm/
 │   ├── mariadb/        ← apps/fpp/scripts/backup-mariadb.sh (daily cron 03:30)
 │   ├── email-gateway/  ← scripts/backup-email-gateway.sh (daily cron 03:45, SQLite snapshots)
 │   └── draw-objects/   ← scripts/backup-draw-objects.sh (daily cron 03:50, copy of draw/prod/)
-├── draw/prod/          ← scenes and share snapshots of basalt-ui-draw, key locked to this name prefix
+├── draw/prod/          ← scenes and share snapshots of basalt-ui-draw, key locked to this name prefix; lifecycle rule deletes hidden versions 3 days after hiding
 ├── img/                ← imgproxy origin — read-only, name-prefix-locked B2 key (docs/image-cdn.md)
 └── weatherorb/
     └── orb-capture-2026-12/  ← one-off archive of the retired ~/orb-capture: a .tar.zst per top-level entry, a sha256 manifest
 ```
 
-`weatherorb/` is outside the B2 lifecycle rule, which covers `backups/vps/` only (`README.md`, Backups), so the
+`weatherorb/` is outside every B2 lifecycle rule (`backups/vps/`, `img/`, `draw/prod/`; `README.md`), so the
 archive stays until someone deletes it. To restore one
 entry, from a shell holding the `AWS_*` variables:
 `aws s3 cp s3://<bucket>/weatherorb/orb-capture-2026-12/<entry>.tar.zst - --endpoint-url <endpoint> | zstd -d | tar -x -C <dir>`.

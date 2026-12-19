@@ -242,6 +242,8 @@ All in `op://vps/basalt-ui-draw/*` via `apps/basalt-ui-draw/.env.tpl` (`make bas
 
 `BASALT_UI_DRAW_TRUSTED_PROXIES` is not a secret: `make basalt-ui-draw-env` reads the `proxy` network subnet from docker.
 
+**Object retention (`draw/prod/`):** a deleted scene stays in B2 as a hidden version until a lifecycle rule deletes it. The rule on prefix `draw/prod/` deletes hidden versions 3 days after they are hidden (`daysFromHidingToDeleting: 3`, `daysFromUploadingToHiding: null`). B2 replaces the whole rule list on update, so read `b2 bucket get` first and keep the rules for `backups/vps/` and `img/`. Only the account master key can set it (`docs/image-cdn.md` → Provisioning the B2 keys); the apply command is in the owner's errand, not in automation. The daily copy under `backups/vps/draw-objects/` keeps deleted scenes for 14 days (see Backups).
+
 **Backups (S3-compatible object storage)**
 
 | Variable | Value | How to get |
@@ -337,7 +339,7 @@ graceful SIGTERM, …): `AGENTS.md` → RollHook.
 
 ## Backups
 
-Four daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. Retention (14-day hide → delete) enforced by a single B2 lifecycle rule on the `backups/vps/` prefix — append-only key, no client-side pruning.
+Four daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. Retention (14-day hide → delete) enforced by a B2 lifecycle rule on the `backups/vps/` prefix — append-only key, no client-side pruning.
 
 | Cron | Time | Script | S3 path | Kuma var |
 |-|-|-|-|-|
