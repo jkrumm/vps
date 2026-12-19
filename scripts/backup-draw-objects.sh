@@ -20,7 +20,8 @@ set -euo pipefail
 SOURCE_PREFIX="draw/prod/"
 BACKUP_PREFIX="backups/vps/draw-objects/"
 
-log() { echo "[$(date +%H:%M:%S)] $*"; }
+# Dated: the audit reads the last line to see whether last night's run happened.
+log() { echo "[$(date '+%F %T')] $*"; }
 
 # Number of objects under a prefix (`aws s3 ls` exits 1 on an empty prefix, list-objects-v2 does not).
 count_keys() {
