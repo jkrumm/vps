@@ -77,7 +77,7 @@ definition); only the restore showed it. A failed verify fails the job, which `j
 
 No credential is involved: Homebrew's `pg_dump` runs over the server's unix socket as the OS user and
 the upload is keyless Tailscale SSH, tried up to five times (2 min apart) from the staged copy, so a HomeLab that drops off the tailnet for a few minutes costs a transfer, not the night's dump.
-Scratch databases of a drill running at the same moment (`restore_drill_<ts>_<n>`) are never dumped.
+Scratch databases of a drill running at the same moment (`restore_drill_<ts>_<n>`) are never dumped. A database a test suite drops after the run listed it (`finances_test_<hex>`) is skipped with a log line, not a failure: its snapshot holder finds no database to connect to.
 
 On a fully green run (upload, drill and retention) the script ends with an Uptime Kuma push (`up`, backup
 name + database count) via `dotfiles/scripts/lib/kuma-push.sh`. The push URL is read from the chmod-600
