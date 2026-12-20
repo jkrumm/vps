@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "basalt-ui-draw (standard)",
+  "displayName": "basalt-ui-draw (standard) - basalt-ui-draw errors (error spans or 5xx; count)",
+  "interval": "15m",
+  "message": null,
+  "name": "basalt-ui-draw errors >= 3 (15m)",
+  "note": "Error burst of basalt-ui-draw (draw, repo basalt-ui-draw): 3 or more error spans or 5xx in 15 minutes.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 3,
+  "thresholdType": "above",
+  "tile": "basalt-ui-draw errors (error spans or 5xx; count)"
+}

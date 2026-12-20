@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "basalt-ui-draw (standard)",
+  "displayName": "basalt-ui-draw (standard) - basalt-ui-draw uptime samples (10m silence alert)",
+  "interval": "5m",
+  "message": null,
+  "name": "basalt-ui-draw silent (10m)",
+  "note": "basalt-ui-draw (draw, repo basalt-ui-draw) sent no process.uptime sample for 10 minutes: the process is dead or wedged, or its export is broken.",
+  "numConsecutiveWindows": 2,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "basalt-ui-draw uptime samples (10m silence alert)"
+}
