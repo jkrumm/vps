@@ -91,8 +91,11 @@ lock_exhaustion_hint() {
 # A scratch database (a test suite's finances_test_<hex>) lives for one suite and is dropped after it.
 # One listed at the start of the run can be gone before its snapshot holder connects: that is not a
 # backup failure. Its partial dump is discarded and the run goes on; any other failure still fails.
-db_exists() {
-  [[ "$(pg_exec psql -d postgres -At -c "SELECT 1 FROM pg_database WHERE datname = '$1'" 2>/dev/null)" == "1" ]]
+# Gone only when the catalog query succeeds and counts zero: a failed connection is not "gone".
+db_gone() {
+  local n
+  n=$(pg_exec psql -d postgres -At -c "SELECT count(*) FROM pg_database WHERE datname = '$1'" 2>/dev/null) || return 1
+  [[ "$n" == "0" ]]
 }
 skip_dropped() {
   rm -f "${STAGE}/$1.dump" "${STAGE}/hold.fifo" "${STAGE}/holder.out" "${STAGE}/holder.err"
@@ -117,7 +120,7 @@ dump_with_counts() {
   while ! grep -q '^COUNTS_END$' "${out}"; do
     if ! kill -0 "${holder}" 2>/dev/null; then
       exec 3>&-
-      if ! db_exists "${db}"; then skip_dropped "${db}"; return 0; fi
+      if db_gone "${db}"; then skip_dropped "${db}"; return 0; fi
       if grep -q 'max_locks_per_transaction' "${err}"; then lock_exhaustion_hint "${db}"; fi
       echo "ERROR: snapshot holder for ${db} died: $(cat "${err}")"; return 1
     fi
@@ -128,13 +131,13 @@ dump_with_counts() {
 
   pg_exec pg_dump -d "${db}" --snapshot="${snap}" --format=custom --compress=6 > "${STAGE}/${db}.dump" || {
     exec 3>&-; wait "${holder}" 2>/dev/null || true
-    if ! db_exists "${db}"; then skip_dropped "${db}"; return 0; fi
+    if db_gone "${db}"; then skip_dropped "${db}"; return 0; fi
     return 1; }
 
   # end the holder's transaction (EOF on stdin) and collect its output
   exec 3>&-
   if ! wait "${holder}"; then
-    if ! db_exists "${db}"; then skip_dropped "${db}"; return 0; fi
+    if db_gone "${db}"; then skip_dropped "${db}"; return 0; fi
     echo "ERROR: snapshot holder for ${db} failed: $(cat "${err}")"; return 1
   fi
   sed -n '/^COUNTS_BEGIN$/,/^COUNTS_END$/p' "${out}" | { grep -v '^COUNTS_' || true; } \
