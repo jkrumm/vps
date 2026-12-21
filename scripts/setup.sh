@@ -302,19 +302,19 @@ fi
 # 9. Private registry login (rollhook.jkrumm.com — RollHook's built-in registry)
 # Stores credentials in ~/.docker/config.json — Docker Compose picks them up
 # automatically when pulling images from rollhook.jkrumm.com.
-# The registry password IS ROLLHOOK_SECRET: RollHook derives the registry
-# credential from it directly and writes the bcrypt hash to .htpasswd on every
-# start. The username is the hardcoded internal user, "rollhook". There is no
-# separate registry secret.
+# The registry password is a RollHook push-scope token, minted by hand with
+# `docker exec rollhook rollhook token create --scope push` and stored in 1Password.
+# The username is the hardcoded internal user, "rollhook". A fresh server has no
+# token until RollHook runs, so a first run may skip this step.
 # Requires: OP_SERVICE_ACCOUNT_TOKEN set with access to the vps vault.
 # =============================================================================
-if op read "op://vps/rollhook/SECRET" &>/dev/null; then
+if op read "op://vps/rollhook/PUSH_TOKEN" &>/dev/null; then
   log "Logging into private registry (rollhook.jkrumm.com)..."
   su - "${DEPLOY_USER}" -c \
-    "op read 'op://vps/rollhook/SECRET' \
+    "op read 'op://vps/rollhook/PUSH_TOKEN' \
      | docker login rollhook.jkrumm.com -u rollhook --password-stdin"
 else
-  warn "op://vps/rollhook/SECRET not accessible — skipping private registry login."
+  warn "op://vps/rollhook/PUSH_TOKEN not accessible — skipping private registry login."
   warn "Ensure OP_SERVICE_ACCOUNT_TOKEN is set and has access to the vps vault."
 fi
 

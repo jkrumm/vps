@@ -35,7 +35,7 @@ old="$(printf 'a%.0s' {1..40})"
 new="$(printf 'b%.0s' {1..40})"
 
 reset() { ref "$old" >"$TMP/image"; : >"$TMP/bad"; rm -f "$TMP/compose.log" "$TMP/other.log"; }
-run() { rc=0; FAKE="$TMP" PATH="$TMP/bin:$PATH" ROLLHOOK_SECRET=x "$DEPLOY" "$1" "$TMP/src" >"$TMP/out" 2>&1 || rc=$?; }
+run() { rc=0; FAKE="$TMP" PATH="$TMP/bin:$PATH" ROLLHOOK_PUSH_TOKEN=x "$DEPLOY" "$1" "$TMP/src" >"$TMP/out" 2>&1 || rc=$?; }
 fail() { echo "FAIL: $1"; cat "$TMP/out"; exit 1; }
 running() { [ "$(cat "$TMP/image")" = "$(ref "$1")" ] || fail "$2: wrong image $(cat "$TMP/image")"; }
 
@@ -53,7 +53,7 @@ reset; run "$old"
 [ ! -e "$TMP/compose.log" ] && [ ! -e "$TMP/other.log" ] || fail "same tag: built or recreated"
 
 reset; rc=0
-FAKE="$TMP" PATH="$TMP/bin:$PATH" ROLLHOOK_SECRET=x SHUTTERFLOW_SRC_DIR="$TMP/src" \
+FAKE="$TMP" PATH="$TMP/bin:$PATH" ROLLHOOK_PUSH_TOKEN=x SHUTTERFLOW_SRC_DIR="$TMP/src" \
   "${ROOT}/apps/shutterflow/scripts/key-broker-image.sh" "$old" >"$TMP/out" 2>&1 || rc=$?
 [ "$rc" -ne 0 ] && [ ! -e "$TMP/other.log" ] || fail "serving tag: rebuilt"
 

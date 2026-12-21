@@ -5,7 +5,7 @@
 # previous image back when the new one does not become healthy.
 #
 # Run via:  make shutterflow-key-broker-deploy TAG=<sha> SRC_DIR=<shipped source tree>
-# Requires: the compose secrets and ROLLHOOK_SECRET in env, SHUTTERFLOW_SHARE_IMAGE pinned
+# Requires: the compose secrets and ROLLHOOK_PUSH_TOKEN in env, SHUTTERFLOW_SHARE_IMAGE pinned
 # (both provided by the Make target).
 
 set -euo pipefail

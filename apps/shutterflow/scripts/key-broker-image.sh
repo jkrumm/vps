@@ -5,12 +5,12 @@
 #   git -C <shutterflow checkout> archive <sha> | ssh vps 'rm -rf /tmp/shutterflow-bootstrap && mkdir -p /tmp/shutterflow-bootstrap && tar -x -C /tmp/shutterflow-bootstrap'
 #
 # Run via:  make shutterflow-key-broker-image TAG=<sha>
-# Requires: ROLLHOOK_SECRET in env (provided by op run via the Make target).
+# Requires: ROLLHOOK_PUSH_TOKEN (a RollHook push-scope token) in env (provided by op run via the Make target).
 
 set -euo pipefail
 
 TAG="${1:?usage: key-broker-image.sh <shutterflow commit sha>}"
-: "${ROLLHOOK_SECRET:?ROLLHOOK_SECRET not set — run via 'make shutterflow-key-broker-image'}"
+: "${ROLLHOOK_PUSH_TOKEN:?ROLLHOOK_PUSH_TOKEN not set — run via 'make shutterflow-key-broker-image'}"
 
 REGISTRY="rollhook.jkrumm.com"
 SRC_DIR="${SHUTTERFLOW_SRC_DIR:-/tmp/shutterflow-bootstrap}"
@@ -31,7 +31,7 @@ for id in $(docker ps -q --filter label=com.docker.compose.service=shutterflow-k
 done
 
 echo "[1/3] docker login ${REGISTRY}"
-echo "${ROLLHOOK_SECRET}" | docker login "${REGISTRY}" -u rollhook --password-stdin
+echo "${ROLLHOOK_PUSH_TOKEN}" | docker login "${REGISTRY}" -u rollhook --password-stdin
 
 echo "[2/3] Build ${IMAGE}"
 docker build --build-arg SERVICE_VERSION="${TAG}" -t "${IMAGE}" -f "${SRC_DIR}/apps/key-broker/Dockerfile" "${SRC_DIR}"

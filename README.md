@@ -275,7 +275,8 @@ it after rotating any referenced secret.
 
 | Variable | Value | How to get |
 |-|-|-|
-| `ROLLHOOK_SECRET` | `<generated>` | `vps/rollhook/SECRET`. Also the login secret of a `docker push` to RollHook (`docker login rollhook.jkrumm.com -u rollhook`); RollHook serves no images back, so nobody can `docker pull` from it. |
+| `ROLLHOOK_SECRET` | `<generated>` | `vps/rollhook/SECRET`. Signs every access token; rotating it revokes them all. |
+| `ROLLHOOK_PUSH_TOKEN` | `<token>` | `vps/rollhook/PUSH_TOKEN`: `docker exec rollhook rollhook token create --scope push --name vps-push`. The password of a `docker push` to RollHook (`docker login rollhook.jkrumm.com -u rollhook`); RollHook serves no images back, so nobody can `docker pull` from it. |
 | `NTFY_URL` | `https://ntfy.<your-domain>/updates` | Deploy success/failure as a native ntfy message, authenticated with `NTFY_TOKEN`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://clickstack:4319` | Unauthed OTLP HTTP on the docker bridge — RollHook is on `monitoring-net`. |
 | `DEPLOY_ENVIRONMENT` | `prod` | Tag attached to deploy logs/markers. |
@@ -329,7 +330,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
 ```
 
-First deploy, no bootstrap image: for an app here, commit `apps/<name>/compose.yml`, run `make <name>-env` if it has secrets, push `master`, `git pull` on the VPS, then push the first `:latest` image (`docker login rollhook.<DOMAIN>` with `ROLLHOOK_SECRET`, `docker push`; the app's compose header names what to build) and run `rollhook deploy <image> --wait`. Later deploys come from the app repo's CI.
+First deploy, no bootstrap image: for an app here, commit `apps/<name>/compose.yml`, run `make <name>-env` if it has secrets, push `master`, `git pull` on the VPS, then push the first `:latest` image (`docker login rollhook.<DOMAIN> -u rollhook` with `ROLLHOOK_PUSH_TOKEN`, `docker push`; the app's compose header names what to build) and run `rollhook deploy <image> --wait`. Later deploys come from the app repo's CI.
 
 Hard constraints for RollHook-managed apps (no `ports:`, no `container_name:`,
 graceful SIGTERM, …): `AGENTS.md` → RollHook.
