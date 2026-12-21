@@ -24,7 +24,7 @@ case "$1" in
     echo "$SHUTTERFLOW_KEY_BROKER_IMAGE" >"$FAKE/image"
     echo "$*" >>"$FAKE/compose.log"
     ! grep -qxF "$SHUTTERFLOW_KEY_BROKER_IMAGE" "$FAKE/bad" ;;
-  login) cat >/dev/null ;;
+  login) cat >"$FAKE/login.log" ;;
   *) echo "$1" >>"$FAKE/other.log" ;;
 esac
 FAKE
@@ -34,7 +34,7 @@ ref() { echo "rollhook.jkrumm.com/shutterflow-key-broker:$1"; }
 old="$(printf 'a%.0s' {1..40})"
 new="$(printf 'b%.0s' {1..40})"
 
-reset() { ref "$old" >"$TMP/image"; : >"$TMP/bad"; rm -f "$TMP/compose.log" "$TMP/other.log"; }
+reset() { ref "$old" >"$TMP/image"; : >"$TMP/bad"; rm -f "$TMP/compose.log" "$TMP/other.log" "$TMP/login.log"; }
 run() { rc=0; FAKE="$TMP" PATH="$TMP/bin:$PATH" ROLLHOOK_PUSH_TOKEN=x "$DEPLOY" "$1" "$TMP/src" >"$TMP/out" 2>&1 || rc=$?; }
 fail() { echo "FAIL: $1"; cat "$TMP/out"; exit 1; }
 running() { [ "$(cat "$TMP/image")" = "$(ref "$1")" ] || fail "$2: wrong image $(cat "$TMP/image")"; }
@@ -42,6 +42,7 @@ running() { [ "$(cat "$TMP/image")" = "$(ref "$1")" ] || fail "$2: wrong image $
 reset; run "$new"
 [ "$rc" -eq 0 ] || fail "good tag: rc=$rc"
 running "$new" "good tag"
+[ "$(cat "$TMP/login.log")" = x ] || fail "good tag: did not log in with ROLLHOOK_PUSH_TOKEN"
 grep -q -- '--no-deps --wait .* shutterflow-key-broker$' "$TMP/compose.log" || fail "good tag: compose not scoped to the broker"
 
 reset; ref "$new" >"$TMP/bad"; run "$new"
