@@ -235,7 +235,7 @@ All in `op://vps/basalt-ui-draw/*` via `apps/basalt-ui-draw/.env.tpl` (`make bas
 | `BETTER_AUTH_SECRET` | `<secret>` | generated, as above |
 | `EDGE_SECRET` | `<secret>` | generated, as above — the Worker sends it to the origin |
 | `ORIGIN_HOST` | `draw-api.<your-domain>` | the API's origin hostname |
-| `SIGNUP_ALLOWLIST` | `<github-logins>` | GitHub logins allowed to sign up |
+| `SIGNUP_ALLOWLIST` | `<github-logins>` | GitHub logins allowed to sign up while `SIGNUP_MODE` is `allowlist`; ignored while it is `open` (the setting in `apps/basalt-ui-draw/compose.yml`) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | `<secret>` | GitHub OAuth app, callback `https://draw.basalt-ui.com/api/auth/callback/github` |
 | `B2_KEY_ID` / `B2_APP_KEY` | `<key-id>` / `<secret>` | `b2 key create --bucket <bucket> --name-prefix draw/prod/ basalt-ui-draw-prod listBuckets,listFiles,readFiles,writeFiles,deleteFiles` |
 | `B2_BUCKET` / `B2_ENDPOINT` / `B2_REGION` | | Reused from `op://common/backblaze-s3/*` |
