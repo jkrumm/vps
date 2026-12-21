@@ -203,12 +203,12 @@ the change that adopts the standard, once it emits the names.
 | Generated | Name | File |
 |-|-|-|
 | Dashboard | `<service> (standard)` | `dashboards/<service>-standard.json` |
-| Error burst: 3 or more error spans (any kind, so a failed job or call counts) or 5xx in 15 min | `<service> errors >= 3 (15m)` | `alerts/<service>-errors-3-15m.json` |
+| Error burst: 3 or more error spans (any kind, so a failed job or call counts) or 5xx in 15 min (`error_scope: inbound`: outbound client spans left out) | `<service> errors >= 3 (15m)` | `alerts/<service>-errors-3-15m.json` |
 | Silence: no `process.uptime` sample in two 5 min windows | `<service> silent (10m)` | `alerts/<service>-silent-10m.json` |
 | Event-loop stall: the max of `basalt.event_loop.lag` above 250 ms in three 15 min windows in a row (a wedged loop, not one GC pause) | `<service> event loop lag > 250ms (30m)` | `alerts/<service>-event-loop-lag-250ms-30m.json` |
 
 The dashboard shows requests per minute, error rate, p95 by route, the slowest database statements, job runs, uptime and
-the event-loop lag tile. The three alerts read the errors, samples and event-loop tiles. Every tile filters on `service.name` and the entry's `env`. The request and p95 tiles also leave out `HeadlessChrome` (`user_agent.name`): screenshot runs, two thirds of argo-api's server spans in one week. Error tiles and alerts keep all traffic, so a failing screenshot still counts.
+the event-loop lag tile. The three alerts read the errors, samples and event-loop tiles. Every tile filters on `service.name` and the entry's `env`. The request and p95 tiles also leave out `HeadlessChrome` (`user_agent.name`): screenshot runs, two thirds of argo-api's server spans in one week. Error tiles and alerts keep all traffic, so a failing screenshot still counts. argo-api sets `error_scope: inbound`: its burst alert leaves out its outbound client spans, so a third-party failure it calls (TickTick 500s, 2026-12-21) stays in traces and in the `Argo API` dashboard's dependency table, not in the alert.
 
 | The template reads | From a server |
 |-|-|

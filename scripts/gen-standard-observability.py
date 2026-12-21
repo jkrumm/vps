@@ -30,6 +30,15 @@ TEMPLATES = os.path.join(ROOT, "observability", "templates")
 OUT = os.path.join(ROOT, "observability")
 
 STANDARDS = ("basalt-server",)
+# The error burst (the errors tile and its alert). `all` (the default) counts every error span, outbound client spans
+# included. `inbound` leaves the client spans out, so a failure in a third-party call the service makes does not count;
+# its server spans and jobs still do. Value: (WHERE condition, the alert note's words).
+ERROR_SCOPES = {
+    "all": ("(StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+            "error spans or 5xx"),
+    "inbound": ("SpanKind != 'Client' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+                "inbound error spans (server spans or 5xx; outbound client calls left out)"),
+}
 GENERATED_TAG = "generated"
 KINDS = ("dashboards", "alerts")
 # The values land inside SQL string literals and file names.
@@ -63,6 +72,8 @@ def marked_entries(registry_path):
         for key in ("name", "namespace", "repo", "env"):
             if not SAFE.match(str(entry.get(key, ""))):
                 raise Refused(f"{name}: {key} {entry.get(key)!r} must be lowercase words joined by '-'")
+        if entry.get("error_scope", "all") not in ERROR_SCOPES:
+            raise Refused(f"{name}: error_scope {entry.get('error_scope')!r} must be one of: {', '.join(ERROR_SCOPES)}")
         entries.append(entry)
     return sorted(entries, key=lambda e: e["name"])
 
@@ -88,6 +99,8 @@ def documents(entry):
         "__NAMESPACE__": entry["namespace"],
         "__REPO__": entry["repo"],
         "__ENV__": entry["env"],
+        "__ERROR_WHERE__": ERROR_SCOPES[entry.get("error_scope", "all")][0],
+        "__ERROR_TEXT__": ERROR_SCOPES[entry.get("error_scope", "all")][1],
     }
     doc = substitute(template, words)
     for tile in doc["dashboard"]["tiles"]:

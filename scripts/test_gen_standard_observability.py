@@ -137,6 +137,19 @@ class Generator(unittest.TestCase):
         self.assertIn(screenshots, queries["p95 latency by route (ms), 8 busiest routes"])
         self.assertNotIn(screenshots, queries["Error rate (%): requests answered with a 5xx or an error"])
 
+    def test_error_scope_counts_every_error_span_unless_inbound(self):
+        tile = "demo-server errors (error spans or 5xx; count)"
+        self.run_gen()
+        self.assertNotIn("Client", {t["name"]: t for t in self.load(DASHBOARD)["tiles"]}[tile]["config"]["select"][0]["where"])
+        self.assertIn("3 or more error spans or 5xx", self.load(ERRORS)["note"])
+        self.registry = self.write_registry(MARKED.replace("standard: basalt-server", "standard: basalt-server, error_scope: inbound") + UNMARKED)
+        self.assertEqual(self.run_gen()[0], 0)
+        where = {t["name"]: t for t in self.load(DASHBOARD)["tiles"]}[tile]["config"]["select"][0]["where"]
+        self.assertIn("AND SpanKind != 'Client' AND (StatusCode = 'Error'", where)
+        self.assertIn("inbound error spans", self.load(ERRORS)["note"])
+        self.registry = self.write_registry(MARKED.replace("standard: basalt-server", "standard: basalt-server, error_scope: both"))
+        self.assertEqual(self.run_gen()[0], 2)
+
     def test_committed_files_match_the_shipped_registry(self):
         self.assertEqual(gen.differences(gen.expected_files(gen.REGISTRY), gen.OUT), [])
 

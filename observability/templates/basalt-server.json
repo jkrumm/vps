@@ -137,7 +137,7 @@
               "aggFn": "count",
               "alias": "Errors",
               "valueExpression": "",
-              "where": "ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+              "where": "ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND __ERROR_WHERE__",
               "whereLanguage": "sql"
             }
           ],
@@ -216,7 +216,7 @@
       "interval": "15m",
       "message": null,
       "name": "__SERVICE__ errors >= 3 (15m)",
-      "note": "Error burst of __SERVICE__ (__NAMESPACE__, repo __REPO__): 3 or more error spans or 5xx in 15 minutes.",
+      "note": "Error burst of __SERVICE__ (__NAMESPACE__, repo __REPO__): 3 or more __ERROR_TEXT__ in 15 minutes.",
       "numConsecutiveWindows": null,
       "source": "tile",
       "tags": [

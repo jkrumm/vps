@@ -136,7 +136,7 @@
             "aggFn": "count",
             "alias": "Errors",
             "valueExpression": "",
-            "where": "ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+            "where": "ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind != 'Client' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
             "whereLanguage": "sql"
           }
         ],
