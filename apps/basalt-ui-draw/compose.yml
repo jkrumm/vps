@@ -34,7 +34,11 @@ services:
       BETTER_AUTH_SECRET: ${BASALT_UI_DRAW_BETTER_AUTH_SECRET}
       GITHUB_CLIENT_ID: ${BASALT_UI_DRAW_GITHUB_CLIENT_ID}
       GITHUB_CLIENT_SECRET: ${BASALT_UI_DRAW_GITHUB_CLIENT_SECRET}
-      SIGNUP_MODE: allowlist
+      # Open to any GitHub account (owner, gate_57, 2026-12-21); SIGNUP_ALLOWLIST is ignored while open.
+      # The way back: SIGNUP_MODE allowlist, drop the two URL lines, make deploy.
+      SIGNUP_MODE: open
+      IMPRINT_URL: https://basalt-ui.com/imprint
+      PRIVACY_URL: https://basalt-ui.com/privacy
       SIGNUP_ALLOWLIST: ${BASALT_UI_DRAW_SIGNUP_ALLOWLIST}
       # No `?schema=`: postgres.js forwards unknown URL params as server startup parameters.
       DATABASE_URL: postgresql://basalt_ui_draw:${BASALT_UI_DRAW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
