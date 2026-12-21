@@ -187,7 +187,7 @@ rollhook-update: require-prod
 ifneq ($(wildcard /etc/vps),)
 	$(OP_RUN) docker compose -f compose.networking.yml pull rollhook
 	$(OP_RUN) docker compose -f compose.networking.yml up -d --wait rollhook
-	@echo "  running: $$(docker exec rollhook curl -sf http://localhost:7700/health || echo '<not answering yet>')"
+	@echo "  running: $$(docker exec rollhook rollhook health >/dev/null && echo ok || echo '<not answering yet>')"
 else
 	@ssh vps "cd ~/vps && git pull --ff-only -q && ENV=prod make --no-print-directory rollhook-update"
 endif
