@@ -7,7 +7,6 @@ compose.monitoring.yml        Monitoring (ClickStack, Dozzle, host-agent + host-
 compose.dev.yml               Local dev (Valkey + MariaDB + ClickStack with ports exposed; Postgres is the mini's Homebrew server, not here)
 apps/weatherorb/compose.yml        weatherorb-site — nginx:alpine serving `site/` read-only; apex + www routers (www → apex 301). No RollHook, no registry, no env file (V1's edge/account/egress/probe were removed 2026-11-17)
 apps/weatherorb/site/index.html   the page: the name and "WeatherOrb is being rebuilt."
-apps/rollhook-marketing/compose.yml  rollhook.com marketing site — managed by RollHook
 apps/basalt-ui-marketing/compose.yml  basalt-ui.com marketing site (Astro docs) — managed by RollHook
 apps/basalt-ui-draw/compose.yml  basalt-ui-draw: the hosted Draw API, Postgres schema `basalt_ui_draw` and bucket prefix `draw/prod/`, own `.env` (`make basalt-ui-draw-env`). RollHook-managed.
 apps/email-gateway/compose.yml  email-gateway (Bun + Resend) — sends FPP contact-form + daily-analytics + SY Serendipity charter-request emails. RollHook-managed.

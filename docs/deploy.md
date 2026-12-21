@@ -50,7 +50,6 @@ What `make verify` probes per app, and the Kuma monitor that watches it:
 | fpp | `https://server.free-planning-poker.com/health` · `https://analytics.free-planning-poker.com/health` · beta `https://next.free-planning-poker.com/api/health` | `FPP - Server - HTTP` · `FPP - Analytics - HTTP` |
 | imgproxy | `https://img.<your-domain>/rs:fit:100/misc/monitor-probe.jpg` | `ImageCDN - HTTP` · `ImageCDN Origin - HTTP` |
 | photo-gallery | `https://photos.<your-domain>/` | `Photos - HTTP` |
-| rollhook-marketing | `https://rollhook.com/` | — |
 | shutterflow | `https://shutterflow.app/health` | — |
 | weatherorb | `https://weatherorb.com/` | `WeatherOrb - HTTP` |
 

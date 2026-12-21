@@ -713,7 +713,7 @@ prune-cron-install: require-prod
 # Faces: AGENTS.md → Validate / Deploy / Verify & Monitor / Gotchas.
 
 # Known apps — the app directories under apps/. Both error paths list these.
-KNOWN_APPS := basalt-ui-draw basalt-ui-marketing email-gateway fpp imgproxy photo-gallery rollhook-marketing shutterflow weatherorb
+KNOWN_APPS := basalt-ui-draw basalt-ui-marketing email-gateway fpp imgproxy photo-gallery shutterflow weatherorb
 
 # Files changed since the last recorded deploy → the targets `make deploy` (no
 # APP) applies. `apps/<name>/**` maps to that app; the shared stacks map to their
@@ -740,7 +740,6 @@ APP_SERVICE_fpp                 := fpp-server fpp-analytics
 APP_SERVICE_OPTIONAL_fpp        := fpp-api
 APP_SERVICE_imgproxy            := imgproxy
 APP_SERVICE_photo-gallery       := photo-gallery
-APP_SERVICE_rollhook-marketing  := rollhook-marketing
 APP_SERVICE_shutterflow         := shutterflow-share
 APP_SERVICE_weatherorb          := weatherorb-site
 # Apps whose first image does not exist yet: verify passes them while the host has neither a
@@ -828,8 +827,6 @@ findings:
 #   fpp → fpp-up · imgproxy → imgproxy-up ·
 #   photo-gallery → photo-gallery-up ·
 #   shutterflow → shutterflow-up · weatherorb → weatherorb-up
-#   rollhook-marketing has NO -up target: its image is built and rolled by CI
-#   (ghcr.io/jkrumm/rollhook-marketing), so deploy reports that and exits 0.
 #
 # With no APP (the repo-contract loop) deploy applies that same per-app dispatch
 # to whatever `git diff --name-only $(cat .deploy-sha) HEAD` reports (see
@@ -852,10 +849,7 @@ ifeq ($(APP),)
 	@git rev-parse HEAD > .deploy-sha; printf '%s\n' "$(DEPLOY_AFFECTED)" > .deploy-apps
 else
 	@[ "$(filter $(APP),$(KNOWN_APPS))" = "$(APP)" ] || { echo "ERROR: unknown app '$(APP)'"; echo "known apps: $(KNOWN_APPS)"; exit 1; }
-	@case "$(APP)" in \
-		rollhook-marketing) echo "deployed by CI on push" ;; \
-		*) $(MAKE) --no-print-directory $(APP)-up ;; \
-	esac
+	@$(MAKE) --no-print-directory $(APP)-up
 endif
 endif
 
@@ -940,7 +934,6 @@ else
 		weatherorb)          url="https://weatherorb.com/" ;; \
 		shutterflow)         url="https://shutterflow.app/health" ;; \
 		basalt-ui-marketing) url="https://basalt-ui.com/" ;; \
-		rollhook-marketing)  url="https://rollhook.com/" ;; \
 		*)                   url="" ;; \
 	esac; \
 	if [ -n "$$url" ]; then \
