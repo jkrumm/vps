@@ -204,7 +204,7 @@ services:
       - /home/jkrumm/vps/apps:/home/jkrumm/vps/apps
 
     healthcheck:
-      test: ["CMD", "curl", "-sf", "http://localhost:7700/health"]
+      test: ["CMD", "rollhook", "health"]
       interval: 10s
       timeout: 5s
       start_period: 10s
