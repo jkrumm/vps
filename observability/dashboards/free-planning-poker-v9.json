@@ -32,6 +32,7 @@
   "tiles": [
     {
       "config": {
+        "asRatio": false,
         "displayType": "line",
         "fillNulls": false,
         "numberFormat": {
@@ -53,7 +54,7 @@
       },
       "containerId": "up",
       "h": 4,
-      "id": "6b034e5aad8bb4d9c729574b",
+      "id": "6b2b0993ce49624e64dddebb",
       "name": "fpp-api process uptime (a drop is a restart)",
       "w": 12,
       "x": 0,
@@ -336,7 +337,7 @@
       },
       "containerId": "broken",
       "h": 6,
-      "id": "6b034e5aad8bb4d9c729574c",
+      "id": "6b2b0993ce49624e64dddebc",
       "name": "Sessions with a browser error",
       "w": 6,
       "x": 0,
