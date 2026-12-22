@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "finances (standard)",
+  "displayName": "finances (standard) - finances errors (error spans or 5xx; count)",
+  "interval": "15m",
+  "message": null,
+  "name": "finances errors >= 3 (15m)",
+  "note": "Error burst of finances (argo, repo argo): 3 or more inbound error spans (server spans or 5xx; outbound client calls left out) in 15 minutes.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 3,
+  "thresholdType": "above",
+  "tile": "finances errors (error spans or 5xx; count)"
+}
