@@ -41,6 +41,21 @@ ERROR_SCOPES = {
 }
 GENERATED_TAG = "generated"
 KINDS = ("dashboards", "alerts")
+# `logs`: the service records each server fault as an ERROR/FATAL log, so the tile and the alert count logs, plus the
+# log events named in the entry's `error_events`.
+LOGS_SCOPE = "logs"
+# HyperDX alert intervals.
+WINDOWS = {
+    "1m": "1 minute",
+    "5m": "5 minutes",
+    "15m": "15 minutes",
+    "30m": "30 minutes",
+    "1h": "1 hour",
+    "6h": "6 hours",
+    "12h": "12 hours",
+    "1d": "1 day",
+}
+EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*$")
 # The values land inside SQL string literals and file names.
 SAFE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
@@ -72,16 +87,68 @@ def marked_entries(registry_path):
         for key in ("name", "namespace", "repo", "env"):
             if not SAFE.match(str(entry.get(key, ""))):
                 raise Refused(f"{name}: {key} {entry.get(key)!r} must be lowercase words joined by '-'")
-        if entry.get("error_scope", "all") not in ERROR_SCOPES:
-            raise Refused(f"{name}: error_scope {entry.get('error_scope')!r} must be one of: {', '.join(ERROR_SCOPES)}")
+        check_error_fields(entry)
         entries.append(entry)
     return sorted(entries, key=lambda e: e["name"])
 
 
+def check_error_fields(entry):
+    """The optional fields that shape the error alert."""
+    name = entry.get("name")
+    scope = entry.get("error_scope", "all")
+    scopes = (*ERROR_SCOPES, LOGS_SCOPE)
+    if scope not in scopes:
+        raise Refused(f"{name}: error_scope {scope!r} must be one of: {', '.join(scopes)}")
+    threshold = entry.get("error_threshold", 3)
+    if type(threshold) is not int or threshold < 1:
+        raise Refused(f"{name}: error_threshold {threshold!r} must be a whole number of 1 or more")
+    window = entry.get("error_window", "15m")
+    if window not in WINDOWS:
+        raise Refused(f"{name}: error_window {window!r} must be one of: {', '.join(WINDOWS)}")
+    events = entry.get("error_events", [])
+    if events and scope != LOGS_SCOPE:
+        raise Refused(f"{name}: error_events needs error_scope: {LOGS_SCOPE}")
+    if not isinstance(events, list) or not all(EVENT.match(str(e)) for e in events):
+        raise Refused(f"{name}: error_events {events!r} must be a list of event names")
+
+
+def error_words(entry):
+    """The template words of the error tile and its alert."""
+    scope = entry.get("error_scope", "all")
+    words = {
+        "__ERROR_THRESHOLD__": entry.get("error_threshold", 3),
+        "__ERROR_WINDOW__": entry.get("error_window", "15m"),
+        "__ERROR_PERIOD__": WINDOWS[entry.get("error_window", "15m")],
+    }
+    if scope != LOGS_SCOPE:
+        where, text = ERROR_SCOPES[scope]
+        return words | {
+            "__ERROR_SOURCE__": "Traces",
+            "__ERROR_TILE__": "error spans or 5xx",
+            "__ERROR_WHERE__": where,
+            "__ERROR_TEXT__": text,
+        }
+    events = entry.get("error_events", [])
+    where = "SeverityNumber >= 17"
+    if events:
+        names = ", ".join(f"'{e}'" for e in events)
+        where = f"({where} OR LogAttributes['event.name'] IN ({names}))"
+    also = "".join(f" or {e}" for e in events)
+    return words | {
+        "__ERROR_SOURCE__": "Logs",
+        "__ERROR_TILE__": f"error logs{also}",
+        "__ERROR_WHERE__": where,
+        "__ERROR_TEXT__": f"error logs{also}",
+    }
+
+
 def substitute(value, words):
     if isinstance(value, str):
+        # A word that is the whole value keeps its type: a threshold stays a number.
+        if value in words:
+            return words[value]
         for token, word in words.items():
-            value = value.replace(token, word)
+            value = value.replace(token, str(word))
         return value
     if isinstance(value, list):
         return [substitute(v, words) for v in value]
@@ -99,8 +166,7 @@ def documents(entry):
         "__NAMESPACE__": entry["namespace"],
         "__REPO__": entry["repo"],
         "__ENV__": entry["env"],
-        "__ERROR_WHERE__": ERROR_SCOPES[entry.get("error_scope", "all")][0],
-        "__ERROR_TEXT__": ERROR_SCOPES[entry.get("error_scope", "all")][1],
+        **error_words(entry),
     }
     doc = substitute(template, words)
     for tile in doc["dashboard"]["tiles"]:

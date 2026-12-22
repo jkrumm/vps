@@ -137,6 +137,23 @@ class Generator(unittest.TestCase):
         self.assertIn(screenshots, queries["p95 latency by route (ms), 8 busiest routes"])
         self.assertNotIn(screenshots, queries["Error rate (%): requests answered with a 5xx or an error"])
 
+    def test_error_logs_scope_threshold_and_window_shape_the_alert(self):
+        fields = "standard: basalt-server, error_scope: logs, error_events: [app.lost], error_threshold: 1, error_window: 1h"
+        self.registry = self.write_registry(MARKED.replace("standard: basalt-server", fields) + UNMARKED)
+        self.assertEqual(self.run_gen()[0], 0)
+        path = ERRORS.replace("3-15m", "1-1h")
+        alert = self.load(path)
+        self.assertEqual((alert["threshold"], alert["interval"]), (1, "1h"))
+        self.assertIn("1 or more error logs or app.lost in 1 hour.", alert["note"])
+        tile = next(t for t in self.load(DASHBOARD)["tiles"] if t["name"] == alert["tile"])
+        self.assertEqual(tile["config"]["source"], "Logs")
+        self.assertIn("LogAttributes['event.name'] IN ('app.lost')", tile["config"]["select"][0]["where"])
+
+    def test_error_events_without_the_logs_scope_are_refused(self):
+        fields = "standard: basalt-server, error_events: [app.lost]"
+        self.registry = self.write_registry(MARKED.replace("standard: basalt-server", fields) + UNMARKED)
+        self.assertEqual(self.run_gen()[0], 2)
+
     def test_error_scope_counts_every_error_span_unless_inbound(self):
         tile = "demo-server errors (error spans or 5xx; count)"
         self.run_gen()

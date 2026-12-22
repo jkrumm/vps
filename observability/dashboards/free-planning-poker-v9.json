@@ -2,33 +2,23 @@
   "containers": [
     {
       "collapsed": false,
-      "id": "health",
-      "title": "Health (fpp-api)"
+      "id": "up",
+      "title": "Up: is it running?"
     },
     {
       "collapsed": false,
-      "id": "latency",
-      "title": "Latency"
+      "id": "fast",
+      "title": "Fast: do commands answer in time?"
     },
     {
       "collapsed": false,
-      "id": "sockets",
-      "title": "Sockets and commands"
+      "id": "used",
+      "title": "Used: is anybody playing?"
     },
     {
       "collapsed": false,
-      "id": "handoff",
-      "title": "Deploy handoff"
-    },
-    {
-      "collapsed": false,
-      "id": "logs",
-      "title": "Logs"
-    },
-    {
-      "collapsed": false,
-      "id": "browser",
-      "title": "Browser (fpp-room)"
+      "id": "broken",
+      "title": "Broken: what fails?"
     }
   ],
   "filters": [],
@@ -40,6 +30,35 @@
     "fpp"
   ],
   "tiles": [
+    {
+      "config": {
+        "displayType": "line",
+        "fillNulls": false,
+        "numberFormat": {
+          "factor": 1,
+          "output": "duration"
+        },
+        "select": [
+          {
+            "aggFn": "max",
+            "alias": "Uptime",
+            "metricName": "process.uptime",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "up",
+      "h": 4,
+      "id": "6b034e5aad8bb4d9c729574b",
+      "name": "fpp-api process uptime (a drop is a restart)",
+      "w": 12,
+      "x": 0,
+      "y": 0
+    },
     {
       "config": {
         "displayType": "number",
@@ -60,12 +79,12 @@
         ],
         "source": "Metrics"
       },
-      "containerId": "health",
-      "h": 3,
+      "containerId": "up",
+      "h": 4,
       "id": "6b034e5aad8bb4d9c7295734",
       "name": "Connections active",
       "w": 6,
-      "x": 0,
+      "x": 12,
       "y": 0
     },
     {
@@ -88,12 +107,12 @@
         ],
         "source": "Metrics"
       },
-      "containerId": "health",
-      "h": 3,
+      "containerId": "up",
+      "h": 4,
       "id": "6b034e5aad8bb4d9c7295735",
       "name": "Rooms active",
       "w": 6,
-      "x": 6,
+      "x": 18,
       "y": 0
     },
     {
@@ -132,11 +151,157 @@
         ],
         "source": "Metrics"
       },
-      "containerId": "health",
-      "h": 3,
+      "containerId": "fast",
+      "h": 6,
       "id": "6b034e5aad8bb4d9c7295736",
       "name": "Command p99 (ms)",
       "w": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "config": {
+        "asRatio": false,
+        "displayType": "line",
+        "fillNulls": true,
+        "select": [
+          {
+            "aggFn": "quantile",
+            "alias": "p50",
+            "level": 0.5,
+            "metricName": "fpp.command.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "",
+            "whereLanguage": "sql"
+          },
+          {
+            "aggFn": "quantile",
+            "alias": "p95",
+            "level": 0.95,
+            "metricName": "fpp.command.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "",
+            "whereLanguage": "sql"
+          },
+          {
+            "aggFn": "quantile",
+            "alias": "p99",
+            "level": 0.99,
+            "metricName": "fpp.command.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "fast",
+      "h": 6,
+      "id": "6b034e5aad8bb4d9c7295739",
+      "name": "Command duration p50 / p95 / p99 (ms)",
+      "w": 9,
+      "x": 6,
+      "y": 0
+    },
+    {
+      "config": {
+        "asRatio": false,
+        "displayType": "line",
+        "fillNulls": true,
+        "select": [
+          {
+            "aggFn": "quantile",
+            "alias": "p50",
+            "level": 0.5,
+            "metricName": "fpp.fanout.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "",
+            "whereLanguage": "sql"
+          },
+          {
+            "aggFn": "quantile",
+            "alias": "p95",
+            "level": 0.95,
+            "metricName": "fpp.fanout.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "",
+            "whereLanguage": "sql"
+          },
+          {
+            "aggFn": "quantile",
+            "alias": "p99",
+            "level": 0.99,
+            "metricName": "fpp.fanout.duration",
+            "metricType": "histogram",
+            "valueExpression": "",
+            "where": "",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "fast",
+      "h": 6,
+      "id": "6b034e5aad8bb4d9c729573a",
+      "name": "Fan-out duration p50 / p95 / p99 (ms)",
+      "w": 9,
+      "x": 15,
+      "y": 0
+    },
+    {
+      "config": {
+        "asRatio": false,
+        "displayType": "stacked_bar",
+        "fillNulls": true,
+        "groupBy": "LogAttributes['event.name']",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Events",
+            "valueExpression": "",
+            "where": "ServiceName = 'fpp-api' AND LogAttributes['event.name'] != ''",
+            "whereLanguage": "sql"
+          }
+        ],
+        "seriesLimit": 10,
+        "source": "Logs"
+      },
+      "containerId": "used",
+      "h": 6,
+      "id": "6b034e5aad8bb4d9c7295745",
+      "name": "Room and seat events",
+      "w": 12,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "config": {
+        "asRatio": false,
+        "displayType": "stacked_bar",
+        "fillNulls": true,
+        "groupBy": "LogAttributes['event.name']",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Changes",
+            "valueExpression": "",
+            "where": "ServiceName = 'fpp-room' AND SeverityNumber < 17 AND LogAttributes['event.name'] != ''",
+            "whereLanguage": "sql"
+          }
+        ],
+        "seriesLimit": 8,
+        "source": "Logs"
+      },
+      "containerId": "used",
+      "h": 6,
+      "id": "6b034e5aad8bb4d9c7295749",
+      "name": "Connection state changes",
+      "w": 12,
       "x": 12,
       "y": 0
     },
@@ -145,241 +310,35 @@
         "color": "chart-success",
         "colorRules": [
           {
-            "color": "chart-error",
-            "label": "errors",
+            "color": "chart-warning",
+            "label": "one",
             "operator": "gte",
             "value": 1
+          },
+          {
+            "color": "chart-error",
+            "label": "alert",
+            "operator": "gte",
+            "value": 2
           }
         ],
         "displayType": "number",
         "select": [
           {
-            "aggFn": "count",
-            "alias": "Errors",
-            "valueExpression": "",
-            "where": "ServiceName = 'fpp-api' AND SeverityNumber >= 17",
+            "aggFn": "count_distinct",
+            "alias": "Sessions",
+            "valueExpression": "LogAttributes['session.id']",
+            "where": "ServiceName IN ('fpp-room', 'fpp-site') AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SeverityNumber >= 17",
             "whereLanguage": "sql"
           }
         ],
         "source": "Logs"
       },
-      "containerId": "health",
-      "h": 3,
-      "id": "6b034e5aad8bb4d9c7295737",
-      "name": "fpp-api error logs (count)",
+      "containerId": "broken",
+      "h": 6,
+      "id": "6b034e5aad8bb4d9c7295747",
+      "name": "Sessions with a browser error",
       "w": 6,
-      "x": 18,
-      "y": 0
-    },
-    {
-      "config": {
-        "displayType": "number",
-        "select": [
-          {
-            "aggFn": "count",
-            "alias": "Samples fpp-api",
-            "metricName": "fpp.ws.connections.active",
-            "metricType": "sum",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "health",
-      "h": 3,
-      "id": "6b034e5aad8bb4d9c7295738",
-      "name": "fpp-api samples (10m silence alerts)",
-      "w": 24,
-      "x": 0,
-      "y": 3
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "line",
-        "fillNulls": true,
-        "select": [
-          {
-            "aggFn": "quantile",
-            "alias": "p50",
-            "level": 0.5,
-            "metricName": "fpp.command.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          },
-          {
-            "aggFn": "quantile",
-            "alias": "p95",
-            "level": 0.95,
-            "metricName": "fpp.command.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          },
-          {
-            "aggFn": "quantile",
-            "alias": "p99",
-            "level": 0.99,
-            "metricName": "fpp.command.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "latency",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c7295739",
-      "name": "Command duration p50 / p95 / p99 (ms)",
-      "w": 12,
-      "x": 0,
-      "y": 0
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "line",
-        "fillNulls": true,
-        "select": [
-          {
-            "aggFn": "quantile",
-            "alias": "p50",
-            "level": 0.5,
-            "metricName": "fpp.fanout.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          },
-          {
-            "aggFn": "quantile",
-            "alias": "p95",
-            "level": 0.95,
-            "metricName": "fpp.fanout.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          },
-          {
-            "aggFn": "quantile",
-            "alias": "p99",
-            "level": 0.99,
-            "metricName": "fpp.fanout.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "latency",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c729573a",
-      "name": "Fan-out duration p50 / p95 / p99 (ms)",
-      "w": 12,
-      "x": 12,
-      "y": 0
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "line",
-        "fillNulls": true,
-        "groupBy": "Attributes['fpp.command.type']",
-        "select": [
-          {
-            "aggFn": "quantile",
-            "alias": "p95",
-            "level": 0.95,
-            "metricName": "fpp.command.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "seriesLimit": 8,
-        "source": "Metrics"
-      },
-      "containerId": "latency",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c729573b",
-      "name": "Command p95 by type (ms)",
-      "w": 12,
-      "x": 0,
-      "y": 6
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "line",
-        "fillNulls": true,
-        "select": [
-          {
-            "aggFn": "quantile",
-            "alias": "p50",
-            "level": 0.5,
-            "metricName": "fpp.room.seats",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          },
-          {
-            "aggFn": "quantile",
-            "alias": "p95",
-            "level": 0.95,
-            "metricName": "fpp.room.seats",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "latency",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c729573c",
-      "name": "Room seats p50 / p95",
-      "w": 12,
-      "x": 12,
-      "y": 6
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "stacked_bar",
-        "fillNulls": true,
-        "groupBy": "Attributes['fpp.ws.close_code']",
-        "select": [
-          {
-            "aggFn": "increase",
-            "alias": "Closed",
-            "metricName": "fpp.ws.closed",
-            "metricType": "sum",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "seriesLimit": 10,
-        "source": "Metrics"
-      },
-      "containerId": "sockets",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c729573d",
-      "name": "Sockets closed by code",
-      "w": 12,
       "x": 0,
       "y": 0
     },
@@ -401,152 +360,12 @@
         ],
         "source": "Metrics"
       },
-      "containerId": "sockets",
+      "containerId": "broken",
       "h": 6,
       "id": "6b034e5aad8bb4d9c729573e",
       "name": "Abnormal closes (1008, 1009, 1011, 1013)",
-      "w": 12,
-      "x": 12,
-      "y": 0
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "line",
-        "fillNulls": true,
-        "select": [
-          {
-            "aggFn": "increase",
-            "alias": "Resumed",
-            "metricName": "fpp.ws.resumed",
-            "metricType": "sum",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "sockets",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c729573f",
-      "name": "Sockets resumed with their seat token",
-      "w": 12,
-      "x": 0,
-      "y": 6
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "stacked_bar",
-        "fillNulls": true,
-        "groupBy": "Attributes['fpp.nack.reason']",
-        "select": [
-          {
-            "aggFn": "increase",
-            "alias": "Rejected",
-            "metricName": "fpp.command.rejected",
-            "metricType": "sum",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "seriesLimit": 10,
-        "source": "Metrics"
-      },
-      "containerId": "sockets",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c7295740",
-      "name": "Commands rejected by reason",
-      "w": 12,
-      "x": 12,
-      "y": 6
-    },
-    {
-      "config": {
-        "color": "chart-success",
-        "colorRules": [
-          {
-            "color": "chart-error",
-            "label": "any",
-            "operator": "gte",
-            "value": 1
-          }
-        ],
-        "displayType": "number",
-        "select": [
-          {
-            "aggFn": "increase",
-            "alias": "Refused",
-            "metricName": "fpp.room.numbers_exhausted",
-            "metricType": "sum",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "sockets",
-      "h": 3,
-      "id": "6b034e5aad8bb4d9c7295741",
-      "name": "Rooms refused: no number free",
-      "w": 12,
-      "x": 0,
-      "y": 12
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "line",
-        "fillNulls": true,
-        "select": [
-          {
-            "aggFn": "quantile",
-            "alias": "p95",
-            "level": 0.95,
-            "metricName": "fpp.deploy.handoff.duration",
-            "metricType": "histogram",
-            "valueExpression": "",
-            "where": "",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "handoff",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c7295742",
-      "name": "Handoff duration p95 (ms)",
-      "w": 12,
-      "x": 0,
-      "y": 0
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "line",
-        "fillNulls": true,
-        "select": [
-          {
-            "aggFn": "increase",
-            "alias": "Draining closes",
-            "metricName": "fpp.ws.closed",
-            "metricType": "sum",
-            "valueExpression": "",
-            "where": "Attributes['fpp.ws.close_code'] = '4002'",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Metrics"
-      },
-      "containerId": "handoff",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c7295743",
-      "name": "Closes with 4002 (draining)",
-      "w": 12,
-      "x": 12,
+      "w": 9,
+      "x": 6,
       "y": 0
     },
     {
@@ -554,173 +373,42 @@
         "asRatio": false,
         "displayType": "stacked_bar",
         "fillNulls": true,
-        "groupBy": "SeverityText",
+        "groupBy": "ServiceName",
         "select": [
           {
             "aggFn": "count",
-            "alias": "Logs",
+            "alias": "Errors",
             "valueExpression": "",
-            "where": "ServiceName = 'fpp-api' AND SeverityNumber >= 13",
+            "where": "ServiceName IN ('fpp-api', 'fpp-room', 'fpp-site') AND ResourceAttributes['deployment.environment.name'] = 'prod' AND (SeverityNumber >= 17 OR LogAttributes['event.name'] = 'fpp.room.lost')",
             "whereLanguage": "sql"
           }
         ],
         "seriesLimit": 4,
         "source": "Logs"
       },
-      "containerId": "logs",
+      "containerId": "broken",
       "h": 6,
       "id": "6b034e5aad8bb4d9c7295744",
-      "name": "Warnings and errors by severity",
-      "w": 12,
-      "x": 0,
-      "y": 0
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "stacked_bar",
-        "fillNulls": true,
-        "groupBy": "LogAttributes['event.name']",
-        "select": [
-          {
-            "aggFn": "count",
-            "alias": "Events",
-            "valueExpression": "",
-            "where": "ServiceName = 'fpp-api' AND LogAttributes['event.name'] != ''",
-            "whereLanguage": "sql"
-          }
-        ],
-        "seriesLimit": 5,
-        "source": "Logs"
-      },
-      "containerId": "logs",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c7295745",
-      "name": "Room lifecycle events",
-      "w": 12,
-      "x": 12,
+      "name": "Errors by service (error logs and rooms lost)",
+      "w": 9,
+      "x": 15,
       "y": 0
     },
     {
       "config": {
         "displayType": "search",
-        "select": "Timestamp, SeverityText, Body, LogAttributes",
+        "select": "Timestamp, ServiceName, SeverityText, Body, LogAttributes",
         "source": "Logs",
-        "where": "ServiceName:\"fpp-api\" AND SeverityNumber:>=13",
+        "where": "(ServiceName:\"fpp-api\" OR ServiceName:\"fpp-room\" OR ServiceName:\"fpp-site\") AND (SeverityNumber:>=17 OR LogAttributes.event.name:\"fpp.room.lost\")",
         "whereLanguage": "lucene"
       },
-      "containerId": "logs",
+      "containerId": "broken",
       "h": 6,
       "id": "6b034e5aad8bb4d9c7295746",
-      "name": "Recent fpp-api warnings and errors",
+      "name": "Recent errors and rooms lost",
       "w": 24,
       "x": 0,
       "y": 6
-    },
-    {
-      "config": {
-        "color": "chart-success",
-        "colorRules": [
-          {
-            "color": "chart-warning",
-            "label": "some",
-            "operator": "gte",
-            "value": 1
-          },
-          {
-            "color": "chart-error",
-            "label": "many",
-            "operator": "gte",
-            "value": 25
-          }
-        ],
-        "displayType": "number",
-        "select": [
-          {
-            "aggFn": "count",
-            "alias": "Browser errors",
-            "valueExpression": "",
-            "where": "ServiceName = 'fpp-room' AND SeverityNumber >= 17",
-            "whereLanguage": "sql"
-          }
-        ],
-        "source": "Logs"
-      },
-      "containerId": "browser",
-      "h": 3,
-      "id": "6b034e5aad8bb4d9c7295747",
-      "name": "Browser errors (count)",
-      "w": 6,
-      "x": 0,
-      "y": 0
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "stacked_bar",
-        "fillNulls": true,
-        "groupBy": "LogAttributes['fpp.component']",
-        "select": [
-          {
-            "aggFn": "count",
-            "alias": "Errors",
-            "valueExpression": "",
-            "where": "ServiceName = 'fpp-room' AND SeverityNumber >= 17",
-            "whereLanguage": "sql"
-          }
-        ],
-        "seriesLimit": 8,
-        "source": "Logs"
-      },
-      "containerId": "browser",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c7295748",
-      "name": "Browser errors by component",
-      "w": 12,
-      "x": 0,
-      "y": 3
-    },
-    {
-      "config": {
-        "asRatio": false,
-        "displayType": "stacked_bar",
-        "fillNulls": true,
-        "groupBy": "LogAttributes['event.name']",
-        "select": [
-          {
-            "aggFn": "count",
-            "alias": "Changes",
-            "valueExpression": "",
-            "where": "ServiceName = 'fpp-room' AND SeverityNumber < 17 AND LogAttributes['event.name'] != ''",
-            "whereLanguage": "sql"
-          }
-        ],
-        "seriesLimit": 8,
-        "source": "Logs"
-      },
-      "containerId": "browser",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c7295749",
-      "name": "Connection state changes",
-      "w": 12,
-      "x": 12,
-      "y": 3
-    },
-    {
-      "config": {
-        "displayType": "search",
-        "select": "Timestamp, SeverityText, Body, LogAttributes",
-        "source": "Logs",
-        "where": "ServiceName:\"fpp-room\" AND SeverityNumber:>=17",
-        "whereLanguage": "lucene"
-      },
-      "containerId": "browser",
-      "h": 6,
-      "id": "6b034e5aad8bb4d9c729574a",
-      "name": "Recent browser errors",
-      "w": 24,
-      "x": 0,
-      "y": 9
     }
   ]
 }

@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "fpp-api (standard)",
+  "displayName": "fpp-api (standard) - fpp-api errors (error logs or fpp.room.lost; count)",
+  "interval": "1h",
+  "message": null,
+  "name": "fpp-api errors >= 1 (1h)",
+  "note": "Error burst of fpp-api (free-planning-poker, repo free-planning-poker): 1 or more error logs or fpp.room.lost in 1 hour.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 1,
+  "thresholdType": "above",
+  "tile": "fpp-api errors (error logs or fpp.room.lost; count)"
+}

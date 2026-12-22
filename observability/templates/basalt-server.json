@@ -123,7 +123,7 @@
               "color": "chart-error",
               "label": "error burst",
               "operator": "gte",
-              "value": 3
+              "value": "__ERROR_THRESHOLD__"
             }
           ],
           "displayType": "number",
@@ -141,11 +141,11 @@
               "whereLanguage": "sql"
             }
           ],
-          "source": "Traces"
+          "source": "__ERROR_SOURCE__"
         },
         "h": 5,
         "id": "errors",
-        "name": "__SERVICE__ errors (error spans or 5xx; count)",
+        "name": "__SERVICE__ errors (__ERROR_TILE__; count)",
         "w": 6,
         "x": 12,
         "y": 28
@@ -212,19 +212,19 @@
         }
       ],
       "dashboard": "__SERVICE__ (standard)",
-      "displayName": "__SERVICE__ (standard) - __SERVICE__ errors (error spans or 5xx; count)",
-      "interval": "15m",
+      "displayName": "__SERVICE__ (standard) - __SERVICE__ errors (__ERROR_TILE__; count)",
+      "interval": "__ERROR_WINDOW__",
       "message": null,
-      "name": "__SERVICE__ errors >= 3 (15m)",
-      "note": "Error burst of __SERVICE__ (__NAMESPACE__, repo __REPO__): 3 or more __ERROR_TEXT__ in 15 minutes.",
+      "name": "__SERVICE__ errors >= __ERROR_THRESHOLD__ (__ERROR_WINDOW__)",
+      "note": "Error burst of __SERVICE__ (__NAMESPACE__, repo __REPO__): __ERROR_THRESHOLD__ or more __ERROR_TEXT__ in __ERROR_PERIOD__.",
       "numConsecutiveWindows": null,
       "source": "tile",
       "tags": [
         "generated"
       ],
-      "threshold": 3,
+      "threshold": "__ERROR_THRESHOLD__",
       "thresholdType": "above",
-      "tile": "__SERVICE__ errors (error spans or 5xx; count)"
+      "tile": "__SERVICE__ errors (__ERROR_TILE__; count)"
     },
     {
       "channels": [

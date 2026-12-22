@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Free Planning Poker v9",
+  "displayName": "Free Planning Poker v9 - Sessions with a browser error",
+  "interval": "1d",
+  "message": null,
+  "name": "fpp-room errors in >= 2 sessions (1d)",
+  "note": "Errors in 2 or more browser sessions of the v9 room app or site pages in one day. One visitor's broken browser is not enough.",
+  "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
+  "source": "tile",
+  "tags": [
+    "fpp"
+  ],
+  "threshold": 2,
+  "thresholdType": "above",
+  "tile": "Sessions with a browser error"
+}

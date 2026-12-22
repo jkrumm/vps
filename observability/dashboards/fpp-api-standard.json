@@ -1,0 +1,204 @@
+{
+  "filters": [],
+  "name": "fpp-api (standard)",
+  "savedFilterValues": [],
+  "savedQuery": null,
+  "savedQueryLanguage": null,
+  "tags": [
+    "generated"
+  ],
+  "tiles": [
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "line",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(count() * 60 / $__interval_s, 2) AS requests_per_min FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
+      },
+      "h": 6,
+      "id": "fbda49875d61b007b8b22079",
+      "name": "Requests per minute",
+      "w": 12,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "line",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, round(100 * countIf((StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))) / count(), 2) AS error_pct FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND $__filters GROUP BY ts ORDER BY ts LIMIT 5000"
+      },
+      "h": 6,
+      "id": "bb62415a36d50e38afccebeb",
+      "name": "Error rate (%): requests answered with a 5xx or an error",
+      "w": 12,
+      "x": 12,
+      "y": 0
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "line",
+        "fillNulls": true,
+        "source": "Traces",
+        "sqlTemplate": "SELECT $__timeInterval(Timestamp) AS ts, SpanName AS Route, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND $__filters AND SpanName IN (SELECT SpanName FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Server' AND SpanAttributes['user_agent.name'] != 'HeadlessChrome' AND SpanAttributes['http.route'] != '' GROUP BY SpanName ORDER BY count() DESC LIMIT 8) GROUP BY ts, Route ORDER BY ts LIMIT 5000"
+      },
+      "h": 7,
+      "id": "ee5bfbb1b62af13c7657fd58",
+      "name": "p95 latency by route (ms), 8 busiest routes",
+      "w": 24,
+      "x": 0,
+      "y": 6
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "table",
+        "source": "Traces",
+        "sqlTemplate": "SELECT coalesce(nullIf(SpanAttributes['db.query.text'], ''), nullIf(SpanAttributes['db.statement'], ''), SpanName) AS Statement, count() AS Calls, countIf(StatusCode = 'Error') AS Errors, round(quantile(0.95)(Duration) / 1e6, 1) AS p95_ms, round(max(Duration) / 1e6, 1) AS max_ms FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind = 'Client' AND (SpanAttributes['db.system.name'] != '' OR SpanAttributes['db.system'] != '') AND $__filters GROUP BY Statement ORDER BY p95_ms DESC LIMIT 20"
+      },
+      "h": 8,
+      "id": "30a57dfa83d1bc1cad22f58e",
+      "name": "Slowest database statements (p95 ms)",
+      "w": 24,
+      "x": 0,
+      "y": 13
+    },
+    {
+      "config": {
+        "configType": "sql",
+        "connection": "Local ClickHouse",
+        "displayType": "table",
+        "source": "Traces",
+        "sqlTemplate": "SELECT SpanName AS Job, count() AS Runs, countIf(StatusCode = 'Error') AS Errors, round(quantile(0.95)(Duration) / 1e6) AS p95_ms, max(Timestamp) AS Last_run FROM $__sourceTable WHERE $__timeFilter(Timestamp) AND ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanName LIKE 'job.%' AND $__filters GROUP BY Job ORDER BY Runs DESC LIMIT 30"
+      },
+      "h": 7,
+      "id": "bf8eec045ca0e1491d2e6ff1",
+      "name": "Job runs",
+      "w": 24,
+      "x": 0,
+      "y": 21
+    },
+    {
+      "config": {
+        "displayType": "line",
+        "fillNulls": false,
+        "numberFormat": {
+          "factor": 1,
+          "output": "duration"
+        },
+        "select": [
+          {
+            "aggFn": "max",
+            "alias": "Uptime",
+            "metricName": "process.uptime",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "e497df8bd3e338c596266c2d",
+      "name": "Uptime of the process (a drop is a restart)",
+      "w": 12,
+      "x": 0,
+      "y": 28
+    },
+    {
+      "config": {
+        "color": "chart-success",
+        "colorRules": [
+          {
+            "color": "chart-error",
+            "label": "error burst",
+            "operator": "gte",
+            "value": 1
+          }
+        ],
+        "displayType": "number",
+        "numberFormat": {
+          "mantissa": 0,
+          "output": "number",
+          "thousandSeparated": true
+        },
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Errors",
+            "valueExpression": "",
+            "where": "ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND (SeverityNumber >= 17 OR LogAttributes['event.name'] IN ('fpp.room.lost'))",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Logs"
+      },
+      "h": 5,
+      "id": "8114d3cbbe4d4803547ad3a2",
+      "name": "fpp-api errors (error logs or fpp.room.lost; count)",
+      "w": 6,
+      "x": 12,
+      "y": 28
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Samples",
+            "metricName": "process.uptime",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "aaa95877f6f7535555b25f0d",
+      "name": "fpp-api uptime samples (10m silence alert)",
+      "w": 6,
+      "x": 18,
+      "y": 28
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "numberFormat": {
+          "mantissa": 0,
+          "output": "number",
+          "thousandSeparated": true
+        },
+        "select": [
+          {
+            "aggFn": "max",
+            "alias": "Event loop lag (ms)",
+            "metricName": "basalt.event_loop.lag",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ServiceName = 'fpp-api' AND ResourceAttributes['deployment.environment.name'] = 'prod'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "h": 5,
+      "id": "5f530e0d8941f4270ebd8676",
+      "name": "fpp-api event loop lag (max ms, 15m)",
+      "w": 12,
+      "x": 0,
+      "y": 33
+    }
+  ]
+}
