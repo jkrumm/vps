@@ -12,7 +12,8 @@
 # manually when its image needs refreshing (no zero-downtime requirement —
 # 10-min polling cron, brief restart is fine).
 #
-# fpp-api is the Free Planning Poker rewrite (v9) on the beta host next.free-planning-poker.com:
+# fpp-api is the Free Planning Poker rewrite (v9) on the beta host next.free-planning-poker.com
+# (and, ready for the DNS switch, on the apex's /api, /room and /_room):
 # one image serving the API, the WebSocket and the room app on one port. RollHook rolls it on
 # every push to master of jkrumm/free-planning-poker; it shares nothing with the v1 services
 # above (Postgres schema `fpp`, not MariaDB). Until the cutover v1 stays untouched.
@@ -312,7 +313,8 @@ services:
       # Key of the visitor hash (32+ characters); the app refuses to start without it.
       VISITOR_KEY: ${FPP_VISITOR_KEY}
       # The origin the browser sees: checked on the WebSocket upgrade and on POST /api/contact|feedback.
-      ALLOWED_ORIGINS: https://next.free-planning-poker.com
+      # The apex is listed before the DNS switch so the proxy path can be proven ahead of it.
+      ALLOWED_ORIGINS: https://next.free-planning-poker.com,https://free-planning-poker.com
       # Client address for the app's own limits: Cloudflare's header. Believable because Traefik
       # publishes no public port (websecure is bound to the Tailscale IP), so a request reaches it
       # only through the tunnel, which sits behind Cloudflare's edge.
@@ -358,6 +360,29 @@ services:
       - "traefik.http.routers.fpp-api-room.tls.certresolver=letsencrypt"
       - "traefik.http.routers.fpp-api-room.service=fpp-api"
       - "traefik.http.routers.fpp-api-room.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers-strict@file"
+      # The apex, ready for the DNS switch (until then its DNS points at v1, so no public traffic
+      # reaches these): only the API, the room and its assets, the marketing pages are not served here.
+      # The API carries no noindex; the room keeps it, as neither app sets the header and rooms stay
+      # out of search. Rate limit and header sets as on the beta host. The tracker: umami-fpp.
+      - "traefik.http.routers.fpp-api-apex.rule=Host(`free-planning-poker.com`) && (Path(`/api`) || PathPrefix(`/api/`))"
+      - "traefik.http.routers.fpp-api-apex.entrypoints=websecure"
+      - "traefik.http.routers.fpp-api-apex.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.fpp-api-apex.service=fpp-api"
+      - "traefik.http.routers.fpp-api-apex.middlewares=fpp-api-ratelimit,security-headers@file"
+      - "traefik.http.routers.fpp-api-apex-room.rule=Host(`free-planning-poker.com`) && (Path(`/room`) || PathPrefix(`/room/`) || Path(`/_room`) || PathPrefix(`/_room/`))"
+      - "traefik.http.routers.fpp-api-apex-room.entrypoints=websecure"
+      - "traefik.http.routers.fpp-api-apex-room.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.fpp-api-apex-room.service=fpp-api"
+      - "traefik.http.routers.fpp-api-apex-room.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers-strict@file"
+      # www → apex, prepared: www's DNS still points at v1. A bare redirect, so no header set.
+      - "traefik.http.routers.fpp-www.rule=Host(`www.free-planning-poker.com`)"
+      - "traefik.http.routers.fpp-www.entrypoints=websecure"
+      - "traefik.http.routers.fpp-www.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.fpp-www.service=noop@internal"
+      - "traefik.http.routers.fpp-www.middlewares=fpp-www-redirect"
+      - "traefik.http.middlewares.fpp-www-redirect.redirectregex.regex=^https://www\\.free-planning-poker\\.com/(.*)"
+      - "traefik.http.middlewares.fpp-www-redirect.redirectregex.replacement=https://free-planning-poker.com/$${1}"
+      - "traefik.http.middlewares.fpp-www-redirect.redirectregex.permanent=true"
       # Active health check — Traefik stops routing to the draining instance the moment SIGTERM
       # flips /api/health to 503. Open WebSockets stay; the app closes them with 4002.
       - "traefik.http.services.fpp-api.loadbalancer.healthcheck.path=/api/health"
