@@ -89,7 +89,7 @@
               "output": "percent"
             },
             "valueExpression": "",
-            "where": "Attributes['state'] = 'used'",
+            "where": "Attributes['state'] = 'used' AND ResourceAttributes['host.name'] != 'macbook'",
             "whereLanguage": "sql"
           }
         ],
@@ -167,7 +167,7 @@
               "output": "percent"
             },
             "valueExpression": "",
-            "where": "ResourceAttributes['host.name'] != 'mini'",
+            "where": "ResourceAttributes['host.name'] NOT IN ('mini', 'macbook')",
             "whereLanguage": "sql"
           }
         ],
@@ -198,7 +198,7 @@
               "output": "percent"
             },
             "valueExpression": "",
-            "where": "Attributes['state'] = 'used'",
+            "where": "Attributes['state'] = 'used' AND ResourceAttributes['host.name'] != 'macbook'",
             "whereLanguage": "sql"
           }
         ],
@@ -229,7 +229,7 @@
               "output": "byte"
             },
             "valueExpression": "",
-            "where": "Attributes['direction'] = 'page_out' AND Attributes['type'] = 'major'",
+            "where": "Attributes['direction'] = 'page_out' AND Attributes['type'] = 'major' AND ResourceAttributes['host.name'] != 'macbook'",
             "whereLanguage": "sql"
           }
         ],
