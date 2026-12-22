@@ -12,6 +12,8 @@
 # Makefile refuse or skip every path that recreates it or starts fpp-server: fpp-up and deploy leave
 # both alone, fpp-down and fpp-mariadb-upgrade refuse, prune keeps the stopped server, verify skips it.
 # The server stays stopped and startable for the 14 days after the cutover.
+# RollHook is outside these guards: it falls back to a stopped container, so a push to the branch v1
+# would start fpp-server again. Push nothing there while frozen.
 # Root credentials are read inside the container. thaw needs MARIADB_FPP_PASSWORD.
 # =============================================================================
 set -euo pipefail
