@@ -133,9 +133,9 @@
         },
         "select": [
           {
-            "aggFn": "count",
+            "aggFn": "count_distinct",
             "alias": "Errors",
-            "valueExpression": "",
+            "valueExpression": "TraceId",
             "where": "ServiceName = 'finances' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind != 'Client' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
             "whereLanguage": "sql"
           }
@@ -144,7 +144,7 @@
       },
       "h": 5,
       "id": "af0a03d0922729b0d98b6461",
-      "name": "finances errors (error spans or 5xx; count)",
+      "name": "finances errors (failed traces; count)",
       "w": 6,
       "x": 12,
       "y": 28

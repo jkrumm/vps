@@ -134,9 +134,9 @@
           },
           "select": [
             {
-              "aggFn": "count",
+              "aggFn": "__ERROR_AGG__",
               "alias": "Errors",
-              "valueExpression": "",
+              "valueExpression": "__ERROR_VALUE__",
               "where": "ServiceName = '__SERVICE__' AND ResourceAttributes['deployment.environment.name'] = '__ENV__' AND __ERROR_WHERE__",
               "whereLanguage": "sql"
             }

@@ -33,7 +33,7 @@
 #              `error-class` leaves out the client spans to it that answered HTTP 5xx while they are at most that
 #              share of all client spans to it in 24 h; both keys are required.
 #   error_scope  `all` (default) or `inbound`: the error burst (tile and alert) counts every error span, or only the
-#              inbound ones (server spans, jobs), leaving out outbound client spans. Traces keep them either way. `logs`: it
+#              traces with an inbound one (server spans, jobs), leaving out outbound client spans. Traces keep them either way. `logs`: it
 #              counts ERROR/FATAL logs instead, plus the log events named in `error_events`.
 #   error_threshold, error_window  the error burst fires at this count (default 3) in this HyperDX interval (default
 #              15m). Both are part of the alert's name, so a change needs a new door route.

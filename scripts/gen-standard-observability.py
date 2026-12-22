@@ -32,12 +32,14 @@ OUT = os.path.join(ROOT, "observability")
 STANDARDS = ("basalt-server",)
 # The error burst (the errors tile and its alert). `all` (the default) counts every error span, outbound client spans
 # included. `inbound` leaves the client spans out, so a failure in a third-party call the service makes does not count;
-# its server spans and jobs still do. Value: (WHERE condition, the alert note's words).
+# its server spans and jobs still do. It counts traces, not spans: one failed job run marks several nested spans.
+# Value: (WHERE condition, aggregation, its value expression, the tile's words, the alert note's words).
 ERROR_SCOPES = {
     "all": ("(StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
-            "error spans or 5xx"),
+            "count", "", "error spans or 5xx", "error spans or 5xx"),
     "inbound": ("SpanKind != 'Client' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
-                "inbound error spans (server spans or 5xx; outbound client calls left out)"),
+                "count_distinct", "TraceId", "failed traces",
+                "failed traces (traces with an inbound error span or 5xx; outbound client calls left out)"),
 }
 GENERATED_TAG = "generated"
 KINDS = ("dashboards", "alerts")
@@ -121,10 +123,12 @@ def error_words(entry):
         "__ERROR_PERIOD__": WINDOWS[entry.get("error_window", "15m")],
     }
     if scope != LOGS_SCOPE:
-        where, text = ERROR_SCOPES[scope]
+        where, agg, value, tile, text = ERROR_SCOPES[scope]
         return words | {
             "__ERROR_SOURCE__": "Traces",
-            "__ERROR_TILE__": "error spans or 5xx",
+            "__ERROR_TILE__": tile,
+            "__ERROR_AGG__": agg,
+            "__ERROR_VALUE__": value,
             "__ERROR_WHERE__": where,
             "__ERROR_TEXT__": text,
         }
@@ -136,6 +140,8 @@ def error_words(entry):
     also = "".join(f" or {e}" for e in events)
     return words | {
         "__ERROR_SOURCE__": "Logs",
+        "__ERROR_AGG__": "count",
+        "__ERROR_VALUE__": "",
         "__ERROR_TILE__": f"error logs{also}",
         "__ERROR_WHERE__": where,
         "__ERROR_TEXT__": f"error logs{also}",

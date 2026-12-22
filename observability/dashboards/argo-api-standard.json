@@ -133,9 +133,9 @@
         },
         "select": [
           {
-            "aggFn": "count",
+            "aggFn": "count_distinct",
             "alias": "Errors",
-            "valueExpression": "",
+            "valueExpression": "TraceId",
             "where": "ServiceName = 'argo-api' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind != 'Client' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
             "whereLanguage": "sql"
           }
@@ -144,7 +144,7 @@
       },
       "h": 5,
       "id": "04bd50ef5e32cf4bb2dc82d5",
-      "name": "argo-api errors (error spans or 5xx; count)",
+      "name": "argo-api errors (failed traces; count)",
       "w": 6,
       "x": 12,
       "y": 28

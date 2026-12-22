@@ -159,11 +159,18 @@ class Generator(unittest.TestCase):
         self.run_gen()
         self.assertNotIn("Client", {t["name"]: t for t in self.load(DASHBOARD)["tiles"]}[tile]["config"]["select"][0]["where"])
         self.assertIn("3 or more error spans or 5xx", self.load(ERRORS)["note"])
+        select = {t["name"]: t for t in self.load(DASHBOARD)["tiles"]}[tile]["config"]["select"][0]
+        self.assertEqual((select["aggFn"], select["valueExpression"]), ("count", ""))
         self.registry = self.write_registry(MARKED.replace("standard: basalt-server", "standard: basalt-server, error_scope: inbound") + UNMARKED)
         self.assertEqual(self.run_gen()[0], 0)
-        where = {t["name"]: t for t in self.load(DASHBOARD)["tiles"]}[tile]["config"]["select"][0]["where"]
+        tile = "demo-server errors (failed traces; count)"
+        self.assertEqual(self.load(ERRORS)["tile"], tile)
+        select = {t["name"]: t for t in self.load(DASHBOARD)["tiles"]}[tile]["config"]["select"][0]
+        # One failed job run marks several nested spans of one trace; three failing requests are three traces.
+        self.assertEqual((select["aggFn"], select["valueExpression"]), ("count_distinct", "TraceId"))
+        where = select["where"]
         self.assertIn("AND SpanKind != 'Client' AND (StatusCode = 'Error'", where)
-        self.assertIn("inbound error spans", self.load(ERRORS)["note"])
+        self.assertIn("3 or more failed traces", self.load(ERRORS)["note"])
         self.registry = self.write_registry(MARKED.replace("standard: basalt-server", "standard: basalt-server, error_scope: both"))
         self.assertEqual(self.run_gen()[0], 2)
 
