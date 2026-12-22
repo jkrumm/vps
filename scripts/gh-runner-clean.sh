@@ -12,7 +12,8 @@
 #   - bin.* / externals.* directories the two symlinks do not point at
 #   - _work/_update
 #   - the build caches of a superseded toolchain (`home/cache/<repo>/<runner>/<toolchain>`, weatherorb's
-#     cargo target, ~10 GiB each): every toolchain directory but the newest one per runner
+#     cargo target, ~10 GiB each): every toolchain directory but the highest version per runner, once
+#     nothing anywhere inside it changed for a day (a nested write does not touch the directory itself)
 # only when untouched for a day, so an update in flight (it writes both) is never cut.
 # Every path under the runner home is writable by that user, so a job can put a symlink in any
 # component; running this part as the owner means a symlink can only lead to what the job could
@@ -55,7 +56,7 @@ remove() {
 
 # Runs as the runner user: removes only what that user can already delete.
 sweep_runner_home() {
-  local runner live_bin live_ext dir update runner_cache newest
+  local runner live_bin live_ext dir update runner_cache highest
   for runner in "$RUNNERS_DIR"/*/; do
     runner="${runner%/}"
     live_bin=$(readlink -f "$runner/bin" 2>/dev/null || true)
@@ -75,16 +76,14 @@ sweep_runner_home() {
       remove "$update"
     fi
 
-    # The newest toolchain directory by mtime is the live one.
+    # Toolchain directories are version names. The highest is the current one, however long CI was idle;
+    # a lower one survives while anything inside it was written in the last day.
     for runner_cache in "$runner"/home/cache/*/*/; do
-      newest=""
-      for dir in "$runner_cache"*/; do
-        [[ -z "$newest" || "${dir%/}" -nt "$newest" ]] && newest="${dir%/}"
-      done
+      highest=$(for dir in "$runner_cache"*/; do basename "$dir"; done | sort -V | tail -n 1)
       for dir in "$runner_cache"*/; do
         dir="${dir%/}"
-        [[ "$dir" != "$newest" ]] || continue
-        [[ -z "$(find "$dir" -maxdepth 0 -mtime -1)" ]] || continue
+        [[ "${dir##*/}" != "$highest" ]] || continue
+        [[ -z "$(find "$dir" -mtime -1 -print -quit)" ]] || continue
         remove "$dir"
       done
     done

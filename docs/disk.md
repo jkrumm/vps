@@ -36,7 +36,7 @@ All in `cron/docker-prune` (`make prune-cron-install`), each logs one line per s
 |-|-|-|
 | 04:30 | prod daemon: unused images older than 48 h (RollHook's kept), build cache to 3 GB | `~/docker-prune.log` |
 | 04:35 | runners' daemon: images, volumes, build cache to 3 GB | the gh-runner home's `docker-prune.log` |
-| 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
+| 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, superseded-toolchain build caches, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
 | 04:45 | `scripts/exp-sweep.sh`: closed Issues' scratch | `/var/log/exp-sweep.log` |
 | every 15 min | `scripts/disk-pressure.sh`, only at 82 % used or over (below) | `/var/log/disk-pressure.log` |
 | 05:00 | `scripts/disk_budget.py`: sum check, measure every row, unknown paths over 5 GiB, status file `/var/tmp/disk-budget.json`, one signal per over-cap owner (refiled every 7 days while over) | `/var/log/disk-budget.log` |
