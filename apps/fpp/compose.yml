@@ -330,6 +330,10 @@ services:
       # appends /fpp) and the same 1Password item. An empty secret = the route answers 503.
       EMAIL_GATEWAY_URL: http://email-gateway:3010
       EMAIL_GATEWAY_SECRET_KEY: ${FPP_EMAIL_GATEWAY_SECRET_KEY:-}
+      # Umami (the statistics page's visitor counts, read by the daily st-traffic job): base URL and
+      # read key from op://common/umami. Empty = the job skips; the values are never logged or printed.
+      UMAMI_URL: ${UMAMI_URL:-}
+      UMAMI_API_KEY: ${UMAMI_API_KEY:-}
       # Beta host only: lets the importer's --replace empty the schema (make fpp-beta-refresh). The
       # cutover runs that once more and then REMOVES this line, so production refuses a replace.
       FPP_BETA: "1"

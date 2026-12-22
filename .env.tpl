@@ -39,6 +39,10 @@ FACTORY_FEEDBACK_TOKEN=op://vps/fpp-feedback/token
 MINI_TAILNET_NAME=op://vps/config/MINI_TAILNET_NAME
 MINI_TAILSCALE_IP=op://vps/config/MINI_TAILSCALE_IP
 
+# --- Umami read access for fpp-api (statistics job); the common item, not the umami service's vault ---
+UMAMI_URL=op://common/umami/URL
+UMAMI_API_KEY=op://common/umami/API_KEY
+
 # --- Services ---
 UMAMI_DB_PASSWORD=op://vps/umami/DB_PASSWORD
 UMAMI_APP_SECRET=op://vps/umami/APP_SECRET

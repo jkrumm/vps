@@ -22,6 +22,10 @@ FPP_ANALYTICS_SECRET_TOKEN=op://vps/fpp/ANALYTICS_SECRET_TOKEN
 FPP_ANALYTICS_SENTRY_DSN=op://vps/fpp/ANALYTICS_SENTRY_DSN
 FPP_EMAIL_GATEWAY_SECRET_KEY=op://vps/email-gateway/SECRET_KEY
 
+# Umami read access for fpp-api (statistics job); the common item, as in the root .env.tpl.
+UMAMI_URL=op://common/umami/URL
+UMAMI_API_KEY=op://common/umami/API_KEY
+
 UPTIME_KUMA_FPP_ANALYTICS_UPDATER_PUSH_URL=op://vps/config/UPTIME_KUMA_FPP_ANALYTICS_UPDATER_PUSH_URL
 
 FACTORY_FEEDBACK_TOKEN=op://vps/fpp-feedback/token
