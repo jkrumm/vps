@@ -18,7 +18,7 @@ no row covers.
 |-|-|-|-|-|-|
 | `containerd` | `/var/lib/containerd` | vps | data | 30 | Prod's image store: live images plus RollHook's 5 tags per app (`ROLLHOOK_IMAGE_KEEP_COUNT`); `cron/docker-prune` 04:30 removes unused images older than 48 h, except RollHook's (`scripts/prune-images.sh`), and caps build cache at 3 GB; at 82 % used the pressure reclaim shortens that to 12 h. |
 | `docker` | `/var/lib/docker` | vps | data | 13 | Volumes are data and never pruned: ClickHouse 30 d TTL (7 d system logs), RollHook 5 tags per repo, the databases. |
-| `runner-docker` | `/home/gh-runner/.local` | vps | build | 12 | The runners' rootless daemon: images and volumes pruned daily 04:35, build cache capped at **3 GB** (was 6 until issue 2849). Peak is the day's churn plus the cap. |
+| `runner-docker` | `/home/gh-runner/.local` | vps | build | 12 | The runners' rootless daemon: images and volumes pruned daily 04:35, build cache capped at **3 GB** (was 6 until issue 2849). Volumes labelled `vps.prune.keep` (a job's own cache) survive that prune; together they are held to 6 GiB, largest dropped first (`scripts/gh-runner-clean.sh` 04:40). Peak is the day's churn plus the cap plus the kept volumes. |
 | `runners` | `/home/gh-runner/runners` | vps | build | 7 | One checkout per runner and repo (`actions/checkout` replaces it) and each runner's own Bun binary (`home/.bun/bin`, about 90 MB each); `scripts/gh-runner-clean.sh` 04:40 drops self-update leftovers (1.3 GB per runner and update). The job HOMEs' `home/cache` is the next row and not counted here. |
 | `runner-cache` | `/home/gh-runner/runners/*/home/cache` | weatherorb | build | 11 | weatherorb's cargo home and target, one per runner and toolchain. Its core job wipes the target once the cache reaches 11 whole GiB (`CORE_CACHE_LIMIT_GIB=10`, checked before each run); `scripts/gh-runner-clean.sh` 04:40 drops superseded toolchains. |
 | `runner-tools` | `/home/gh-runner/{.bun,.cache,.npm,.docker}` | vps | cache | 6 | Keyed by lockfile contents, 4.4 GB measured 2026-12-03, slow growth. Includes the Playwright browsers (`.cache/ms-playwright`; Playwright drops revisions no checkout uses). |
@@ -36,8 +36,8 @@ All in `cron/docker-prune` (`make prune-cron-install`), each logs one line per s
 | Time | Job | Log |
 |-|-|-|
 | 04:30 | prod daemon: unused images older than 48 h (RollHook's kept), build cache to 3 GB | `~/docker-prune.log` |
-| 04:35 | runners' daemon: images, volumes, build cache to 3 GB | the gh-runner home's `docker-prune.log` |
-| 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, superseded-toolchain build caches, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
+| 04:35 | runners' daemon: images, volumes without `vps.prune.keep`, build cache to 3 GB | the gh-runner home's `docker-prune.log` |
+| 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, superseded-toolchain build caches, kept volumes over 6 GiB, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
 | 04:45 | `scripts/exp-sweep.sh`: closed Issues' scratch | `/var/log/exp-sweep.log` |
 | every 15 min | `scripts/disk-pressure.sh`, only at 82 % used or over (below) | `/var/log/disk-pressure.log` |
 | 05:00 | `scripts/disk_budget.py`: sum check, measure every row, unknown paths over 5 GiB, status file `/var/tmp/disk-budget.json`, one signal per over-cap owner (refiled every 7 days while over) | `/var/log/disk-budget.log` |

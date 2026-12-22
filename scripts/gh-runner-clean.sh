@@ -19,6 +19,10 @@
 # component; running this part as the owner means a symlink can only lead to what the job could
 # already delete. Root never walks these paths.
 #
+# Then, as the runner user against its rootless daemon: volumes labelled vps.prune.keep survive the 04:35
+# volume prune; while they total over KEEP_VOLUMES_MAX_GIB (6) the largest goes, so the label cannot
+# outgrow the disk budget (docs/disk.md row runner-docker).
+#
 # Deletes, as root, host scratch that only root can reach:
 #   - /tmp/pytest-of-gh-runner and each runner service's private /tmp (CI test leftovers, 1.1 GB;
 #     setup-gh-runner.sh gives every runner a private /tmp, root-owned above the job's tree),
@@ -37,6 +41,8 @@ shopt -s nullglob
 RUNNERS_DIR="${RUNNERS_DIR:-/home/gh-runner/runners}"
 RUNNER_USER="${RUNNER_USER:-gh-runner}"  # the user setup-gh-runner.sh creates; keep the two in step
 TMP_DIR="${TMP_DIR:-/tmp}"
+DOCKER="${DOCKER:-docker}"
+KEEP_VOLUMES_MAX_GIB="${KEEP_VOLUMES_MAX_GIB:-6}"
 freed=0
 failed=0
 
@@ -91,6 +97,38 @@ sweep_runner_home() {
   echo "runner home: freed $((freed / 1024)) MB"
 }
 
+# Runs as the runner user. Sizes come from `system df -v` ("3.062GB", decimal units).
+sweep_kept_volumes() {
+  local kept sizes over name
+  kept=$("$DOCKER" volume ls -q --filter label=vps.prune.keep) || return 1
+  [[ -n "$kept" ]] || return 0
+  sizes=$("$DOCKER" system df -v --format '{{range .Volumes}}{{.Name}} {{.Size}}{{println}}{{end}}') || return 1
+  # The names to remove: largest first, until the rest fits.
+  over=$(awk -v max="$KEEP_VOLUMES_MAX_GIB" '
+    NR == FNR { keep[$1] = 1; next }
+    $1 in keep {
+      unit = $2; sub(/^[0-9.]+/, "", unit)
+      f = unit == "TB" ? 1e12 : unit == "GB" ? 1e9 : unit == "MB" ? 1e6 : unit == "kB" ? 1e3 : 1
+      size[$1] = $2 * f; total += size[$1]
+    }
+    END {
+      while (total > max * 1024 ^ 3) {
+        big = ""
+        for (n in size) if (big == "" || size[n] > size[big]) big = n
+        print big
+        total -= size[big]; delete size[big]
+      }
+    }' <(echo "$kept") <(echo "$sizes"))
+  for name in $over; do
+    if "$DOCKER" volume rm "$name" >/dev/null; then
+      echo "removed kept volume ${name} (kept volumes over ${KEEP_VOLUMES_MAX_GIB} GiB)"
+    else
+      echo "could not remove volume ${name}" >&2
+      failed=1
+    fi
+  done
+}
+
 # Root only: the runners' private /tmp lives under root-owned directories, and the apt cache is root's.
 sweep_root_owned() {
   local pytest_dir unit
@@ -124,12 +162,25 @@ case "${1:-}" in
     sweep_runner_home
     exit "$failed"
     ;;
+  --kept-volumes)
+    # Internal, as --runner-home; DOCKER_HOST names the rootless daemon.
+    cd /tmp
+    sweep_kept_volumes || failed=1
+    exit "$failed"
+    ;;
   "")
     if [[ $EUID -eq 0 ]]; then
       setpriv --reuid="$(id -u "$RUNNER_USER")" --regid="$(id -g "$RUNNER_USER")" --clear-groups \
         env RUNNERS_DIR="$RUNNERS_DIR" bash -s -- --runner-home < "$0" || failed=1
+      sock="/run/user/$(id -u "$RUNNER_USER")/docker.sock"
+      if [[ -S "$sock" ]]; then
+        setpriv --reuid="$(id -u "$RUNNER_USER")" --regid="$(id -g "$RUNNER_USER")" --clear-groups \
+          env HOME="/home/$RUNNER_USER" DOCKER_HOST="unix://$sock" KEEP_VOLUMES_MAX_GIB="$KEEP_VOLUMES_MAX_GIB" \
+          bash -s -- --kept-volumes < "$0" || failed=1
+      fi
     else
       sweep_runner_home
+      sweep_kept_volumes || failed=1
     fi
     sweep_root_owned
     exit "$failed"
