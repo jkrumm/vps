@@ -61,6 +61,21 @@ class Measure(unittest.TestCase):
         self.assertEqual([r["measured_gib"] for r in rows], [1, 1, 1, 7])
         self.assertEqual([r["over"] for r in rows], [False, False, False, True])
 
+    def test_a_nested_path_counts_for_its_own_row_only(self):
+        budget = {"rows": [
+            {"id": "outer", "paths": ["/p/r"], "owner": "a", "cap_gib": 9},
+            {"id": "inner", "paths": ["/p/r/x/cache"], "owner": "b", "cap_gib": 9},
+            {"id": "rest", "paths": [], "rest": True, "owner": "a", "cap_gib": 9},
+        ]}
+        sizes = {"/p/r": 12, "/p/r/x/cache": 11}
+        os_path = os.path.lexists
+        db.os.path.lexists = lambda p: True
+        try:
+            rows = db.measure(budget, du=lambda p: sizes[p] * GIB, used_kib=lambda: 20 * GIB)
+        finally:
+            db.os.path.lexists = os_path
+        self.assertEqual([r["measured_gib"] for r in rows], [1, 11, 8])
+
     def test_one_signal_per_owner_and_refile_window(self):
         rows = [
             {"id": "a", "paths": ["/p/a"], "owner": "alpha", "cap_gib": 2, "measured_gib": 3, "over": True, "enforced_by": "x"},

@@ -50,6 +50,16 @@
       "enforced_by": "one checkout per runner and repo; scripts/gh-runner-clean.sh 04:40 drops self-update leftovers"
     },
     {
+      "id": "runner-cache",
+      "paths": [
+        "/home/gh-runner/runners/*/home/cache"
+      ],
+      "owner": "weatherorb",
+      "cap_gib": 11,
+      "class": "build",
+      "enforced_by": "weatherorb's core job wipes the target above CORE_CACHE_LIMIT_GIB (10); gh-runner-clean.sh drops superseded toolchains"
+    },
+    {
       "id": "runner-tools",
       "paths": [
         "/home/gh-runner/.bun",
@@ -79,7 +89,7 @@
         "/home/jkrumm/agw[0-9]*"
       ],
       "owner": "vps",
-      "cap_gib": 6,
+      "cap_gib": 3,
       "class": "build",
       "enforced_by": "scripts/exp-sweep.sh 04:45: closed Issue's dir removed, else idle 2 days"
     },
@@ -87,8 +97,6 @@
       "id": "home-other",
       "paths": [
         "/home/jkrumm/cache",
-        "/home/jkrumm/orb-sites",
-        "/home/jkrumm/orb-corpus",
         "/home/jkrumm/sizing-probe",
         "/home/jkrumm/shutterflow-releases",
         "/home/jkrumm/photo-gallery-dist",
@@ -96,7 +104,7 @@
         "/home/jkrumm/backups"
       ],
       "owner": "vps",
-      "cap_gib": 3,
+      "cap_gib": 1,
       "class": "data",
       "enforced_by": "small, named; a path that grows past this joins its own row"
     },
@@ -106,7 +114,7 @@
         "/home/jkrumm/clickstack-snapshots"
       ],
       "owner": "vps",
-      "cap_gib": 12,
+      "cap_gib": 10,
       "class": "data",
       "enforced_by": "the snapshot target keeps one (scripts/clickstack-snapshot.sh)"
     },

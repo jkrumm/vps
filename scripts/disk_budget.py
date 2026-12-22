@@ -67,10 +67,14 @@ def disk_used_kib():
 
 
 def measure(budget, du=du_kib, used_kib=disk_used_kib):
-    """Rows with measured_gib; the 'rest' row is whatever the others do not explain."""
+    """Rows with measured_gib; the 'rest' row is whatever the others do not explain. A path of one row
+    inside a path of another counts for the inner row only."""
     rows, explained = [], 0
-    for row in budget["rows"]:
-        kib = None if row.get("rest") else sum(du(p) for p in expand(row["paths"]) if os.path.lexists(p))
+    present = [[p for p in expand(r["paths"]) if os.path.lexists(p)] for r in budget["rows"]]
+    for i, row in enumerate(budget["rows"]):
+        inner = [q for j, paths in enumerate(present) if j != i for q in paths]
+        kib = None if row.get("rest") else sum(
+            du(p) - sum(du(q) for q in inner if q.startswith(p + "/")) for p in present[i])
         explained += kib or 0
         rows.append({**row, "measured_kib": kib})
     for r in rows:
