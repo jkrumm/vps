@@ -197,7 +197,8 @@ services:
       # precedent above). Surfaces deploys as queryable markers in HyperDX
       # with service.name=rollhook.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4319
-      DEPLOY_ENVIRONMENT: prod
+      # RollHook 1.29.0 dropped DEPLOY_ENVIRONMENT: the environment tag is a resource attribute now.
+      OTEL_RESOURCE_ATTRIBUTES: service.namespace=rollhook,deployment.environment.name=prod
     volumes:
       - rollhook-data:/data
       # Mount all app compose dirs — RollHook reads compose.yml from inside the container

@@ -279,7 +279,7 @@ it after rotating any referenced secret.
 | `ROLLHOOK_PUSH_TOKEN` | `<token>` | `vps/rollhook/PUSH_TOKEN`: `docker exec rollhook rollhook token create --scope push --name vps-push`. The password of a `docker push` to RollHook (`docker login rollhook.jkrumm.com -u rollhook`); RollHook serves no images back, so nobody can `docker pull` from it. |
 | `NTFY_URL` | `https://ntfy.<your-domain>/updates` | Deploy success/failure as a native ntfy message, authenticated with `NTFY_TOKEN`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://clickstack:4319` | Unauthed OTLP HTTP on the docker bridge — RollHook is on `monitoring-net`. |
-| `DEPLOY_ENVIRONMENT` | `prod` | Tag attached to deploy logs/markers. |
+| `OTEL_RESOURCE_ATTRIBUTES` | `service.namespace=rollhook,deployment.environment.name=prod` | Resource attributes on every signal; the environment tag is `deployment.environment.name`. RollHook 1.29.0 dropped `DEPLOY_ENVIRONMENT`. |
 
 ---
 
