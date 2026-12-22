@@ -65,16 +65,17 @@ class Measure(unittest.TestCase):
         budget = {"rows": [
             {"id": "outer", "paths": ["/p/r"], "owner": "a", "cap_gib": 9},
             {"id": "inner", "paths": ["/p/r/x/cache"], "owner": "b", "cap_gib": 9},
+            {"id": "deepest", "paths": ["/p/r/x/cache/t"], "owner": "c", "cap_gib": 9},
             {"id": "rest", "paths": [], "rest": True, "owner": "a", "cap_gib": 9},
         ]}
-        sizes = {"/p/r": 12, "/p/r/x/cache": 11}
+        sizes = {"/p/r": 12, "/p/r/x/cache": 11, "/p/r/x/cache/t": 4}
         os_path = os.path.lexists
         db.os.path.lexists = lambda p: True
         try:
             rows = db.measure(budget, du=lambda p: sizes[p] * GIB, used_kib=lambda: 20 * GIB)
         finally:
             db.os.path.lexists = os_path
-        self.assertEqual([r["measured_gib"] for r in rows], [1, 11, 8])
+        self.assertEqual([r["measured_gib"] for r in rows], [1, 7, 4, 8])
 
     def test_one_signal_per_owner_and_refile_window(self):
         rows = [

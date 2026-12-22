@@ -73,8 +73,13 @@ def measure(budget, du=du_kib, used_kib=disk_used_kib):
     present = [[p for p in expand(r["paths"]) if os.path.lexists(p)] for r in budget["rows"]]
     for i, row in enumerate(budget["rows"]):
         inner = [q for j, paths in enumerate(present) if j != i for q in paths]
-        kib = None if row.get("rest") else sum(
-            du(p) - sum(du(q) for q in inner if q.startswith(p + "/")) for p in present[i])
+        kib = None
+        if not row.get("rest"):
+            kib = 0
+            for p in present[i]:
+                below = [q for q in inner if q.startswith(p + "/")]
+                # outermost only: du of a nested path already holds what is nested inside it
+                kib += du(p) - sum(du(q) for q in below if not any(q.startswith(o + "/") for o in below))
         explained += kib or 0
         rows.append({**row, "measured_kib": kib})
     for r in rows:
