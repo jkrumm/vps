@@ -68,7 +68,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         up down networking-up networking-down infra-up infra-down infra-upgrade monitoring-up monitoring-down \
         rollhook-update \
         fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-env \
-        fpp-backup fpp-mariadb-upgrade fpp-shell fpp-restore-local fpp-sync-from-prod fpp-beta-refresh \
+        fpp-backup fpp-mariadb-upgrade fpp-not-frozen fpp-v1-confirm fpp-v1-freeze fpp-v1-thaw fpp-shell fpp-restore-local fpp-sync-from-prod fpp-beta-refresh \
         email-gateway-up email-gateway-down email-gateway-env \
         basalt-ui-draw-up basalt-ui-draw-down basalt-ui-draw-env \
         photo-gallery-up photo-gallery-down \
@@ -198,9 +198,10 @@ endif
 ## IMAGE_TAG pinned to the image its running container uses — a bare `up -d` would pull the
 ## nonexistent :latest (or roll back to it). No container yet = genesis start from :latest.
 fpp-up: require-prod
-	$(OP_RUN) docker compose -f apps/fpp/compose.yml up -d mariadb
+	@if [ -e $(V1_FROZEN_MARKER) ]; then echo "  · v1 is frozen: mariadb and fpp-server left as they are"; \
+	else set -x; $(OP_RUN) docker compose -f apps/fpp/compose.yml up -d mariadb; fi
 	@$(PIN_SH); \
-	for SVC in fpp-server fpp-analytics fpp-analytics-updater; do \
+	for SVC in $(if $(wildcard $(V1_FROZEN_MARKER)),,fpp-server) fpp-analytics fpp-analytics-updater; do \
 	  PINS=$$(pin_all $$SVC:IMAGE_TAG) || exit 1; \
 	  $(OP_RUN) env $$PINS docker compose -f apps/fpp/compose.yml up -d --no-deps $$SVC || exit 1; \
 	done
@@ -216,7 +217,18 @@ fpp-api-up: require-prod
 	  echo "  · fpp-api: no container and no image yet — skipped (first image: free-planning-poker v9-next-deploy; then make fpp-api-up)"; exit 0; \
 	fi; \
 	$(OP_RUN) env $$PINS docker compose -f apps/fpp/compose.yml up -d --no-deps fpp-api
-fpp-down: require-prod ; $(OP_RUN) docker compose -f apps/fpp/compose.yml down
+# `down` and an image upgrade recreate the mariadb container, which drops the freeze's option file.
+fpp-not-frozen:
+	@[ ! -e $(V1_FROZEN_MARKER) ] || { echo "refusing: v1 is frozen ($(V1_FROZEN_MARKER)). make fpp-v1-thaw CONFIRM=yes first"; exit 1; }
+fpp-down: require-prod fpp-not-frozen ; $(OP_RUN) docker compose -f apps/fpp/compose.yml down
+## Cutover — stop v1's writes (MariaDB read-only across restarts, fpp-server stopped) / restore them.
+## Both act on production and refuse without CONFIRM=yes. apps/fpp/AGENTS.md.
+fpp-v1-confirm:
+	@[ "$(CONFIRM)" = "yes" ] || { echo "refusing: this changes v1's writes on production. Re-run with CONFIRM=yes"; exit 1; }
+fpp-v1-freeze: require-prod fpp-v1-confirm
+	./apps/fpp/scripts/v1-freeze.sh freeze
+fpp-v1-thaw: require-prod fpp-v1-confirm
+	$(OP_RUN) ./apps/fpp/scripts/v1-freeze.sh thaw
 fpp-mariadb-setup: require-prod
 	$(OP_RUN) ./apps/fpp/scripts/setup-mariadb.sh
 fpp-cert-sync: require-prod
@@ -239,7 +251,7 @@ fpp-backup: require-prod
 ## RollHook-managed fpp-server / fpp-analytics containers in the same file are left
 ## alone — a bare `compose up -d` there would recreate them off `:latest` and undo
 ## whatever RollHook last deployed.
-fpp-mariadb-upgrade: require-prod
+fpp-mariadb-upgrade: require-prod fpp-not-frozen
 	$(OP_RUN) docker compose -f apps/fpp/compose.yml pull mariadb
 	$(OP_RUN) docker compose -f apps/fpp/compose.yml up -d --wait mariadb
 	@docker exec mariadb mariadbd --version
@@ -688,7 +700,8 @@ db-counts:
 ## Reclaim disk: stopped containers, unused images, build cache. Both envs. Never touches volumes.
 prune:
 	@echo "→ Pruning stopped containers..."
-	@docker container prune -f
+	@# A frozen v1 keeps its stopped fpp-server for the thaw.
+	@docker container prune -f $(if $(wildcard $(V1_FROZEN_MARKER)),--filter "label!=com.docker.compose.service=fpp-server")
 	@echo ""
 	@echo "→ Pruning unused images (tagged + dangling; RollHook's kept)..."
 	@-bash scripts/prune-images.sh --older-than 0
@@ -735,6 +748,8 @@ APP_SERVICE_basalt-ui-draw      := basalt-ui-draw
 APP_SERVICE_basalt-ui-marketing := basalt-ui-marketing
 APP_SERVICE_email-gateway       := email-gateway
 APP_SERVICE_fpp                 := fpp-server fpp-analytics
+# Present while v1's writes are frozen (apps/fpp/scripts/v1-freeze.sh writes it).
+V1_FROZEN_MARKER := apps/fpp/.v1-frozen
 # Checked only while a container exists (the beta host has no image until v9-next-deploy);
 # once it runs, move it into APP_SERVICE_fpp.
 APP_SERVICE_OPTIONAL_fpp        := fpp-api
@@ -942,7 +957,7 @@ else
 		curl -fsS --max-time 20 "$$url" >/dev/null || { echo "✗ $(APP): unhealthy ($$url)"; exit 1; }; \
 		echo "✓ $(APP): healthy"; \
 	else \
-		for s in $(APP_SERVICE_$(APP)); do \
+		for s in $(filter-out $(if $(wildcard $(V1_FROZEN_MARKER)),fpp-server),$(APP_SERVICE_$(APP))); do \
 			id=$$(docker ps -q --filter label=com.docker.compose.service=$$s | head -1); \
 			if [ -z "$$id" ] && [ -n "$(filter $(APP),$(FIRST_DEPLOY_PENDING))" ] && [ -z "$$(docker image ls -q --filter "reference=*/$$s")" ]; then \
 			  echo "  · $$s: no image yet (awaiting RollHook's first deploy, skipped)"; continue; \

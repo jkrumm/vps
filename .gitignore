@@ -24,6 +24,8 @@ traefik/acme.json
 # Repo-contract state — last deployed SHA + affected app list (Makefile `deploy`)
 .deploy-sha
 .deploy-apps
+# v1 is frozen while this exists (apps/fpp/scripts/v1-freeze.sh)
+apps/fpp/.v1-frozen
 __pycache__/
 
 # host-agent build output (agent/build.sh, ocb)
