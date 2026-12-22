@@ -37,7 +37,7 @@
       "owner": "vps",
       "cap_gib": 12,
       "class": "build",
-      "enforced_by": "cron/docker-prune 04:35: images and volumes daily, build cache capped at 3 GB"
+      "enforced_by": "cron/docker-prune 04:35: images and volumes daily (not those labelled vps.prune.keep, held to 6 GiB by scripts/gh-runner-clean.sh 04:40), build cache capped at 3 GB"
     },
     {
       "id": "runners",

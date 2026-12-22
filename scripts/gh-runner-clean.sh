@@ -99,34 +99,31 @@ sweep_runner_home() {
 
 # Runs as the runner user. Sizes come from `system df -v` ("3.062GB", decimal units).
 sweep_kept_volumes() {
-  local kept sizes over name
+  local kept sizes ranked name bytes total=0 max
   kept=$("$DOCKER" volume ls -q --filter label=vps.prune.keep) || return 1
   [[ -n "$kept" ]] || return 0
   sizes=$("$DOCKER" system df -v --format '{{range .Volumes}}{{.Name}} {{.Size}}{{println}}{{end}}') || return 1
-  # The names to remove: largest first, until the rest fits.
-  over=$(awk -v max="$KEEP_VOLUMES_MAX_GIB" '
+  # "<bytes> <name>" per kept volume, largest first.
+  ranked=$(awk '
     NR == FNR { keep[$1] = 1; next }
     $1 in keep {
       unit = $2; sub(/^[0-9.]+/, "", unit)
       f = unit == "TB" ? 1e12 : unit == "GB" ? 1e9 : unit == "MB" ? 1e6 : unit == "kB" ? 1e3 : 1
-      size[$1] = $2 * f; total += size[$1]
-    }
-    END {
-      while (total > max * 1024 ^ 3) {
-        big = ""
-        for (n in size) if (big == "" || size[n] > size[big]) big = n
-        print big
-        total -= size[big]; delete size[big]
-      }
-    }' <(echo "$kept") <(echo "$sizes"))
-  for name in $over; do
+      printf "%.0f %s\n", $2 * f, $1
+    }' <(echo "$kept") <(echo "$sizes") | sort -rn)
+  while read -r bytes name; do total=$((total + ${bytes:-0})); done <<<"$ranked"
+  max=$((KEEP_VOLUMES_MAX_GIB * 1024 * 1024 * 1024))
+  # A volume a running job holds cannot go: the next largest does, so the bound still holds.
+  while read -r bytes name; do
+    ((total > max)) || break
     if "$DOCKER" volume rm "$name" >/dev/null; then
+      total=$((total - bytes))
       echo "removed kept volume ${name} (kept volumes over ${KEEP_VOLUMES_MAX_GIB} GiB)"
     else
       echo "could not remove volume ${name}" >&2
       failed=1
     fi
-  done
+  done <<<"$ranked"
 }
 
 # Root only: the runners' private /tmp lives under root-owned directories, and the apt cache is root's.

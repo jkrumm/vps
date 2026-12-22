@@ -21,7 +21,10 @@ cat >"$tmp/docker" <<'STUB'
 case "$1 $2" in
   "volume ls") printf 'small\nbig\ntiny\n' ;;
   "system df") printf 'small 2GB\nbig 5GB\ntiny 500MB\nunlabelled 40GB\n' ;;
-  "volume rm") echo "$3" >>"${0%/*}/removed" ;;
+  "volume rm")
+    [[ "$3" != "${IN_USE:-}" ]] || exit 1
+    echo "$3" >>"${0%/*}/removed"
+    ;;
 esac
 STUB
 chmod +x "$tmp/docker"
@@ -34,4 +37,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 [[ -d "$cache/1.10.0" ]] || fail "cache written today removed"
 [[ -d "$cache/1.100.0" ]] || fail "highest toolchain cache removed"
 [[ "$(cat "$tmp/removed")" == big ]] || fail "kept volumes: wrong removal"
+rm "$tmp/removed"
+! IN_USE=big DOCKER="$tmp/docker" RUNNERS_DIR="$tmp/runners" TMP_DIR="$tmp/scratch" SKIP_APT_CLEAN=1 bash "$here/gh-runner-clean.sh" &>/dev/null || fail "volume in use: exit 0"
+[[ "$(cat "$tmp/removed")" == small ]] || fail "volume in use: the next largest stayed"
 echo "gh-runner-clean: ok"
