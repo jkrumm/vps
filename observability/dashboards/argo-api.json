@@ -415,6 +415,42 @@
       "w": 6,
       "x": 6,
       "y": 3
+    },
+    {
+      "config": {
+        "color": "chart-success",
+        "colorRules": [
+          {
+            "color": "chart-error",
+            "label": "alert: 2 or more in 1 h",
+            "operator": "gte",
+            "value": 2
+          }
+        ],
+        "displayType": "number",
+        "numberFormat": {
+          "mantissa": 0,
+          "output": "number",
+          "thousandSeparated": true
+        },
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "5xx",
+            "valueExpression": "",
+            "where": "ServiceName = 'argo-api' AND SpanKind = 'Server' AND SpanName LIKE 'GET /ticktick/%' AND toUInt16OrZero(SpanAttributes['http.response.status_code']) >= 500",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Traces"
+      },
+      "containerId": "errors",
+      "h": 5,
+      "id": "6b2b0990ce49624e64ddde3c",
+      "name": "TickTick reads 5xx (count, 1h alert)",
+      "w": 6,
+      "x": 0,
+      "y": 37
     }
   ]
 }

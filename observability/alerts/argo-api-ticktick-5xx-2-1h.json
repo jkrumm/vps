@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Argo API",
+  "displayName": "Argo API - TickTick reads answered 5xx (count over 1 h, alert from 2)",
+  "interval": "1h",
+  "message": null,
+  "name": "argo-api TickTick 5xx >= 2 (1h)",
+  "note": "argo-api server spans of GET /ticktick/* (TickTick reads) answered 5xx: two or more in an hour. argo answers a failed or slow TickTick read from the last good one, so a 5xx here means no last good answer existed. The threshold is 2, not the 3 of the 15 min burst alert: over 2026-12-14 to 22 the hourly maximum was 2 (3 hours reached it, 14 5xx in the week), so 3 would never fire. The 15 min burst alert keeps all other traffic.",
+  "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
+  "source": "tile",
+  "tags": [
+    "argo"
+  ],
+  "threshold": 2,
+  "thresholdType": "above",
+  "tile": "TickTick reads 5xx (count, 1h alert)"
+}

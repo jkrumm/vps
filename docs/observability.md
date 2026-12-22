@@ -210,7 +210,7 @@ the change that adopts the standard, once it emits the names.
 An entry may set `error_scope: logs` (ERROR/FATAL logs, plus the events in `error_events`), `error_threshold` and `error_window` for the error burst; `fpp-api` alerts on one in `1h`, so its file is `alerts/fpp-api-errors-1-1h.json`.
 
 The dashboard shows requests per minute, error rate, p95 by route, the slowest database statements, job runs, uptime and
-the event-loop lag tile. The three alerts read the errors, samples and event-loop tiles. Every tile filters on `service.name` and the entry's `env`. The request and p95 tiles also leave out `HeadlessChrome` (`user_agent.name`): screenshot runs, two thirds of argo-api's server spans in one week. Error tiles and alerts keep all traffic, so a failing screenshot still counts. argo-api sets `error_scope: inbound`: its burst alert leaves out its outbound client spans, so a third-party failure it calls (TickTick 500s, 2026-12-21) stays in traces and in the `Argo API` dashboard's dependency table, not in the alert.
+the event-loop lag tile. The three alerts read the errors, samples and event-loop tiles. Every tile filters on `service.name` and the entry's `env`. The request and p95 tiles also leave out `HeadlessChrome` (`user_agent.name`): screenshot runs, two thirds of argo-api's server spans in one week. Error tiles and alerts keep all traffic, so a failing screenshot still counts. argo-api sets `error_scope: inbound`: its burst alert leaves out its outbound client spans, so a third-party failure it calls (TickTick 500s, 2026-12-21) stays in traces and in the `Argo API` dashboard's dependency table, not in the burst alert. The `argo-api TickTick 5xx >= 2 (1h)` alert counts the TickTick reads' own 5xx (argo's server spans, when no last good answer existed); the 3-in-15-minutes burst is never reached by them, so it has its own.
 
 | The template reads | From a server |
 |-|-|
@@ -634,6 +634,7 @@ Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), e
 | `email-gateway errors >= 3 (15m)` | email-gateway | email-gateway error spans |
 | `rollhook error logs >= 1 (15m)` | rollhook | rollhook error logs |
 | `software-factory error logs >= 20 (15m)` | software-factory | software-factory error logs |
+| `argo-api TickTick 5xx >= 2 (1h)` | argo | argo-api server spans of `GET /ticktick/*` answered 5xx (tile `TickTick reads 5xx (count, 1h alert)` on `Argo API`); 2 or more in an hour, the hourly maximum being 2 in 2026-12-14 to 22 |
 | `argo-api p95 > 3s (15m)` | argo | p95 of argo-api server spans over 15 min above 3 s, headless Chrome left out (tile on `Argo API`); `argo-api p95 > 10s (5m)` stays for stalls |
 
 A service marked `standard: basalt-server` gets its three alerts from a template instead ("Standard defaults").
