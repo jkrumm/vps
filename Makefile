@@ -792,6 +792,7 @@ _check-deploy:
 _check-disk:
 	@bash scripts/test_prune_images.sh
 	@bash scripts/test_disk_pressure.sh
+	@bash scripts/test_gh_runner_clean.sh
 	@bash scripts/test_clickstack_snapshot.sh
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
 	@python3 -I scripts/disk_budget.py --table

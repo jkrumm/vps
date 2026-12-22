@@ -11,6 +11,8 @@
 # Deletes, per runner under $RUNNERS_DIR, as the runner user (RUNNER_USER, gh-runner):
 #   - bin.* / externals.* directories the two symlinks do not point at
 #   - _work/_update
+#   - the build caches of a superseded toolchain (`home/cache/<repo>/<runner>/<toolchain>`, weatherorb's
+#     cargo target, ~10 GiB each): every toolchain directory but the newest one per runner
 # only when untouched for a day, so an update in flight (it writes both) is never cut.
 # Every path under the runner home is writable by that user, so a job can put a symlink in any
 # component; running this part as the owner means a symlink can only lead to what the job could
@@ -23,8 +25,8 @@
 #     can replace the final name with a symlink, and root must not follow it.
 #   - the apt package cache (1.4 GB, only ever refetched; apt-get clean needs root).
 # Factory leads' `~/exp<issue>` scratch is scripts/exp-sweep.sh's (04:45).
-# Job work directories are left alone: they are bounded by one checkout per runner and repo
-# (actions/checkout replaces it).
+# Job work directories and the live toolchain's cache are left alone: they are bounded by one checkout
+# per runner and repo (actions/checkout replaces it) and the repo's own cache limit.
 #
 # Usage: gh-runner-clean.sh   (root from cron, or the runner user directly)
 # =============================================================================
@@ -53,7 +55,7 @@ remove() {
 
 # Runs as the runner user: removes only what that user can already delete.
 sweep_runner_home() {
-  local runner live_bin live_ext dir update
+  local runner live_bin live_ext dir update runner_cache newest
   for runner in "$RUNNERS_DIR"/*/; do
     runner="${runner%/}"
     live_bin=$(readlink -f "$runner/bin" 2>/dev/null || true)
@@ -72,6 +74,20 @@ sweep_runner_home() {
     if [[ -d "$update" && -z "$(find "$update" -maxdepth 0 -mtime -1)" ]]; then
       remove "$update"
     fi
+
+    # The newest toolchain directory by mtime is the live one.
+    for runner_cache in "$runner"/home/cache/*/*/; do
+      newest=""
+      for dir in "$runner_cache"*/; do
+        [[ -z "$newest" || "${dir%/}" -nt "$newest" ]] && newest="${dir%/}"
+      done
+      for dir in "$runner_cache"*/; do
+        dir="${dir%/}"
+        [[ "$dir" != "$newest" ]] || continue
+        [[ -z "$(find "$dir" -maxdepth 0 -mtime -1)" ]] || continue
+        remove "$dir"
+      done
+    done
   done
   echo "runner home: freed $((freed / 1024)) MB"
 }

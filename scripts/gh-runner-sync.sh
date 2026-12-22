@@ -22,7 +22,7 @@ DRY_RUN="${DRY_RUN:-0}"
 instances() {
   case "$1" in
     argo) echo 3 ;;       # parallel job groups: static and build, unit, server
-    weatherorb) echo 0 ;; # retired from this host 2026-12-03
+    weatherorb) echo 1 ;; # paused project: one runner for hygiene, ~10 GiB of build cache each
     *) echo 1 ;;
   esac
 }
