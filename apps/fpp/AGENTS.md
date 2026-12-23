@@ -33,4 +33,4 @@ mysql://fpp:<password>@db.free-planning-poker.com:33306/free-planning-poker?ssl=
 
 ## fpp-api — the v9 beta host
 
-`fpp-api` is the Free Planning Poker rewrite, a service of the same `compose.yml` at `next.free-planning-poker.com`, on the shared Postgres, not MariaDB. Before changing it, its routers, the apex or `www` routing, its env vars or secrets, or running `make fpp-beta-refresh`, `fpp-v1-freeze` or `fpp-v1-thaw`, Read `docs/fpp-api.md`. The beta refresh **deletes the beta's data**; while v1 is frozen, push nothing to `v1`.
+`fpp-api` is the Free Planning Poker rewrite, a service of the same `compose.yml` at `next.free-planning-poker.com`, on the shared Postgres, not MariaDB. Before changing it, its routers, the apex or `www` routing, its env vars or secrets, or running `make fpp-beta-refresh`, `fpp-v1-freeze`, `fpp-v1-thaw` or `fpp-apex-dns`, Read `docs/fpp-api.md`. The beta refresh **deletes the beta's data**; while v1 is frozen, push nothing to `v1`.

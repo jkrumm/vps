@@ -68,7 +68,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         up down networking-up networking-down infra-up infra-down infra-upgrade monitoring-up monitoring-down \
         rollhook-update \
         fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-env \
-        fpp-backup fpp-mariadb-upgrade fpp-not-frozen fpp-v1-confirm fpp-v1-freeze fpp-v1-thaw fpp-shell fpp-restore-local fpp-sync-from-prod fpp-beta-refresh \
+        fpp-backup fpp-mariadb-upgrade fpp-not-frozen fpp-v1-confirm fpp-v1-freeze fpp-v1-thaw fpp-shell fpp-restore-local fpp-sync-from-prod fpp-beta-refresh fpp-apex-dns \
         email-gateway-up email-gateway-down email-gateway-env \
         basalt-ui-draw-up basalt-ui-draw-down basalt-ui-draw-env \
         photo-gallery-up photo-gallery-down \
@@ -271,6 +271,10 @@ fpp-sync-from-prod: require-dev
 ## Beta host — REPLACES the beta's data (next.free-planning-poker.com) with a fresh dump of v1's production
 ## MariaDB, through the importer in the fpp-api image (--replace, needs FPP_BETA=1 on the service). Stops
 ## fpp-api for the apply and starts it again on every exit (not when a rollout's container already runs). Pinned like fpp-api-up. docs/fpp-api.md.
+## Cutover — the apex and www records: MODE=check [EXPECT=vercel|tunnel] reads; MODE=switch|back CONFIRM=yes
+## changes production DNS in one batch (docs/fpp-api.md).
+fpp-apex-dns: require-prod
+	$(OP_RUN) env MODE=$(MODE) EXPECT=$(EXPECT) CONFIRM=$(CONFIRM) ./apps/fpp/scripts/apex-dns.sh
 fpp-beta-refresh: require-prod
 	@$(PIN_SH); PINS=$$(pin_all fpp-api:IMAGE_TAG) || exit 1; \
 	[ -n "$$(echo $$PINS)" ] || { echo "no fpp-api container (make fpp-api-up first)"; exit 1; }; \
