@@ -107,7 +107,7 @@ RollHook-managed images are named `rollhook.jkrumm.com/<name>`: a `docker push` 
 | basalt-ui-draw | `.../basalt-ui-draw` | Hosted Draw API behind the draw.basalt-ui.com Worker — Postgres schema `basalt_ui_draw`, scenes under `draw/prod/` | RollHook |
 | basalt-ui-marketing | `.../basalt-ui-marketing` | basalt-ui.com marketing/docs site (Astro) | RollHook |
 | fpp-server, fpp-analytics, fpp-analytics-updater | `.../fpp-*` | Free Planning Poker backend + analytics — see FPP MariaDB exception | RollHook |
-| fpp-api | `.../fpp-api` | Free Planning Poker v9 beta host (API + WebSocket + room app), `next.free-planning-poker.com` — see `apps/fpp/AGENTS.md` | RollHook |
+| fpp-api | `.../fpp-api` | Free Planning Poker v9 beta host (API + WebSocket + room app), `next.free-planning-poker.com` — see `docs/fpp-api.md` | RollHook |
 
 ---
 

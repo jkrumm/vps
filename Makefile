@@ -222,7 +222,7 @@ fpp-not-frozen:
 	@[ ! -e $(V1_FROZEN_MARKER) ] || { echo "refusing: v1 is frozen ($(V1_FROZEN_MARKER)). make fpp-v1-thaw CONFIRM=yes first"; exit 1; }
 fpp-down: require-prod fpp-not-frozen ; $(OP_RUN) docker compose -f apps/fpp/compose.yml down
 ## Cutover — stop v1's writes (MariaDB read-only across restarts, fpp-server stopped) / restore them.
-## Both act on production and refuse without CONFIRM=yes. apps/fpp/AGENTS.md.
+## Both act on production and refuse without CONFIRM=yes. docs/fpp-api.md.
 fpp-v1-confirm:
 	@[ "$(CONFIRM)" = "yes" ] || { echo "refusing: this changes v1's writes on production. Re-run with CONFIRM=yes"; exit 1; }
 fpp-v1-freeze: require-prod fpp-v1-confirm
@@ -270,7 +270,7 @@ fpp-sync-from-prod: require-dev
 	./apps/fpp/scripts/sync-mariadb-from-vps.sh
 ## Beta host — REPLACES the beta's data (next.free-planning-poker.com) with a fresh dump of v1's production
 ## MariaDB, through the importer in the fpp-api image (--replace, needs FPP_BETA=1 on the service). Stops
-## fpp-api for the apply and starts it again on every exit (not when a rollout's container already runs). Pinned like fpp-api-up. apps/fpp/AGENTS.md.
+## fpp-api for the apply and starts it again on every exit (not when a rollout's container already runs). Pinned like fpp-api-up. docs/fpp-api.md.
 fpp-beta-refresh: require-prod
 	@$(PIN_SH); PINS=$$(pin_all fpp-api:IMAGE_TAG) || exit 1; \
 	[ -n "$$(echo $$PINS)" ] || { echo "no fpp-api container (make fpp-api-up first)"; exit 1; }; \

@@ -17,7 +17,7 @@ make infra-up    / make infra-down
 make monitoring-up / make monitoring-down
 make fpp-up      / make fpp-down   # fpp-up also runs fpp-api-up (skips while fpp-api has no image)
 make fpp-api-up                  # the v9 beta service alone, pinned to its running image
-make fpp-v1-freeze CONFIRM=yes   # cutover: v1's MariaDB read-only, fpp-server stopped (apps/fpp/AGENTS.md)
+make fpp-v1-freeze CONFIRM=yes   # cutover: v1's MariaDB read-only, fpp-server stopped (docs/fpp-api.md)
 make fpp-v1-thaw CONFIRM=yes     # reverses the freeze and proves a write
 make fpp-beta-refresh            # REPLACES the beta's data with a fresh v1 dump (importer --replace; stops fpp-api meanwhile)
 make weatherorb-up    / make weatherorb-down   # the one static page at weatherorb.com (apps/weatherorb/site, nginx, no RollHook)
