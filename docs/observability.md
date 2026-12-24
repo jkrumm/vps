@@ -625,7 +625,7 @@ Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), e
 | `fpp server errors >= 3 (15m)` | free-planning-poker | fpp-server / fpp-analytics 5xx or error spans |
 | `fpp browser errors >= 20 (1h)` | free-planning-poker | browser SDK error spans and `console.error` |
 | `argo-dashboard browser errors >= 20 (1h)` | argo | argo-dashboard error spans and `console.error` |
-| `mail-core errors >= 3 (15m)` | argo | mail-core 5xx or error spans (standard template) |
+| `mail-core errors >= 3 (15m)` | argo | mail-core 5xx or failed traces (standard template, `error_scope: inbound`) |
 | `mail-core silent (10m)` | argo | no `process.uptime` sample in two 5 min windows (standard template) |
 | `iris app errors >= 3 (1h)` | iris | iris-ios / iris-macos error logs |
 | `imgproxy 5xx >= 3 (15m)` | vps | imgproxy HTTP 5xx |
