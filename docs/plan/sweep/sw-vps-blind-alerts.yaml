@@ -1,0 +1,25 @@
+title: "Alerts notice when their own source, their delivery or a CI runner dies"
+kind: chore
+prio: 20
+after: [sw-vps-edge-telemetry]
+facts:
+  why: |-
+    - The container restart and unhealthy alerts read the probe collector; the "host silent" alert counts the other collector (observability/alerts/vps-host-silent-1-sample-10m.json). If the probe dies, both read nothing and stay green.
+    - A refused webhook changes the alert's state and tells nobody; it happened once after an image update. Nothing reads executionErrors.
+    - The runner watchdog looks only at active units (scripts/gh-runner-watchdog.sh:39): a stopped or failed runner is skipped.
+    - home-hub and usage-tracker send spans without a registry entry; four retired entries are past their retention (observability/services.yaml:99). (second reader: confirmed)
+  what: |-
+    observability/alerts, observability/dashboards/infra-hosts.json, observability/services.yaml, scripts/telemetry-lint.py, scripts/test_telemetry_lint.py, scripts/gh-runner-watchdog.sh, scripts/setup-gh-runner.sh, docs/observability.md, docs/gh-runner.md.
+  change: |-
+    - A 10-minute silence tile and alert on container.cpu.utilization for this host, beside the existing one.
+    - telemetry-lint reports each alert that carries executionErrors.
+    - The watchdog also reports an installed runner unit that is not active: a non-zero exit that its timer unit turns into the existing alert path. Its restart rules stay.
+    - Register the two services; delete the four trace-only retired entries, keep the five that emitted metrics.
+  acceptance: |-
+    - Fixture tests for the lint finding and for a runner unit in state failed.
+    - The new alert is live and its door route exists; if this seat cannot set the route, a follow-up Issue names it.
+    - `make check` passes; the lint runs once against production without a new false finding.
+  decided: |-
+    - The error-log alert keeps its threshold as a storm guard: the sweep's.
+  not: |-
+    New thresholds for existing alerts.

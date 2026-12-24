@@ -1,0 +1,25 @@
+title: "Checks read the cron and proxy files that broke before, and unread settings go"
+kind: chore
+prio: 0
+after: [sw-vps-backup-truth, sw-vps-blind-alerts, dotfiles-private:sw-sec-contact-limit]
+facts:
+  why: |-
+    - An unescaped % in a cron command ran nothing for five Sundays (commit f147cf4), and an op reference in a template comment broke an inject (cf394cd). No check reads either (Makefile:779).
+    - The hot-reloaded proxy file is parsed by no check.
+    - Two checks run twice in one make check (Makefile:817).
+    - Two DSN variables and the ingestion key in .env.tpl:31 reach no container; README.md:219 lists storage and mail secrets that no template has.
+    - Three make targets are a retired stub, a finished migration and a copy of cron-install (Makefile:471). (second reader: confirmed)
+  what: |-
+    scripts/lint-compose.py, scripts/test_lint_compose.py, scripts/test_gen_standard_observability.py, scripts/disk_budget.py, Makefile, .env.tpl, .env.dev.tpl, README.md, docs/make-targets.md, docs/disk.md, docs/mini-postgres.md, docs/gh-runner.md, docs/file-map.md, docs/postgres-schema-model.md.
+  change: |-
+    - One test: no unescaped % in a cron command line, no op reference in a comment of an injected template. lint-compose loads every file in traefik/dynamic.
+    - Delete the subset test and the second table run; fix the docstring.
+    - Delete the unread variables, the README rows, and the targets db-shared, dev-pg-container-remove and prune-cron-install; docs point at make cron-install.
+    - Correct the sentence on the schema sync that no longer runs.
+  acceptance: |-
+    - The new test fails on the two old commits' content and passes today. CI time stays near its 21 s median.
+    - `make check` passes; each deleted name has no hit left in the repo.
+  decided: |-
+    - The 1Password items stay, and so do the v1 poker service's other settings until its cutover; the two DSN variables go now, nothing reads them: the sweep's.
+  not: |-
+    Roles, schemas and passwords of unused databases (owner).

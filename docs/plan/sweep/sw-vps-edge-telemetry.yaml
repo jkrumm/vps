@@ -1,0 +1,21 @@
+title: "The proxy stops storing 1.6 million unread metric rows and 49,000 self-made spans a day"
+kind: chore
+prio: 10
+facts:
+  why: |-
+    - The proxy's metric export has no reader left: no dashboard, alert or script uses it (traefik/traefik.yml:74). It is about three quarters of all metric rows, kept 400 days (record of 2026-12-15).
+    - Its Docker provider traces its own polling of the socket proxy: 345,331 of 691,313 client spans between 2026-12-17 and 12-24, without a parent. (second reader: confirmed)
+  what: |-
+    traefik/traefik.yml, clickstack/otel-custom.yaml, observability/services.yaml, docs/observability.md.
+  change: |-
+    - Delete the metrics block. The registry entry keeps signals [traces] and loses budget.metrics, else the lint calls it silent.
+    - Drop the polling spans: first look for a static option of the proxy; else a filter in the internal traces pipeline for service.name traefik and server.address socket-proxy, only when the status is not Error. Confirm that the bundled collector ships the filter processor.
+    - Correct the snippet and the retention sentence; lower the traces budget to 3x the new count.
+  acceptance: |-
+    - 30 minutes after the deploy: no new traefik row in the otel_metrics tables, no polling span without an error, and server spans per hour as before.
+    - Every alert and dashboard that reads traefik still has data (list them in the Issue).
+    - One deploy for both files, checked with make verify: it restarts the public edge.
+  decided: |-
+    - Old rows stay until their TTL: the sweep's.
+  not: |-
+    Sampling of real requests: a lower rate would drop the backends' spans too.

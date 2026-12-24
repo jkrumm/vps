@@ -1,0 +1,25 @@
+title: "Two silent backups report their result, and every store has a restore that was tried"
+kind: chore
+prio: 20
+after: [homelab:sw-homelab-monitors, dotfiles-private:sw-sec-vps-argv]
+facts:
+  why: |-
+    - The mail-gateway backup pushes only when a variable is set that no template sets (scripts/backup-email-gateway.sh:32); the drawing copy pushes nothing (scripts/backup-draw-objects.sh:36). Copies expire after 14 days, so two quiet weeks leave none.
+    - The mail-gateway backup also needs a legacy file (line 21) and will fail for the live store once that file is deleted.
+    - Neither store has a restore path in docs/disaster-recovery.md; its two listing commands (line 48) expand variables before the secrets exist.
+    - The production MariaDB restore drops the database before it has read the dump (apps/fpp/scripts/restore-mariadb.sh:54). (second reader: confirmed)
+  what: |-
+    scripts/backup-email-gateway.sh, scripts/backup-draw-objects.sh, .env.tpl, apps/fpp/scripts/restore-mariadb.sh, docs/disaster-recovery.md, README.md.
+  change: |-
+    - Both scripts push up on success and down on failure, like scripts/backup-pg.sh; the two references go into .env.tpl once the 1Password fields hold the push URLs of the new monitors.
+    - The legacy mail file is optional, the live store is not.
+    - restore-mariadb.sh downloads to a temp file, runs gzip -t and looks for the "Dump completed" line, then drops and loads. Its gates stay; passwords go by variable name, not by value.
+    - Restore steps for the mail stores (stop, untar, remove -wal and -shm, owner, start) and for the drawings (reverse copy). Fix the listing commands.
+  acceptance: |-
+    - Tests with a stub: a missing object and a cut dump leave the database untouched; a missing legacy file still backs up the live store.
+    - Both monitors green after the next night; one forced failure shows red.
+    - The mail restore is rehearsed on a copy in a temp folder, with date and counts in the document.
+  decided: |-
+    - If the move off MariaDB is done first, skip its point: the sweep's.
+  not: |-
+    What is backed up, retention, any restore on production.

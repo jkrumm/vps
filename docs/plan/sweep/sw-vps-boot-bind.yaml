@@ -1,0 +1,18 @@
+title: "After a reboot the proxy and the telemetry store start even when the private network is late"
+kind: chore
+prio: 20
+facts:
+  why: |-
+    compose.networking.yml:90 and compose.monitoring.yml:204 publish ports on the private network's address. If Docker starts first, the bind fails and unless-stopped does not retry, so the proxy and with it every site stay down until someone starts them. The second reader calls this plausible, not seen.
+  what: |-
+    scripts/setup.sh (the sysctl block), docs/deployment-order.md.
+  change: |-
+    - Measure first, read-only: the value of net.ipv4.ip_nonlocal_bind, the ordering of the docker unit, and "cannot assign requested address" in the journal of past boots.
+    - If the risk is real: net.ipv4.ip_nonlocal_bind = 1 in the sysctl block, applied once on the server. If Docker already waits for the address, change nothing and write that down.
+  acceptance: |-
+    - The three measurements are in the Issue.
+    - After the change sysctl shows 1 and make verify passes. No reboot for the proof: it is checked at the next planned one.
+  decided: |-
+    - Port binds, firewall and sshd stay: the sweep's.
+  not: |-
+    Wider port binds; a reboot.
