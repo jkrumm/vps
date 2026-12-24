@@ -15,6 +15,10 @@
 #     cargo target, ~10 GiB each): every toolchain directory but the highest version per runner, once
 #     nothing anywhere inside it changed for a day (a nested write does not touch the directory itself)
 # only when untouched for a day, so an update in flight (it writes both) is never cut.
+# Also per runner: _diag log files older than 7 days (about 230 MB on a busy runner).
+# And the runners' shared bun cache (BUN_CACHE_DIR, issue_10208), only while no Runner.Worker process
+# runs: entries not changed for 14 days (an entry directory's own mtime is its extraction time; the files
+# inside keep the tarball's), and .tmp leftovers older than a day.
 # Every path under the runner home is writable by that user, so a job can put a symlink in any
 # component; running this part as the owner means a symlink can only lead to what the job could
 # already delete. Root never walks these paths.
@@ -42,6 +46,9 @@ RUNNERS_DIR="${RUNNERS_DIR:-/home/gh-runner/runners}"
 RUNNER_USER="${RUNNER_USER:-gh-runner}"  # the user setup-gh-runner.sh creates; keep the two in step
 TMP_DIR="${TMP_DIR:-/tmp}"
 DOCKER="${DOCKER:-docker}"
+BUN_CACHE_DIR="${BUN_CACHE_DIR:-${RUNNERS_DIR%/*}/.bun/install/cache}"  # every job HOME links its .bun/install here
+# The process a runner starts per job; the test overrides it, since CI runs the test inside a job.
+RUNNER_WORKER_PATTERN="${RUNNER_WORKER_PATTERN:-/Runner\.Worker( |\$)}"
 KEEP_VOLUMES_MAX_GIB="${KEEP_VOLUMES_MAX_GIB:-6}"
 freed=0
 failed=0
@@ -58,6 +65,34 @@ remove() {
   kb=${kb:-0}
   freed=$((freed + kb))
   echo "removed ${dir} ($((kb / 1024)) MB)"
+}
+
+# Runs as the runner user. One line for the whole cache: it holds thousands of entries.
+sweep_bun_cache() {
+  local cache="$BUN_CACHE_DIR" scope busy=0 before after
+  [[ -d "$cache" ]] || return 0
+  # Only pgrep's "no match" (1) clears the way: a match or a pgrep that fails leaves the cache.
+  pgrep -f "$RUNNER_WORKER_PATTERN" >/dev/null || busy=$?
+  if [[ $busy -ne 1 ]]; then
+    echo "bun cache: left alone, a runner job is running (pgrep exit ${busy})"
+    return 0
+  fi
+  before=$(du -sk "$cache" 2>/dev/null | cut -f1) || true
+  # An @scope directory holds entries one level down; "@GH@owner-repo-…" and the like are entries.
+  {
+    find "$cache" -mindepth 1 -maxdepth 1 ! -name .tmp \( ! -name '@*' -o -name '@*@*' \) -mmin +$((14 * 24 * 60)) -print0
+    for scope in "$cache"/@*/; do
+      scope="${scope%/}"
+      [[ "${scope##*/}" != @*@* && ! -L "$scope" ]] || continue
+      find "$scope" -mindepth 1 -maxdepth 1 -mmin +$((14 * 24 * 60)) -print0
+    done
+    if [[ -d "$cache/.tmp" && ! -L "$cache/.tmp" ]]; then
+      find "$cache/.tmp" -mindepth 1 -maxdepth 1 -mmin +$((24 * 60)) -print0
+    fi
+  } | xargs -0 rm -rf -- || { echo "could not remove all old bun cache entries" >&2; failed=1; }
+  after=$(du -sk "$cache" 2>/dev/null | cut -f1) || true
+  freed=$((freed + ${before:-0} - ${after:-0}))
+  echo "bun cache: freed $(((${before:-0} - ${after:-0}) / 1024)) MB"
 }
 
 # Runs as the runner user: removes only what that user can already delete.
@@ -82,6 +117,10 @@ sweep_runner_home() {
       remove "$update"
     fi
 
+    if [[ -d "$runner/_diag" ]]; then
+      find "$runner/_diag" -type f -mmin +$((7 * 24 * 60)) -delete || failed=1
+    fi
+
     # Toolchain directories are version names. The highest is the current one, however long CI was idle;
     # a lower one survives while anything inside it was written in the last day.
     for runner_cache in "$runner"/home/cache/*/*/; do
@@ -94,6 +133,7 @@ sweep_runner_home() {
       done
     done
   done
+  sweep_bun_cache
   echo "runner home: freed $((freed / 1024)) MB"
 }
 
@@ -167,13 +207,16 @@ case "${1:-}" in
     ;;
   "")
     if [[ $EUID -eq 0 ]]; then
+      # The runner user cannot enter cron's /root: find fails to return there, and -exec deletes nothing.
+      script=$(readlink -f "$0")
+      cd /
       setpriv --reuid="$(id -u "$RUNNER_USER")" --regid="$(id -g "$RUNNER_USER")" --clear-groups \
-        env RUNNERS_DIR="$RUNNERS_DIR" bash -s -- --runner-home < "$0" || failed=1
+        env RUNNERS_DIR="$RUNNERS_DIR" bash -s -- --runner-home < "$script" || failed=1
       sock="/run/user/$(id -u "$RUNNER_USER")/docker.sock"
       if [[ -S "$sock" ]]; then
         setpriv --reuid="$(id -u "$RUNNER_USER")" --regid="$(id -g "$RUNNER_USER")" --clear-groups \
           env HOME="/home/$RUNNER_USER" DOCKER_HOST="unix://$sock" KEEP_VOLUMES_MAX_GIB="$KEEP_VOLUMES_MAX_GIB" \
-          bash -s -- --kept-volumes < "$0" || failed=1
+          bash -s -- --kept-volumes < "$script" || failed=1
       fi
     else
       sweep_runner_home

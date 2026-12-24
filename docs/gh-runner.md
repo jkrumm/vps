@@ -23,7 +23,7 @@ One runner shared by all repos would need the repos in a GitHub organization.
 | Docker | one rootless daemon in `gh-runner`'s user systemd (`systemctl --user` + linger) |
 | PostgreSQL | 16 server binaries in `/usr/lib/postgresql/16/bin`, no cluster and no server on the host |
 | Code | `scripts/setup-gh-runner.sh`, `scripts/gh-runner-sync.sh`, `scripts/gh-runner-watchdog.sh`, `make gh-runner-{setup,remove,sync}` |
-| Disk hygiene | `cron/docker-prune` (daily 04:35: unused images and job volumes of the rootless daemon; a job keeps a cache volume with `docker volume create --label vps.prune.keep=true <name>` before first use, all such together held to 6 GiB, build cache capped at 3 GB; `scripts/gh-runner-clean.sh` 04:40: runner self-update leftovers and the build caches of a superseded toolchain; at 82 % disk use `scripts/disk-pressure.sh` also removes containers older than 24 h). Per-directory bounds: `docs/disk.md` |
+| Disk hygiene | `cron/docker-prune` (daily 04:35: unused images and job volumes of the rootless daemon; a job keeps a cache volume with `docker volume create --label vps.prune.keep=true <name>` before first use, all such together held to 6 GiB, build cache capped at 3 GB; `scripts/gh-runner-clean.sh` 04:40: runner self-update leftovers, the build caches of a superseded toolchain, `_diag` logs older than 7 days and, with no job running, bun cache entries unchanged for 14 days; at 82 % disk use `scripts/disk-pressure.sh` also removes containers older than 24 h). Per-directory bounds: `docs/disk.md` |
 
 Each runner takes one job at a time, so a repo's parallel jobs queue behind each other. A repo
 with several jobs per push gets more instances: the count lives in `instances()` in

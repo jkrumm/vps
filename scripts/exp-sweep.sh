@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Factory leads' scratch on the VPS: ~/exp<issue> and ~/agw<issue> (cron/docker-prune 04:45, root).
+# Factory leads' scratch on the VPS: ~/exp<issue>, ~/agw<issue> and ~/<name>-<issue> (cron/docker-prune 04:45, root).
 #
 # A lead's experiment dir outlives its Issue: nothing else removes it, and a container leaves
 # root-owned files in it that the lead's own user cannot (measured 2026-11-20 and 2026-11-21:
@@ -12,7 +12,8 @@
 # The VPS has no factory CLI today, so the third rule is what runs here; the software-factory host trim
 # can pass the closed Issue ids it knows: exp-sweep.sh --closed 2858 2860
 #
-# Only directories named exp<digits> or agw<digits>, with an optional letter suffix, under EXP_ROOT are touched; a symlink is skipped.
+# Only directories under EXP_ROOT named exp<digits> or agw<digits> (optional letter suffix), or <name>-<issue> (4 or 5
+# digits, a year 20xx excepted: that is a date), are touched; a symlink is skipped.
 # Root removes what a container wrote. One line per dir, then a total.
 #
 # Usage: exp-sweep.sh [--closed <issue-number>...]
@@ -48,12 +49,18 @@ state_of() { # closed | open | unknown
 
 removed=0 kept=0 failed=0 freed_kb=0
 shopt -s nullglob
-for dir in "$EXP_ROOT"/exp[0-9]* "$EXP_ROOT"/agw[0-9]*; do
+for dir in "$EXP_ROOT"/exp[0-9]* "$EXP_ROOT"/agw[0-9]* "$EXP_ROOT"/*-[0-9][0-9][0-9][0-9]*; do
   name="${dir##*/}"
   [[ -d "$dir" && ! -L "$dir" ]] || continue
   # a lead's second dir for one Issue carries a letter suffix (exp2803x, exp2803y)
-  [[ "$name" =~ ^(exp|agw)([0-9]+)[a-z]*$ ]] || continue
-  id="${BASH_REMATCH[2]}"
+  if [[ "$name" =~ ^(exp|agw)([0-9]+)[a-z]*$ ]]; then
+    id="${BASH_REMATCH[2]}"
+  elif [[ "$name" =~ ^[A-Za-z].*-([0-9]{4,5})$ ]]; then
+    id="${BASH_REMATCH[1]}"
+    [[ ! "$id" =~ ^20[0-9][0-9]$ ]] || continue
+  else
+    continue
+  fi
 
   state=$(state_of "$id")
   case "$state" in

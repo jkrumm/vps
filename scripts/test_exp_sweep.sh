@@ -38,6 +38,10 @@ mk exp100-keep old # not an issue dir -> kept
 mkdir -p "$root/elsewhere"; ln -s "$root/elsewhere" "$root/home/exp600"   # symlink -> kept
 
 run() { EXP_ROOT="$root/home" EXP_SWEEP_FACTORY="$bin/factory" bash "$here/exp-sweep.sh" "$@" >"$root/out" 2>&1 || { echo "✗ exp-sweep exited non-zero" >&2; cat "$root/out" >&2; fail=1; }; }
+mk iris-step-6187 old   # ends in an Issue number, unknown, idle -> removed
+mk snap-2026 old        # a year, not an Issue -> kept
+mk i6187-corrupt old    # does not end in the number -> kept
+
 run --closed 500
 
 expect() { # name present|gone
@@ -46,6 +50,7 @@ expect() { # name present|gone
 }
 expect exp100 gone; expect agw100 gone; expect exp300 gone; expect exp500 gone
 expect exp500y gone; expect exp300x gone; expect exp100-keep present
+expect iris-step-6187 gone; expect snap-2026 present; expect i6187-corrupt present
 expect exp200 present; expect exp400 present; expect expfoo present; expect exp600 present
 [ -d "$root/elsewhere" ] || { echo "✗ a symlink's target was followed" >&2; fail=1; }
 grep -q "removed exp100 .*Issue 100 closed" "$root/out" || { echo "✗ no log line for exp100" >&2; fail=1; }

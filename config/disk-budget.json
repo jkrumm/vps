@@ -47,7 +47,7 @@
       "owner": "vps",
       "cap_gib": 7,
       "class": "build",
-      "enforced_by": "one checkout per runner and repo; scripts/gh-runner-clean.sh 04:40 drops self-update leftovers"
+      "enforced_by": "one checkout per runner and repo; scripts/gh-runner-clean.sh 04:40 drops self-update leftovers and _diag logs older than 7 days"
     },
     {
       "id": "runner-cache",
@@ -70,7 +70,7 @@
       "owner": "vps",
       "cap_gib": 6,
       "class": "cache",
-      "enforced_by": "keyed by lockfile contents; slow growth, signal when over"
+      "enforced_by": "scripts/gh-runner-clean.sh 04:40, while no runner job runs: bun cache entries unchanged for 14 days and its .tmp older than a day; the rest is keyed by lockfile contents"
     },
     {
       "id": "factory-steps",
@@ -86,12 +86,13 @@
       "id": "exp",
       "paths": [
         "/home/jkrumm/exp[0-9]*",
-        "/home/jkrumm/agw[0-9]*"
+        "/home/jkrumm/agw[0-9]*",
+        "/home/jkrumm/*-[0-9][0-9][0-9][0-9]*"
       ],
       "owner": "vps",
       "cap_gib": 3,
       "class": "build",
-      "enforced_by": "scripts/exp-sweep.sh 04:45: closed Issue's dir removed, else idle 2 days"
+      "enforced_by": "scripts/exp-sweep.sh 04:45: closed Issue's exp, agw or <name>-<issue> dir removed, else idle 2 days"
     },
     {
       "id": "home-other",
