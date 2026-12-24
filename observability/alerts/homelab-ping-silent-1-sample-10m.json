@@ -5,8 +5,8 @@
       "webhook": "Factory door"
     }
   ],
-  "dashboard": "Infra — Hosts",
-  "displayName": "Infra — Hosts - ping samples: homelab (10m silence alerts)",
+  "dashboard": "Infra \u2014 Hosts",
+  "displayName": "Infra \u2014 Hosts - ping samples: homelab (10m silence alerts)",
   "interval": "5m",
   "message": null,
   "name": "homelab ping silent < 1 sample (10m)",

@@ -5,8 +5,8 @@
       "webhook": "Factory door"
     }
   ],
-  "dashboard": "Infra — Hosts",
-  "displayName": "Infra — Hosts - ping loss: homelab (10m alerts)",
+  "dashboard": "Infra \u2014 Hosts",
+  "displayName": "Infra \u2014 Hosts - ping loss: homelab (10m alerts)",
   "interval": "5m",
   "message": null,
   "name": "homelab ping loss >= 20% (10m)",
