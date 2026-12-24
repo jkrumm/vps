@@ -133,10 +133,10 @@
         },
         "select": [
           {
-            "aggFn": "count",
+            "aggFn": "count_distinct",
             "alias": "Errors",
-            "valueExpression": "",
-            "where": "ServiceName = 'mail-core' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+            "valueExpression": "TraceId",
+            "where": "ServiceName = 'mail-core' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind != 'Client' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
             "whereLanguage": "sql"
           }
         ],
@@ -144,7 +144,7 @@
       },
       "h": 5,
       "id": "25590a1055cd76041ac1686c",
-      "name": "mail-core errors (error spans or 5xx; count)",
+      "name": "mail-core errors (failed traces; count)",
       "w": 6,
       "x": 12,
       "y": 28

@@ -6,11 +6,11 @@
     }
   ],
   "dashboard": "mail-core (standard)",
-  "displayName": "mail-core (standard) - mail-core errors (error spans or 5xx; count)",
+  "displayName": "mail-core (standard) - mail-core errors (failed traces; count)",
   "interval": "15m",
   "message": null,
   "name": "mail-core errors >= 3 (15m)",
-  "note": "Error burst of mail-core (email-gateway, repo argo): 3 or more error spans or 5xx in 15 minutes.",
+  "note": "Error burst of mail-core (email-gateway, repo argo): 3 or more failed traces (traces with an inbound error span or 5xx; outbound client calls left out) in 15 minutes.",
   "numConsecutiveWindows": null,
   "source": "tile",
   "tags": [
@@ -18,5 +18,5 @@
   ],
   "threshold": 3,
   "thresholdType": "above",
-  "tile": "mail-core errors (error spans or 5xx; count)"
+  "tile": "mail-core errors (failed traces; count)"
 }
