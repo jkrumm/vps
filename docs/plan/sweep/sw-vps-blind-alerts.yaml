@@ -1,7 +1,7 @@
 title: "Alerts notice when their own source, their delivery or a CI runner dies"
 kind: chore
 prio: 20
-after: [sw-vps-edge-telemetry]
+after: [sw-vps-edge-telemetry, dotfiles-private:sw-sec-vps-proxy-nets]
 facts:
   why: |-
     - The container restart and unhealthy alerts read the probe collector; the "host silent" alert counts the other collector (observability/alerts/vps-host-silent-1-sample-10m.json). If the probe dies, both read nothing and stay green.

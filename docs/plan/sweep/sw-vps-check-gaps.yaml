@@ -1,7 +1,7 @@
 title: "Checks read the cron and proxy files that broke before, and unread settings go"
 kind: chore
 prio: 0
-after: [sw-vps-backup-truth, sw-vps-blind-alerts, dotfiles-private:sw-sec-contact-limit]
+after: [sw-vps-backup-truth, sw-vps-blind-alerts, dotfiles-private:sw-sec-contact-limit, dotfiles-private:sw-sec-vps-proxy-nets]
 facts:
   why: |-
     - An unescaped % in a cron command ran nothing for five Sundays (commit f147cf4), and an op reference in a template comment broke an inject (cf394cd). No check reads either (Makefile:779).
