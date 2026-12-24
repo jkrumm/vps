@@ -14,7 +14,7 @@ facts:
     - Both scripts push up on success and down on failure, like scripts/backup-pg.sh; the two references go into .env.tpl once the 1Password fields hold the push URLs of the new monitors.
     - The legacy mail file is optional, the live store is not.
     - restore-mariadb.sh downloads to a temp file, runs gzip -t and looks for the "Dump completed" line, then drops and loads. Its gates stay; passwords go by variable name, not by value.
-    - Restore steps for the mail stores (stop, untar, remove -wal and -shm, owner, start) and for the drawings (reverse copy). Fix the listing commands.
+    - Restore steps for the mail stores (stop, untar, remove -wal and -shm, owner, start) and for the drawings (reverse copy). Fix the listing commands. The check of a dump before a restore becomes `BACKUP_FILE=<name> make pg-fresh-build` on the mini, with restore-local named as the MacBook's way (docs/disaster-recovery.md:54).
   acceptance: |-
     - Tests with a stub: a missing object and a cut dump leave the database untouched; a missing legacy file still backs up the live store.
     - Both monitors green after the next night; one forced failure shows red.

@@ -9,12 +9,12 @@ facts:
     traefik/traefik.yml, clickstack/otel-custom.yaml, observability/services.yaml, docs/observability.md.
   change: |-
     - Delete the metrics block. The registry entry keeps signals [traces] and loses budget.metrics, else the lint calls it silent.
-    - Drop the polling spans: first look for a static option of the proxy; else a filter in the internal traces pipeline for service.name traefik and server.address socket-proxy, only when the status is not Error. Confirm that the bundled collector ships the filter processor.
-    - Correct the snippet and the retention sentence; lower the traces budget to 3x the new count.
+    - Drop the polling spans: first look for a static option of the proxy; else a filter in the internal traces pipeline for service.name traefik and server.address socket-proxy, only when the status is not Error. transform/scrub stays in that pipeline. Confirm that the bundled collector ships the filter processor.
+    - Correct the snippet and the retention sentence; after a week set the traces budget to 3x the measured count (about 98,000 a day are left, so near 300,000: today's 165,000 rests on a wrong estimate) and correct the note. Say in the docs that routers with tracing off lose their only stored request count.
   acceptance: |-
     - 30 minutes after the deploy: no new traefik row in the otel_metrics tables, no polling span without an error, and server spans per hour as before.
     - Every alert and dashboard that reads traefik still has data (list them in the Issue).
-    - One deploy for both files, checked with make verify: it restarts the public edge.
+    - One deploy for both files: it restarts the public edge. `make verify` alone skips both parts (Makefile:945), so check `make verify APP=shutterflow`, the Kuma monitors of the proxy and the telemetry app, and new server spans.
   decided: |-
     - Old rows stay until their TTL: the sweep's.
   not: |-
