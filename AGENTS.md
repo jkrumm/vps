@@ -80,7 +80,7 @@ The `_check-*` parts run side by side (`scripts/run-parallel.sh`): each part's o
 1. `scripts/lint-compose.py` parses every `compose.*.yml` and `apps/*/compose.yml` with PyYAML
    (no Docker, no interpolation, so `op://` references stay as written) and enforces the
    compose invariants. The system `python3` supplies PyYAML when it has it, else `uv run --with pyyaml`.
-2. `bash -n` over `scripts/*.sh` and `apps/*/scripts/*.sh`.
+2. `bash -n` over `scripts/*.sh`, `apps/*/scripts/*.sh` and `clickstack/*.sh`.
 
 CI (`.github/workflows/ci.yml`) runs the same `make check` on every push and PR; the target also covers the Python unit tests and `shellcheck`.
 

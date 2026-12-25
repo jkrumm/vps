@@ -154,6 +154,10 @@ services:
     image: clickhouse/clickstack-all-in-one:2.49.0
     container_name: clickstack
     restart: unless-stopped
+    # The image's own start script ignores SIGTERM: a stop was a SIGKILL with accepted telemetry still in memory.
+    # clickstack/stop-order.sh stops the collector first, then the stores; the grace period covers both steps.
+    entrypoint: ["/bin/bash", "/etc/local/stop-order.sh"]
+    stop_grace_period: 1m
     security_opt:
       - no-new-privileges:true
     mem_limit: 6g
@@ -192,6 +196,7 @@ services:
       - clickstack-ch-data:/var/lib/clickhouse
       - clickstack-ch-logs:/var/log/clickhouse-server
       - ./clickstack/otel-custom.yaml:/etc/otelcol-contrib/custom.config.yaml:ro
+      - ./clickstack/stop-order.sh:/etc/local/stop-order.sh:ro
       - ./clickstack/system-log-ttl.xml:/etc/clickhouse-server/config.d/system-log-ttl.xml:ro
       - ./clickstack/argo-ro-user.xml:/etc/clickhouse-server/users.d/argo-ro.xml:ro
     # The factory door on the mini: this host does not resolve the mini's MagicDNS name, so the name is mapped here, and the

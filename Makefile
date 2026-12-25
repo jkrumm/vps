@@ -532,7 +532,7 @@ clickstack-up: require-dev
 ## paths in dotfiles colima/mounts.mini.txt; a bind source outside them shows up as an EMPTY DIRECTORY, and
 ## the collector then runs without the :4319 receiver (curl exit 52 / ECONNRESET) while the UI answers 200.
 clickstack-mounts-check: require-dev
-	@docker exec clickstack test -f /etc/otelcol-contrib/custom.config.yaml -a -f /etc/clickhouse-server/users.d/dev-default.xml \
+	@docker exec clickstack test -f /etc/otelcol-contrib/custom.config.yaml -a -f /etc/clickhouse-server/users.d/dev-default.xml -a -f /etc/local/stop-order.sh \
 	  || { echo "ERROR: clickstack config mounts are not files in the container (Colima VM does not mount $(CURDIR)/clickstack)."; \
 	       echo "Fix: add '~/SourceRoot/vps/clickstack ro' to dotfiles colima/mounts.mini.txt, then 'make colima-restart' there."; exit 1; }
 
@@ -778,10 +778,10 @@ check:
 
 _check-shell:
 	@echo "→ bash -n over shell scripts"; \
-	for f in scripts/*.sh apps/*/scripts/*.sh; do bash -n "$$f" || exit 1; done
+	for f in scripts/*.sh apps/*/scripts/*.sh clickstack/*.sh; do bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		echo "→ shellcheck -S warning"; \
-		shellcheck -S warning scripts/*.sh apps/*/scripts/*.sh || exit 1; \
+		shellcheck -S warning scripts/*.sh apps/*/scripts/*.sh clickstack/*.sh || exit 1; \
 	else echo "WARN: shellcheck not installed — skipping (CI runs it)"; fi
 
 _check-compose:
@@ -818,6 +818,7 @@ _check-disk:
 	@bash scripts/test_gh_runner_clean.sh
 	@bash scripts/test_gh_runner_watchdog.sh
 	@bash scripts/test_clickstack_snapshot.sh
+	@bash scripts/test_clickstack_stop.sh
 	@bash scripts/test_backup_factory_files.sh
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
 	@python3 -I scripts/disk_budget.py --table

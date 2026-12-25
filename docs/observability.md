@@ -872,6 +872,18 @@ agw hdx query clickstack_query_tiles '{"dashboardId":"<CI — GitHub Actions id>
 
 The factory (repo software-factory, `service.name` `software-factory`, host `mini`) exports through `basalt-server`'s `startTelemetry` (software-factory adopted basalt-server 1.1.0 on 2026-12-03): OTLP/HTTP protobuf to the authed tier, one collection a minute. The capacity gauges are observable gauges, and that exporter selects delta temporality for observable gauges, so a collection sends the attribute sets it observed and a set that stops being observed ends its series. Queue reasons (`factory.queue.issues`) and step placement pairs (`factory.step.placements`) are observed every minute, 0 when idle, so they never gap; slot waits, their p90 and seats are present only while observed. `process.uptime` (no attributes) is one sample a minute, the silence signal. `factory.telemetry.dropped` is gone: a failed export is one line in the server's log (`telemetry: <signal> export failed: <HTTP status or error code>`, then `telemetry: <signal> export works again`). The dashboard is **Software factory capacity** (`observability/dashboards/software-factory-capacity.json`): queued Issues by reason, slot waits and their p90 and summed wait by repo, step placements by host and reason, leads per account (seats used), and the host load the admission gate read against its ceiling, to be read next to the **Infra — Hosts** and **CI — GitHub Actions** dashboards. Every series is a gauge that already carries its window in the value (waits and placements are counts over the last 5 min), so tiles take `max` or `avg` per bucket, never `sum`. HyperDX opens a dashboard at 15 minutes: set the picker to 1 h. No alerts on it (infra alerts: Issue 2099). Budget: 190,000 metrics rows a day, kept: 3x the 62,800 rows a day measured 2026-11-18 on the previous exporter. The first collection of the basalt build (after the 15:17 UTC restart on 2026-12-03) was 47 rows, about 67,700 a day, 36 % of the ceiling. A full measured day on the basalt build is still to count.
 
+## Stopping ClickStack
+
+ClickStack stops in order, so a stop or recreate no longer loses accepted telemetry. Loss on an unclean death is accepted.
+
+Until 2026-12-26 the image's start script, as PID 1, handled no SIGTERM, so every stop ended in SIGKILL after 10 s. The collector kept answering 200, and the data held in its `batch` processor (up to 5 s) was lost, such as homelab's memory sample of 2026-12-25 07:37:41Z. ClickHouse and MongoDB shut down uncleanly.
+
+Now `clickstack/stop-order.sh` is PID 1 (`entrypoint` in both compose files). On SIGTERM it stops the supervisor and collector first, which closes the receivers and writes the batch and exporter queue to ClickHouse, then stops ClickHouse and MongoDB. `stop_grace_period: 1m` covers both, and `docker logs clickstack` shows `clickstack-stop:` lines. A sender meeting the closed receivers gets a 502 or refused connection and retries.
+
+On a ClickStack version bump, re-check that the image's entrypoint is still `["sh", "/etc/local/entry.sh"]`.
+
+**Accepted loss.** Both queues are in memory. A collector that dies without a stop (OOM kill, crash, power loss, a host shutdown not waiting for the grace period) loses what it accepted and had not written, normally up to 5 s. A stop while ClickHouse refuses writes loses queued batches too. A persistent exporter queue would not cover the `batch` processor, and ClickStack's config merge does not let the custom file change the base exporters.
+
 ## Retention
 
 Four tiers; ClickStack's default is 30 days for everything.

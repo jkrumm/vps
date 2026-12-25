@@ -81,6 +81,8 @@ services:
     # with CLICKSTACK_TAG=<target> make clickstack-up (docs/clickstack-upgrade.md).
     image: clickhouse/clickstack-all-in-one:${CLICKSTACK_TAG:-2.49.0}
     container_name: clickstack
+    entrypoint: ["/bin/bash", "/etc/local/stop-order.sh"]   # prod's, so a tag rehearsal runs it too
+    stop_grace_period: 1m
     ports:
       - "127.0.0.1:7707:8080"   # HyperDX UI
       - "127.0.0.1:4317:4317"   # OTLP gRPC (authed)
@@ -93,6 +95,7 @@ services:
       - clickstack-ch-data:/var/lib/clickhouse
       - clickstack-ch-logs:/var/log/clickhouse-server
       - ./clickstack/otel-custom.yaml:/etc/otelcol-contrib/custom.config.yaml:ro
+      - ./clickstack/stop-order.sh:/etc/local/stop-order.sh:ro
       - ./clickstack/users-dev.xml:/etc/clickhouse-server/users.d/dev-default.xml:ro
     environment:
       HYPERDX_LOG_LEVEL: debug

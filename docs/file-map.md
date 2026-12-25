@@ -63,6 +63,7 @@ scripts/firewall.sh           UFW status — provider-level firewall configured 
 scripts/seed-cron-env.sh      Materializes cron/*.env.tpl → /etc/vps/*.env, chmod 600 — run via make cron-env-seed
 scripts/hyperdx-agent-setup.sh  Prod — idempotent HyperDX agent user + accessKey setup, MCP smoke test (make hyperdx-agent-setup)
 scripts/hyperdx-dev-bootstrap.sh  Dev — idempotent local HyperDX user + accessKey bootstrap, MCP smoke test (make hyperdx-dev-bootstrap)
+clickstack/stop-order.sh      ClickStack's PID 1: stops the collector before ClickHouse and MongoDB (docs/observability.md → Stopping ClickStack); test: scripts/test_clickstack_stop.sh
 docs/clickstack-upgrade.md    ClickStack version bump: snapshot, rehearsal on the mini, bump, way back
 scripts/clickstack-snapshot.sh  Prod — snapshot both ClickStack volumes (make clickstack-snapshot); dev — restore one into dev (make clickstack-rehearse-restore); test: scripts/test_clickstack_snapshot.sh
 scripts/hyperdx-webhook-setup.sh  Prod — idempotent ntfy webhook ("ntfy alerts", topic `alerts`) setup, token from op://common/ntfy/TOKEN (make hyperdx-webhook-setup)
