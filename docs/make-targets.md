@@ -88,6 +88,8 @@ make journald-install    # prod — journal size cap (config/journald-vps.conf) 
 make gh-runner-setup REPO=jkrumm/<repo> [N=2]  # prod — self-hosted Actions runner (instance) for one private repo (token on stdin, docs/gh-runner.md); gh-runner-remove undoes it, gh-runner-reapply re-runs setup for all
 make gh-runner-sync      # mini/MacBook (needs gh) — register a VPS runner for every private repo with workflows, then reapply on the VPS; DRY_RUN=1 previews
 
+make step-user-setup     # prod — the user for test steps the mini sends here (rootless Docker, no prod access; docs/gh-runner.md → Test steps); step-user-remove deletes it and its home
+
 # Restoring PROD from S3 has NO make target by design (it overwrites production).
 # Gated, human-only DR scripts: scripts/restore-pg.sh + apps/fpp/scripts/restore-mariadb.sh
 # → see docs/disaster-recovery.md

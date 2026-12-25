@@ -40,6 +40,8 @@ scripts/lib-backup.sh         Sourced by the backup scripts and restore-mariadb.
 scripts/health-pg.sh          SELECT 1 → Uptime Kuma push ping (per-minute liveness)
 scripts/db-counts.sh          Exact per-table COUNT(*) (Postgres + MariaDB) — read-only, diff-friendly verification (make db-counts)
 scripts/setup-gh-runner.sh    Idempotent per-repo Actions runner for private repos — gh-runner user, rootless Docker, network rule (no prod containers), headless Chromium + WebKit libraries, systemd unit (make gh-runner-setup / gh-runner-remove REPO=…, docs/gh-runner.md)
+scripts/setup-step-user.sh    Idempotent user for test steps the mini sends here — rootless Docker, network rule, user.slice CPU weight; --remove (make step-user-setup / step-user-remove, docs/gh-runner.md → Test steps)
+scripts/lib-rootless-user.sh  Shared by the two setup scripts: unprivileged user, rootless Docker, nftables rule that refuses it prod
 scripts/gh-runner-sync.sh     Registers the runner(s) of every private repo with workflows, per-repo count in instances(), then reapply (make gh-runner-sync, runs where gh is authenticated)
 scripts/gh-runner-clean.sh    Trims a runner's old bin/externals and _work/_update left by self-updates, superseded-toolchain build caches, old _diag logs and bun cache entries, pytest leftovers, the apt cache (cron/docker-prune, root, daily)
 scripts/exp-sweep.sh         Removes ~/exp<issue>, ~/agw<issue> and ~/<name>-<issue> scratch of closed Issues, else idle 2 days (cron/docker-prune 04:45, root; test: scripts/test_exp_sweep.sh)

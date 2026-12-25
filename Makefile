@@ -64,7 +64,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
 
 .DEFAULT_GOAL := help
 
-.PHONY: help require-prod require-dev weatherorb-up weatherorb-down gh-runner-setup gh-runner-remove gh-runner-reapply gh-runner-sync \
+.PHONY: help require-prod require-dev weatherorb-up weatherorb-down gh-runner-setup gh-runner-remove gh-runner-reapply gh-runner-sync step-user-setup step-user-remove \
         up down networking-up networking-down infra-up infra-down infra-upgrade monitoring-up monitoring-down \
         rollhook-update \
         fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-env \
@@ -392,6 +392,13 @@ gh-runner-reapply: require-prod
 ## runner(s), then reapply on the VPS (DRY_RUN=1 to preview). Workflows still need runs-on: [self-hosted, vps].
 gh-runner-sync:
 	./scripts/gh-runner-sync.sh
+## Idempotent — the user for test steps the mini sends here (rootless Docker, no prod access):
+## docs/gh-runner.md → Test steps.
+step-user-setup: require-prod
+	sudo ./scripts/setup-step-user.sh
+## Remove that user, its home, network rule and the user.slice CPU weight.
+step-user-remove: require-prod
+	sudo ./scripts/setup-step-user.sh --remove
 ## photo-gallery stack — static Astro gallery served by nginx from a host volume.
 ## Content lives at /home/jkrumm/photo-gallery-dist on the VPS; photo-flow CLI on the
 ## developer laptop rsyncs the built dist/ there. No registry, no RollHook — the

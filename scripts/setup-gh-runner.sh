@@ -25,6 +25,7 @@
 # read /home/<deploy-user> (0750, re-asserted below) where the op-injected apps/*/.env live.
 # Its processes run in the host's network, so an nftables table refuses them prod's containers, the
 # host's own addresses except loopback, and ClickStack's unauthed OTLP port there (ensure_runner_net).
+# The user, its daemon and the rule are built by lib-rootless-user.sh, shared with setup-step-user.sh.
 # All of this host's runners share that user and daemon: the repos have one owner, the boundary
 # that matters is runner ↔ prod.
 # =============================================================================
@@ -50,6 +51,9 @@ die() {
 }
 
 [[ "$(id -u)" -eq 0 ]] || die "run as root (sudo)"
+
+# shellcheck source=scripts/lib-rootless-user.sh
+source "$(dirname "$(readlink -f "$0")")/lib-rootless-user.sh"
 
 # After a change to this script: re-assert every installed runner (`<repo>@<n>` → instance n).
 # Registered runners need no token, so stdin is closed.
@@ -91,18 +95,13 @@ read_token() {
   printf '%s' "${token}"
 }
 
-# Root executes nothing from gh-runner's home and neither tests, reads nor writes a path in it: a job
-# can swap any of them for its own script or a symlink. Everything there goes through these two.
+# Everything in gh-runner's home goes through these two (lib-rootless-user.sh says why).
 as_runner() {
-  local uid
-  uid="$(id -u "${RUNNER_USER}")"
-  runuser -u "${RUNNER_USER}" -- env -C / HOME="${RUNNER_HOME}" XDG_RUNTIME_DIR="/run/user/${uid}" \
-    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" "$@"
+  as_user "${RUNNER_USER}" "$@"
 }
 
-# `test` as gh-runner; false while the user does not exist yet.
 runner_has() {
-  id "${RUNNER_USER}" >/dev/null 2>&1 && runuser -u "${RUNNER_USER}" -- test "$@"
+  user_has "${RUNNER_USER}" "$@"
 }
 
 # A runner on a public repo runs any fork PR's code on the prod host. Fails closed: the
@@ -164,57 +163,10 @@ ensure_ci_slice() {
   echo "  ✓ ghrunner.slice CPUWeight=${CI_CPU_WEIGHT} (system.slice 100)"
 }
 
-# The network half of runner ↔ prod: no connection from a job to a prod container or to an address of
-# the host other than loopback (the tailnet one, a bridge's gateway). Matched by user id, since a job
-# is a process in the host's network; its subordinate ids count too, rootlesskit can start one there.
-# - The table is this script's own, in its own unit. Never nftables.service: its stock config flushes
-#   the ruleset, Docker's and UFW's with it.
-# - Priority mangle, before Docker's address translation in the output hook (-100): after it a published
-#   tailnet port already carries the container's address and still leaves by lo.
-# - Loopback is allowed by address, not by interface: every address of the host leaves by lo. One port
-#   on it is refused first: 4319, where compose.monitoring.yml publishes ClickStack's OTLP tier without
-#   a key for host-agent, so a job cannot write telemetry into prod. Another such port needs its own line.
-# - No address or bridge is named, so a recreated network or a late tailscale0 needs no reload.
-# A job that needs one of these addresses gets its own accept line here: that address, one port.
-# The unit has no ExecStop: a restart replaces the table in one transaction, with no open moment.
+# The network half of runner ↔ prod (ensure_user_net in lib-rootless-user.sh).
 ensure_runner_net() {
-  local rules=/etc/gh-runner-net.nft unit=/etc/systemd/system/gh-runner-net.service uid staged unit_body
-  uid="$(id -u "${RUNNER_USER}")"
-  staged="$(mktemp)"
-  cat >"${staged}" <<EOF
-# Written by scripts/setup-gh-runner.sh (vps repo), loaded by gh-runner-net.service.
-table inet gh_runner
-delete table inet gh_runner
-table inet gh_runner {
-  chain output {
-    type filter hook output priority mangle; policy accept;
-    meta skuid { ${uid}, ${SUBID_RANGE} } jump job
-  }
-  chain job {
-    ip daddr 127.0.0.0/8 tcp dport 4319 goto refuse
-    ip daddr 127.0.0.0/8 accept
-    ip6 daddr ::1 accept
-    meta oifkind "bridge" goto refuse
-    fib daddr type local goto refuse
-  }
-  chain refuse {
-    meta l4proto tcp counter reject with tcp reset
-    counter reject with icmpx type admin-prohibited
-  }
-}
-EOF
-  nft -c -f "${staged}" || die "nft refuses the runner network rules (${staged})"
-  install -o root -g root -m 0644 "${staged}" "${rules}"
-  rm -f "${staged}"
-  # Before systemd-user-sessions: the user's systemd instance (rootless Docker) and the runners, which
-  # wait for it, start after the rule. Ordering only: with Requires= a restart here would kill jobs.
-  unit_body="$(printf '[Unit]\nDescription=Refuse GitHub Actions jobs the production containers\nBefore=systemd-user-sessions.service\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/sbin/nft -f %s\n\n[Install]\nWantedBy=multi-user.target' "${rules}")"
-  if [[ "$(cat "${unit}" 2>/dev/null)" != "${unit_body}" ]]; then
-    printf '%s\n' "${unit_body}" >"${unit}"
-    systemctl daemon-reload
-  fi
-  systemctl enable --quiet gh-runner-net.service
-  systemctl restart gh-runner-net.service
+  ensure_user_net "${RUNNER_USER}" "${SUBID_RANGE}" gh_runner gh-runner-net \
+    "Refuse GitHub Actions jobs the production containers" setup-gh-runner.sh
   echo "  ✓ gh-runner-net.service: jobs reach loopback (not :4319) and the internet, not prod's networks"
 }
 
@@ -250,62 +202,6 @@ ensure_job_home() {
       as_runner ln -sfnT "${RUNNER_HOME}/${entry}" "${home}/${entry}"
     fi
   done
-}
-
-ensure_user_and_docker() {
-  # NEVER let this upgrade the prod Docker packages: an unpinned `apt-get install
-  # docker-ce-rootless-extras` drags docker-ce to the latest release and restarts dockerd, and
-  # with live-restore every socket-proxy keeps a stale docker.sock mount (RollHook, Traefik's
-  # Docker provider and Watchtower all go blind — 2026-10-14). Install only what is missing,
-  # rootless-extras pinned to the docker-ce version already running.
-  # libatomic1: the prebuilt Node that tools fetch for themselves (pyright-python, setup-node) links against it.
-  local pkgs=(--no-upgrade uidmap slirp4netns libatomic1 nftables)
-  if ! grep -q 'install ok installed' <<<"$(dpkg-query -W -f '${Status}' docker-ce-rootless-extras 2>/dev/null)"; then
-    pkgs+=("docker-ce-rootless-extras=$(dpkg-query -W -f '${Version}' docker-ce)")
-  fi
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkgs[@]}" </dev/null >/dev/null
-
-  if id "${RUNNER_USER}" >/dev/null 2>&1; then
-    echo "  ${RUNNER_USER} already exists"
-  else
-    adduser --system --group --disabled-password --shell /bin/bash \
-      --home "${RUNNER_HOME}" --gecos "GitHub Actions runners (private repos)" "${RUNNER_USER}"
-    echo "  ✓ created ${RUNNER_USER}"
-  fi
-
-  # Re-assert the no-privilege invariants on every run (drift from a manual edit).
-  for grp in docker sudo; do
-    if grep -qx "${grp}" <<<"$(id -nG "${RUNNER_USER}" | tr ' ' '\n')"; then
-      gpasswd -d "${RUNNER_USER}" "${grp}"
-    fi
-  done
-  chmod 0750 "${RUNNER_HOME}"
-  local deploy_user deploy_home
-  deploy_user="${SUDO_USER:-jkrumm}"
-  deploy_home="$(getent passwd "${deploy_user}" | cut -d: -f6)"
-  chmod o-rwx "${deploy_home}"
-  echo "  ✓ ${deploy_home} not world-traversable"
-
-  grep -q "^${RUNNER_USER}:" /etc/subuid || usermod --add-subuids "${SUBID_RANGE}" "${RUNNER_USER}"
-  grep -q "^${RUNNER_USER}:" /etc/subgid || usermod --add-subgids "${SUBID_RANGE}" "${RUNNER_USER}"
-
-  # Lingering keeps the user's systemd instance — and with it the rootless daemon — up without
-  # a login session.
-  local uid
-  uid="$(id -u "${RUNNER_USER}")"
-  loginctl enable-linger "${RUNNER_USER}"
-  for _ in $(seq 1 30); do
-    runner_has -S "/run/user/${uid}/bus" && break
-    sleep 1
-  done
-  runner_has -S "/run/user/${uid}/bus" || die "${RUNNER_USER}'s systemd instance never came up (check user@${uid}.service)"
-
-  if ! runner_has -f "${RUNNER_HOME}/.config/systemd/user/docker.service"; then
-    as_runner dockerd-rootless-setuptool.sh install
-  fi
-  as_runner systemctl --user enable --now docker.service >/dev/null
-  as_runner env DOCKER_HOST="unix:///run/user/${uid}/docker.sock" \
-    docker info --format '  ✓ rootless Docker {{.ServerVersion}} ({{.SecurityOptions}})'
 }
 
 # Browser tests: the system libraries headless Chromium and WebKit link against (docs/gh-runner.md →
@@ -367,7 +263,7 @@ setup() {
     token="$(read_token registration)"
     assert_private
   fi
-  ensure_user_and_docker
+  ensure_rootless_user "${RUNNER_USER}" "${RUNNER_HOME}" "GitHub Actions runners (private repos)" "${SUBID_RANGE}"
   ensure_runner_net
   ensure_browser_libs
   ensure_postgres_server

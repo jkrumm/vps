@@ -6,6 +6,7 @@
   "scan_roots": [
     "/home/jkrumm",
     "/home/gh-runner",
+    "/home/steps",
     "/var/lib"
   ],
   "rows": [
@@ -75,7 +76,9 @@
     {
       "id": "factory-steps",
       "paths": [
-        "/home/jkrumm/factory-steps"
+        "/home/jkrumm/factory-steps",
+        "/home/steps/factory-steps",
+        "/home/steps/.local"
       ],
       "owner": "software-factory",
       "cap_gib": 30,

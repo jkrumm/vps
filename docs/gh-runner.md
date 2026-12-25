@@ -65,7 +65,25 @@ service restarts, and ages out like the rest of `/tmp` (30 days).
 
 ## CI yields to prod
 
-CI saturates this host for hours (load 19 to 27 on 12 cores on 2026-11-17, mostly `pytest -n auto` from several weatherorb runners at once). Capping runner concurrency would idle cores that prod does not need, so there is no cap: the runners (and every job process they start) sit in `ghrunner.slice` with `CPUWeight=20`. An idle host is all CI's; under contention prod gets at least 100/120 of the CPU. `CI_CPU_WEIGHT` in `scripts/setup-gh-runner.sh` sets it, `make gh-runner-reapply` applies it. Load average is therefore no signal of harm and has no alert (`docs/observability.md` → Infra alerts). Not covered: image builds and job `services:` containers run in the rootless daemon under the user's systemd instance (`user.slice`, weight 100) — a few builds a week. If CI itself must go faster or the host stays starved, the next step is moving it off this host, which is the owner's call (the x86_64 build argument below).
+CI saturates this host for hours (load 19 to 27 on 12 cores on 2026-11-17, mostly `pytest -n auto` from several weatherorb runners at once). Capping runner concurrency would idle cores that prod does not need, so there is no cap: the runners (and every job process they start) sit in `ghrunner.slice` with `CPUWeight=20`. An idle host is all CI's; under contention prod gets at least 100/120 of the CPU. `CI_CPU_WEIGHT` in `scripts/setup-gh-runner.sh` sets it, `make gh-runner-reapply` applies it. Load average is therefore no signal of harm and has no alert (`docs/observability.md` → Infra alerts). Image builds and job `services:` containers run in the rootless daemon under the user's systemd instance, in `user.slice`, which `scripts/setup-step-user.sh` also sets to `CPUWeight=20` (system.slice 100): they, the test steps' containers and ssh sessions yield to prod too. If CI itself must go faster or the host stays starved, the next step is moving it off this host, which is the owner's call (the x86_64 build argument below).
+
+## Test steps
+
+Test steps the mini sends to this host have a user of their own, `steps`, set up like the runners'
+one (`scripts/lib-rootless-user.sh` builds both) and shared with neither them nor the deploy user:
+
+| | |
+|-|-|
+| User | `steps` (system user, no password, not in `docker`/`sudo`), home `/home/steps` (`0750`) |
+| Login | the tailnet SSH identity, `ssh steps@vps`; no key |
+| Docker | a rootless daemon of its own, subordinate ids `300000-365535` |
+| Network | `steps-net.service` (table `inet steps`): the runners' rule, for this user's ids |
+| CPU | `user.slice` at `CPUWeight=20` (CI yields to prod above) |
+| Disk | budget row `factory-steps` (`docs/disk.md`) |
+| Code | `scripts/setup-step-user.sh`, `make step-user-{setup,remove}` |
+
+In a bind mount, a file belongs to `steps` outside only when the container writes it as `0:0`, which
+under rootless Docker is the user itself. Another `--user` maps to a subordinate id.
 
 ## Why the VPS
 
