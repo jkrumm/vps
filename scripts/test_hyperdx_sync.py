@@ -21,8 +21,16 @@ class Fake(http.server.BaseHTTPRequestHandler):
     refused = set()  # "METHOD name" or "GET kind" answered with 400
     throttled = set()  # "METHOD name" answered with 429 once
 
+    auth = []
+
     def log_message(self, *args):
         pass
+
+    def parse_request(self):
+        parsed = super().parse_request()
+        if parsed:
+            self.auth.append(self.headers.get("Authorization"))
+        return parsed
 
     def reply(self, body, status=200):
         self.send_response(status)
@@ -72,7 +80,7 @@ class Sync(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.base = f"http://127.0.0.1:{server.server_port}"
         Fake.dashboards, Fake.alerts, Fake.webhooks, Fake.puts, Fake.deletes = [], [], [], [], []
-        Fake.posts, Fake.refused, Fake.throttled = [], set(), set()
+        Fake.posts, Fake.refused, Fake.throttled, Fake.auth = [], set(), set(), []
 
     def alert_files(self, *names):
         folder = os.path.join(self.root, "observability", "alerts")
@@ -81,8 +89,12 @@ class Sync(unittest.TestCase):
             with open(os.path.join(folder, f"{name}.json"), "w") as f:
                 json.dump({"name": name}, f)
 
-    def sync(self, *args, check=True):
-        env = dict(os.environ, HYPERDX_PROD_ACCESS_KEY="test", HYPERDX_PROD_BASE_URL=self.base, no_proxy="*")
+    path_prefix = ""
+
+    def sync(self, *args, check=True, key="test"):
+        env = dict(os.environ, HYPERDX_PROD_ACCESS_KEY=key, HYPERDX_PROD_BASE_URL=self.base, no_proxy="*")
+        if self.path_prefix:
+            env["PATH"] = self.path_prefix + os.pathsep + env["PATH"]
         script = os.path.join(self.root, "scripts", "hyperdx-sync.sh")
         return subprocess.run(["bash", script, *args], env=env, check=check, capture_output=True, text=True)
 
@@ -154,6 +166,23 @@ class Sync(unittest.TestCase):
         done = self.sync("delete", "prod", "alert", "errors >= 5 (15m)")
         self.assertEqual(Fake.deletes, ["/api/api/v2/alerts/a1"])
         self.assertEqual(json.loads(done.stdout), Fake.alerts[0])
+
+    def test_the_key_never_reaches_curls_command_line(self):
+        shim = os.path.join(self.root, "curl")
+        with open(shim, "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >>"$0.argv"\nexec {shutil.which("curl")} "$@"\n')
+        os.chmod(shim, 0o755)
+        self.path_prefix = self.root
+        self.alert_files("a", "b")
+        Fake.alerts = [{"id": "1", "name": "a"}]
+        self.sync("apply", "prod", key="secret-key")
+        self.sync("export", "prod", key="secret-key")
+        self.sync("delete", "prod", "alert", "a", key="secret-key")
+        with open(shim + ".argv") as f:
+            argv = f.read()
+        self.assertIn("/api/v2/alerts", argv)
+        self.assertNotIn("secret-key", argv)
+        self.assertEqual(set(Fake.auth), {"Bearer secret-key"})
 
     def test_delete_refuses_zero_and_two_matches(self):
         Fake.webhooks = [{"id": "w1", "name": "twice"}, {"id": "w2", "name": "twice"}]

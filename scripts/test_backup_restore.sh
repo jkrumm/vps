@@ -21,7 +21,12 @@ esac
 STUB
 cat > "$bin/curl" <<'STUB'
 #!/usr/bin/env bash
-echo "${@: -1}" >> "$ROOT/pushes"
+echo "$*" >> "$ROOT/argv"
+# The push URL arrives as a curl config (-K file): record the URL it names.
+while [[ $# -gt 0 ]]; do
+  [[ $1 != -K ]] || sed -n 's/^url = "\(.*\)"$/\1/p' "$2" >> "$ROOT/pushes"
+  shift
+done
 [[ -z "${CURL_FAIL:-}" ]] || { echo "curl: (7) no route" >&2; exit 7; }
 STUB
 # "run": the container's script runs here, /data and /out being the mounted folders.
@@ -69,6 +74,7 @@ echo old > "$data/email-gateway.sqlite"; echo new > "$data/mail.sqlite"
 check backup
 check test "$(archived)" = "email-gateway.sqlite mail.sqlite "
 check pushed 'push/x?status=up&msg=backup_ok'
+refuse grep -q 'push/x' "$root/argv"              # the URL holds the monitor's token
 
 rm "$data/email-gateway.sqlite"
 check backup

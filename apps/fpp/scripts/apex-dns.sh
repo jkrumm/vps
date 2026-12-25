@@ -28,11 +28,12 @@ APEX=free-planning-poker.com
 # Vercel's apex address: v1's record, which `back` writes again.
 VERCEL=76.76.21.21
 API=https://api.cloudflare.com/client/v4
-AUTH="Authorization: Bearer ${CLOUDFLARE_MANAGE_TOKEN}"
+# -H @<(auth_header): the token never reaches curl's command line, which every user of the host can list.
+auth_header() { printf 'Authorization: Bearer %s\n' "${CLOUDFLARE_MANAGE_TOKEN}"; }
 
-ZONE=$(curl -fsS "${API}/zones?name=${APEX}" -H "${AUTH}" | jq -r '.result[0].id // empty')
+ZONE=$(curl -fsS "${API}/zones?name=${APEX}" -H @<(auth_header) | jq -r '.result[0].id // empty')
 [[ -n "${ZONE}" ]] || { echo "ERROR: zone not found"; exit 1; }
-ALL=$(curl -fsS "${API}/zones/${ZONE}/dns_records?per_page=100" -H "${AUTH}")
+ALL=$(curl -fsS "${API}/zones/${ZONE}/dns_records?per_page=100" -H @<(auth_header))
 # The beta host is a proxied CNAME to the tunnel (docs/fpp-api.md): its target is the switch's target.
 TUNNEL=$(jq -r --arg n "next.${APEX}" '.result[] | select(.name == $n and .type == "CNAME") | .content' <<<"${ALL}")
 [[ "${TUNNEL}" == *.cfargotunnel.com ]] || { echo "ERROR: next is not a CNAME to the tunnel"; exit 1; }
@@ -73,8 +74,8 @@ else
     {type: "A", name: $apex, content: $v, proxied: false, ttl: 1},
     {type: "CNAME", name: ("www." + $apex), content: $apex, proxied: false, ttl: 1}]')
 fi
-RESULT=$(curl -sS -X POST "${API}/zones/${ZONE}/dns_records/batch" -H "${AUTH}" -H 'Content-Type: application/json' \
+RESULT=$(curl -sS -X POST "${API}/zones/${ZONE}/dns_records/batch" -H @<(auth_header) -H 'Content-Type: application/json' \
   --data "$(jq -nc --argjson d "${DELETES}" --argjson p "${POSTS}" '{deletes: $d, posts: $p}')")
 [[ "$(jq -r .success <<<"${RESULT}")" == true ]] || { echo "ERROR: the batch failed, nothing changed:"; jq -c .errors <<<"${RESULT}"; exit 1; }
 echo "[$(date +%H:%M:%S)] ${MODE} applied"
-show "$(curl -fsS "${API}/zones/${ZONE}/dns_records?per_page=100" -H "${AUTH}")"
+show "$(curl -fsS "${API}/zones/${ZONE}/dns_records?per_page=100" -H @<(auth_header))"

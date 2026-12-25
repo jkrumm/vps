@@ -16,7 +16,9 @@ ping_kuma() {
   # --max-time is load-bearing: this runs every minute, and an unreachable Kuma
   # would otherwise hang on curl's ~2min default connect timeout, piling up
   # overlapping cron jobs. The push is best-effort — bound it and move on.
-  curl -fsSL --max-time 10 "${UPTIME_KUMA_POSTGRES_PUSH_URL}?status=${status}&msg=${msg}&ping=${ping}" \
+  # -K: the push URL holds the monitor's token, so it is a curl config on a descriptor, not an argument.
+  curl -fsSL --max-time 10 \
+    -K <(printf 'url = "%s"\n' "${UPTIME_KUMA_POSTGRES_PUSH_URL}?status=${status}&msg=${msg}&ping=${ping}") \
     >/dev/null 2>&1 || true
 }
 

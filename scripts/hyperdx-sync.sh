@@ -66,6 +66,9 @@ GENERATED_TAG="generated"
 # `apply` sends more requests than the API allows in a minute (100): curl waits the Retry-After of a 429 and sends again.
 RETRY=(--retry 3)
 
+# The key reaches curl over a file descriptor, never its command line, which every user of the host can list.
+auth_header() { printf 'Authorization: Bearer %s\n' "$KEY"; }
+
 usage() {
   echo "Usage: $0 export <dev|prod>" >&2
   echo "       $0 apply  <dev|prod> [file ...]" >&2
@@ -115,9 +118,9 @@ cmd_export() {
   mkdir -p "$DASH_DIR" "$ALERT_DIR"
 
   local dash_resp source_resp connection_resp
-  dash_resp=$(curl -fsS "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}")
-  source_resp=$(curl -fsS "${BASE}/api/api/v2/sources" -H "Authorization: Bearer ${KEY}")
-  connection_resp=$(curl -fsS "${BASE}/api/api/v2/connections" -H "Authorization: Bearer ${KEY}")
+  dash_resp=$(curl -fsS "${BASE}/api/api/v2/dashboards" -H @<(auth_header))
+  source_resp=$(curl -fsS "${BASE}/api/api/v2/sources" -H @<(auth_header))
+  connection_resp=$(curl -fsS "${BASE}/api/api/v2/connections" -H @<(auth_header))
 
   HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_RESP_FILE=<(printf '%s' "$dash_resp") HDX_SOURCE_FILE=<(printf '%s' "$source_resp") HDX_CONNECTION_FILE=<(printf '%s' "$connection_resp") HDX_DIR="$DASH_DIR" python3 <<'PY'
 import json
@@ -219,9 +222,9 @@ print(f"exported {count} dashboard(s) to {out_dir}")
 PY
 
   local search_resp webhook_resp alert_resp
-  search_resp=$(curl -fsS "${BASE}/api/api/v2/saved-searches" -H "Authorization: Bearer ${KEY}")
-  webhook_resp=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}")
-  alert_resp=$(curl -fsS "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}")
+  search_resp=$(curl -fsS "${BASE}/api/api/v2/saved-searches" -H @<(auth_header))
+  webhook_resp=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H @<(auth_header))
+  alert_resp=$(curl -fsS "${BASE}/api/api/v2/alerts" -H @<(auth_header))
 
   HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_DASH_FILE=<(printf '%s' "$dash_resp") HDX_SEARCH_FILE=<(printf '%s' "$search_resp") HDX_WEBHOOK_FILE=<(printf '%s' "$webhook_resp") \
     HDX_ALERT_FILE=<(printf '%s' "$alert_resp") HDX_DIR="$ALERT_DIR" python3 <<'PY'
@@ -328,9 +331,9 @@ cmd_apply() {
     echo "no dashboard files to apply"
   else
     local existing source_resp connection_resp
-    existing=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}")
-    source_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/sources" -H "Authorization: Bearer ${KEY}")
-    connection_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/connections" -H "Authorization: Bearer ${KEY}")
+    existing=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H @<(auth_header))
+    source_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/sources" -H @<(auth_header))
+    connection_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/connections" -H @<(auth_header))
 
     for file in "${files[@]}"; do
       echo "--> ${file}"
@@ -411,7 +414,7 @@ print(json.dumps(d))" <<<"$body")
 
       local validate_resp valid
       validate_resp=$(curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/dashboards/validate" \
-        -H "Authorization: Bearer ${KEY}" \
+        -H @<(auth_header) \
         -H "Content-Type: application/json" \
         --data-binary "$validate_body")
       valid=$(python3 -c "import json,sys; print(json.load(sys.stdin)['valid'])" <<<"$validate_resp")
@@ -448,13 +451,13 @@ if os.environ['HDX_GENERATED_TAG'] in (d.get('tags') or []):
         t['id'] = ids.get(t.get('name'), t['id'])
 print(json.dumps(d))" <<<"$body")
         curl -fsS "${RETRY[@]}" -X PUT "${BASE}/api/api/v2/dashboards/${existing_id}" \
-          -H "Authorization: Bearer ${KEY}" \
+          -H @<(auth_header) \
           -H "Content-Type: application/json" \
           --data-binary "$body" >/dev/null
         echo "  ✓ updated ${name} (${existing_id})"
       else
         curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/dashboards" \
-          -H "Authorization: Bearer ${KEY}" \
+          -H @<(auth_header) \
           -H "Content-Type: application/json" \
           --data-binary "$body" >/dev/null
         echo "  ✓ created ${name}"
@@ -485,10 +488,10 @@ apply_alerts() {
   fi
 
   local dash_resp search_resp webhook_resp alert_resp
-  dash_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}") || return 1
-  search_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/saved-searches" -H "Authorization: Bearer ${KEY}") || return 1
-  webhook_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}") || return 1
-  alert_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}") || return 1
+  dash_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H @<(auth_header)) || return 1
+  search_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/saved-searches" -H @<(auth_header)) || return 1
+  webhook_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/webhooks" -H @<(auth_header)) || return 1
+  alert_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/alerts" -H @<(auth_header)) || return 1
 
   # The caller's `||` turns set -e off in here: every call that can fail is checked by hand.
   local failed=0
@@ -578,7 +581,7 @@ print(match['id'] if match else '')
 
     if [[ -n "$existing_id" ]]; then
       curl -fsS "${RETRY[@]}" -X PUT "${BASE}/api/api/v2/alerts/${existing_id}" \
-        -H "Authorization: Bearer ${KEY}" \
+        -H @<(auth_header) \
         -H "Content-Type: application/json" \
         --data-binary "$body" >/dev/null || {
         echo "  ✗ ${name}: update failed"
@@ -589,7 +592,7 @@ print(match['id'] if match else '')
     else
       local resp new_id
       resp=$(curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/alerts" \
-        -H "Authorization: Bearer ${KEY}" \
+        -H @<(auth_header) \
         -H "Content-Type: application/json" \
         --data-binary "$body") &&
         new_id=$(python3 -c "import json,sys; print(json.load(sys.stdin)['data']['id'])" <<<"$resp") || {
@@ -616,7 +619,7 @@ cmd_delete() {
   resolve_env "$env"
 
   local resp object id
-  resp=$(curl -fsS "${BASE}/api/api/v2/${kind}s" -H "Authorization: Bearer ${KEY}")
+  resp=$(curl -fsS "${BASE}/api/api/v2/${kind}s" -H @<(auth_header))
   object=$(HDX_NAME="$name" HDX_KIND="$kind" python3 -c '
 import json, os, sys
 name, kind = os.environ["HDX_NAME"], os.environ["HDX_KIND"]
@@ -629,7 +632,7 @@ print(json.dumps(matches[0], indent=2, sort_keys=True))
   id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<<"$object")
 
   printf '%s\n' "$object"
-  curl -fsS -X DELETE "${BASE}/api/api/v2/${kind}s/${id}" -H "Authorization: Bearer ${KEY}" >/dev/null
+  curl -fsS -X DELETE "${BASE}/api/api/v2/${kind}s/${id}" -H @<(auth_header) >/dev/null
   echo "deleted ${kind} '${name}' (${id})" >&2
 }
 

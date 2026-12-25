@@ -114,7 +114,7 @@ echo "accessKey ok"
 # 4. Smoke test — MCP initialize.
 # ---------------------------------------------------------------------------
 RESP=$(curl -fsS -X POST "${BASE}/api/mcp" \
-  -H "Authorization: Bearer ${ACCESS_KEY}" \
+  -H @<(printf 'Authorization: Bearer %s\n' "${ACCESS_KEY}") \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vps-dev-bootstrap","version":"1.0.0"}}}')
