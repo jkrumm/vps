@@ -8,7 +8,9 @@ Per tick:
   1. The owner's repos (cached 1 h), each polled with `GET /actions/runs` and an ETag: an unchanged repo answers
      304, which GitHub does not count against the rate limit. A repo without any run is looked at again after 10 min.
   2. A run that completed since the last tick becomes spans: one `run` span (the workflow run), and for each of its
-     jobs a `job` span (started -> completed) and a `queue` span (created -> started), all in one trace.
+     jobs a `job` span (started -> completed) and a `queue` span (created -> started), all in one trace. A cancelled job
+     that no runner took has only a `queue` span (created -> completed). Each attempt of a re-run run is its own trace,
+     without the jobs carried over from an earlier one; an earlier attempt no tick saw is fetched by its number.
   3. Gauges: `ci.worker.busy` per self-hosted runner (1 while a job of an in-progress run is on it, else 0, so the
      busy share is the average of the gauge; no point while its repo's jobs call fails), `ci.pipeline.run.active` per repo and state, `ci.poll.repos` heartbeat.
 
@@ -179,6 +181,11 @@ def run_spans(repo, run, jobs):
         if job.get("conclusion") == "skipped":
             continue  # never reached a runner
         created, started, completed = epoch(job.get("created_at")), epoch(job.get("started_at")), epoch(job.get("completed_at"))
+        if attempt > 1 and completed is not None and completed < run_start:
+            continue  # carried over from an earlier attempt, which sent it
+        # GitHub stamps a cancelled job that no runner took with started_at = created_at: all of it was waiting
+        unassigned = job.get("conclusion") == "cancelled" and not job.get("runner_name") and not job.get("runner_id")
+        queued_until = completed if unassigned else started
         kind, runner = runner_of(job)
         job_attrs = {
             **common,
@@ -195,7 +202,7 @@ def run_spans(repo, run, jobs):
             "ci.runner.labels": ",".join(job.get("labels") or []),
         }
         job_span_id = hex_id(8, repo, job["id"], "job")
-        if started is not None and completed is not None:
+        if started is not None and completed is not None and not unassigned:
             spans.append(
                 span(
                     trace_id,
@@ -208,7 +215,7 @@ def run_spans(repo, run, jobs):
                     job.get("conclusion"),
                 )
             )
-        if created is not None and started is not None:
+        if created is not None and queued_until is not None:
             spans.append(
                 span(
                     trace_id,
@@ -216,7 +223,7 @@ def run_spans(repo, run, jobs):
                     run_span_id,
                     "queue",
                     created,
-                    started,
+                    queued_until,
                     {**job_attrs, "ci.kind": "queue"},
                 )
             )
@@ -316,13 +323,13 @@ def poll_runs(gh, state, repos, now):
         return dict(zip(due, pool.map(one, due)))
 
 
-def fetch_all(gh, work):
-    """Jobs of many runs in parallel: {key: jobs | Exception}."""
+def parallel(call, work):
+    """call(*args) for each (key, *args) of work in parallel: {key: answer | Exception}."""
 
     def one(item):
-        key, repo, run = item
+        key, *args = item
         try:
-            return key, paged_jobs(gh, repo, run)
+            return key, call(*args)
         except RateLimited:
             raise
         except CALL_ERRORS as err:
@@ -330,6 +337,16 @@ def fetch_all(gh, work):
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         return dict(pool.map(one, work))
+
+
+def fetch_all(gh, work):
+    """Jobs of many runs in parallel: {key: jobs | Exception}."""
+    return parallel(lambda repo, run: paged_jobs(gh, repo, run), work)
+
+
+def fetch_attempts(gh, work):
+    """Earlier attempts of re-run runs, which the run list never shows: {key: run | Exception}."""
+    return parallel(lambda repo, run_id, attempt: gh(f"/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}")[1], work)
 
 
 def tick(cfg, state, gh, post, now):
@@ -340,7 +357,7 @@ def tick(cfg, state, gh, post, now):
 
     # 1. run lists. A repo's ETag is stored only at the end of the tick (new_etags), once everything it showed went out:
     # a failed post or a deferred run then re-reads the list next tick instead of answering 304 and losing the run.
-    todo, new_etags, deferred = [], {}, set()
+    todo, earlier, new_etags, deferred = [], [], {}, set()
     for repo, got in poll_runs(gh, state, repos, now).items():
         stats["polled"] += 1
         repo_state = state["repos"].setdefault(repo, {})
@@ -365,6 +382,23 @@ def tick(cfg, state, gh, post, now):
             fresh = (epoch(run.get("updated_at")) or 0) >= now - lookback
             if run["status"] == "completed" and fresh and key not in state["emitted"]:
                 todo.append((epoch(run["updated_at"]), key, repo, run))
+            if fresh:  # an attempt re-run before a tick saw it completed is only reachable by its number
+                for n in range(1, run.get("run_attempt") or 1):
+                    prior = run_key(repo, {"id": run["id"], "run_attempt": n})
+                    if prior not in state["emitted"]:
+                        earlier.append((prior, repo, run["id"], n))
+
+    attempts = fetch_attempts(gh, earlier)
+    for key, repo, _, _ in earlier:
+        got = attempts[key]
+        if isinstance(got, Exception):
+            deferred.add(repo)
+            stats["errors"] += 1
+            print(f"warn: {key}: attempt {got}", file=sys.stderr)
+        elif (epoch(got.get("updated_at")) or 0) >= now - lookback:
+            todo.append((epoch(got["updated_at"]), key, repo, got))
+        else:
+            state["emitted"][key] = now  # too old to send, and noted so that it is not fetched again
 
     # 2. completed runs -> spans (oldest first; what is over the per-tick cap waits, and its repo is re-read next tick)
     todo.sort(key=lambda item: item[0])

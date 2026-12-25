@@ -18,7 +18,7 @@ NOW = ghat.epoch("2026-11-17T20:00:00Z")
 CFG = {"owner": "jkrumm", "lookback_hours": 24, "version": "abc1234"}
 
 
-def run(run_id, status="completed", conclusion="success", updated="2026-11-17T19:25:23Z", name="ci", attempt=1):
+def run(run_id, status="completed", conclusion="success", updated="2026-11-17T19:25:23Z", name="ci", attempt=1, started="2026-11-17T19:23:08Z"):
     return {
         "id": run_id,
         "name": name,
@@ -29,7 +29,7 @@ def run(run_id, status="completed", conclusion="success", updated="2026-11-17T19
         "head_sha": "deadbeef",
         "run_attempt": attempt,
         "created_at": "2026-11-17T19:23:08Z",
-        "run_started_at": "2026-11-17T19:23:08Z",
+        "run_started_at": started,
         "updated_at": updated,
         "html_url": f"https://github.com/jkrumm/rb/actions/runs/{run_id}",
     }
@@ -55,8 +55,9 @@ def job(job_id, labels=("self-hosted", "vps"), runner="vps-rb", status="complete
 class FakeGitHub:
     """GET handler: repos {full_name: runs}, jobs {run_id: [job]}; serves ETags and 304s like the real API."""
 
-    def __init__(self, repos, jobs):
+    def __init__(self, repos, jobs, attempts=None):
         self.repos, self.jobs, self.calls, self.version = repos, jobs, [], 1
+        self.attempts = attempts or {}  # {(run_id, attempt): run} of the attempts the list no longer shows
 
     def __call__(self, path, etag=None):
         self.calls.append(path)
@@ -74,6 +75,9 @@ class FakeGitHub:
         if "/jobs" in path:
             run_id = int(path.split("/runs/")[1].split("/")[0])
             return 200, {"jobs": self.jobs.get(run_id, [])}, None
+        if "/attempts/" in path:
+            run_id, attempt = path.split("/runs/")[1].split("/attempts/")
+            return 200, self.attempts[(int(run_id), int(attempt))], None
         raise AssertionError(path)
 
 
@@ -132,12 +136,39 @@ class RunSpans(unittest.TestCase):
         self.assertEqual(attr(spans[1], "ci.runner.kind"), "hosted")
         self.assertEqual(attr(spans[1], "cicd.worker.name"), "GitHub Actions 1000012345")
 
-    def test_a_skipped_job_has_no_spans_and_a_cancelled_job_without_start_has_no_job_span(self):
-        skipped = {**job(31), "conclusion": "skipped"}
-        cancelled = {**job(32), "conclusion": "cancelled", "started_at": None}
-        spans = ghat.run_spans("jkrumm/rb", run(3, conclusion="cancelled"), [skipped, cancelled])
+    def test_a_skipped_job_has_no_spans(self):
+        spans = ghat.run_spans("jkrumm/rb", run(3, conclusion="cancelled"), [{**job(31), "conclusion": "skipped"}])
         self.assertEqual([attr(s, "ci.kind") for s in spans], ["run"])
         self.assertEqual(attr(spans[0], "cicd.pipeline.result"), "cancellation")
+
+    def test_a_cancelled_job_no_runner_took_is_all_queue(self):
+        # GitHub's shape: started_at = created_at, completed_at = the cancel, runner_name "" and runner_id 0
+        never_ran = {
+            **job(32, ("ubuntu-latest",), "", conclusion="cancelled"),
+            "runner_id": 0,
+            "started_at": "2026-11-17T19:23:09Z",
+        }
+        spans = ghat.run_spans("jkrumm/rb", run(3, conclusion="cancelled"), [never_ran])
+        self.assertEqual([attr(s, "ci.kind") for s in spans], ["run", "queue"])
+        queue = spans[1]
+        self.assertEqual(int(queue["endTimeUnixNano"]) - int(queue["startTimeUnixNano"]), 133_000_000_000)
+
+    def test_a_cancelled_job_that_reached_a_runner_keeps_its_job_span(self):
+        spans = ghat.run_spans("jkrumm/rb", run(3, conclusion="cancelled"), [job(33, conclusion="cancelled")])
+        self.assertEqual([attr(s, "ci.kind") for s in spans], ["run", "job", "queue"])
+
+    def test_a_job_carried_over_into_a_retry_has_no_spans(self):
+        # GitHub lists it under a new id, with its first start and end and the retry's created_at
+        carried = {**job(34), "created_at": "2026-11-17T19:30:02Z"}
+        rerun = {
+            **job(35),
+            "created_at": "2026-11-17T19:30:02Z",
+            "started_at": "2026-11-17T19:30:10Z",
+            "completed_at": "2026-11-17T19:31:00Z",
+        }
+        retry = run(4, attempt=2, started="2026-11-17T19:30:00Z", updated="2026-11-17T19:31:01Z")
+        spans = ghat.run_spans("jkrumm/rb", retry, [carried, rerun])
+        self.assertEqual([attr(s, "cicd.pipeline.task.run.id") for s in spans], [None, "35", "35"])
 
 
 class Tick(unittest.TestCase):
@@ -237,6 +268,48 @@ class Tick(unittest.TestCase):
         for i in range(ghat.MAX_JOB_TRIES - 1):
             self.assertEqual(ghat.tick(CFG, self.state, flaky, self.sink, NOW + i)["runs"], 0)
         self.assertEqual(ghat.tick(CFG, self.state, flaky, self.sink, NOW + 10)["spans"], 1)
+
+
+class MissedAttempt(unittest.TestCase):
+    """A run re-run before a tick read its first attempt: the list shows attempt 2 only."""
+
+    FIRST = "/repos/jkrumm/rb/actions/runs/1/attempts/1"
+
+    def setUp(self):
+        self.retry = run(1, attempt=2, started="2026-11-17T19:30:00Z", updated="2026-11-17T19:31:01Z")
+        self.first = run(1, conclusion="failure")
+        self.gh = FakeGitHub({"jkrumm/rb": [self.retry]}, {1: []}, {(1, 1): self.first})
+        self.sink, self.state = Sink(), ghat.new_state()
+
+    def tick(self, gh=None, now=NOW):
+        return ghat.tick(CFG, self.state, gh or self.gh, self.sink, now)
+
+    def results(self):
+        return [(attr(s, "ci.run.attempt"), attr(s, "cicd.pipeline.result")) for s in self.sink.spans()]
+
+    def test_the_first_attempt_is_fetched_and_sent_once(self):
+        self.assertEqual(self.tick()["runs"], 2)
+        self.assertEqual(self.results(), [("1", "failure"), ("2", "success")])
+        self.gh.version += 1
+        self.gh.calls.clear()
+        self.assertEqual(self.tick(now=NOW + 60)["runs"], 0)
+        self.assertNotIn(self.FIRST, self.gh.calls)
+
+    def test_a_first_attempt_older_than_the_lookback_is_noted_and_not_sent(self):
+        self.gh.attempts[(1, 1)] = run(1, updated="2026-11-15T19:25:23Z")
+        self.assertEqual(self.tick()["runs"], 1)
+        self.assertIn("jkrumm/rb#1#1", self.state["emitted"])
+
+    def test_a_failed_attempt_fetch_keeps_the_etag_so_the_next_tick_reads_again(self):
+        def flaky(path, etag=None):
+            if path == self.FIRST:
+                raise urllib.error.HTTPError(path, 500, "boom", {}, None)
+            return self.gh(path, etag)
+
+        self.assertEqual(self.tick(flaky)["runs"], 1)
+        self.assertIsNone(self.state["repos"]["jkrumm/rb"]["etag"])
+        self.assertEqual(self.tick(now=NOW + 60)["runs"], 1)
+        self.assertEqual(self.results(), [("2", "success"), ("1", "failure")])
 
 
 class Stalling(FakeGitHub):

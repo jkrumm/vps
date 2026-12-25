@@ -855,8 +855,9 @@ Names follow the OpenTelemetry CI/CD and VCS conventions (`cicd.*`, `vcs.*`); th
 time under a second reads 0 and a 1 s job rounds to 0 or 1.
 
 **Limits.** GitHub does not list a self-hosted runner that has never run a job in the 24 h window, so it has no busy series until it does; the Admin
-API for runners is not used because the token has no administration scope. A run that is re-run keeps one run id: the earlier attempt is emitted only
-if a tick saw it complete before the re-run. Steps are not emitted (about 13 per job; the job span covers them). The credential is the mini's push token,
+API for runners is not used because the token has no administration scope. A run that is re-run keeps one run id and gets one trace per attempt: an
+attempt no tick saw complete is fetched by its number (one call for it, one for its jobs; only within the 24 h window), and a job carried over
+into a later attempt has no spans there. A cancelled job that no runner took has only its queue span, up to the cancel. Steps are not emitted (about 13 per job; the job span covers them). The credential is the mini's push token,
 used for GET only; a fine-grained token with Actions and Metadata read on all repos replaces the ref in `gh-actions-telemetry.env.tpl` without a code change.
 
 **Verify.**
