@@ -10,9 +10,13 @@ networks:
   socket-proxy-net:
     driver: bridge
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated   # no address on the host (docs/networks.md)
   socket-proxy-rollhook-net:
     driver: bridge
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated   # no address on the host (docs/networks.md)
 
 volumes:
   rollhook-data:

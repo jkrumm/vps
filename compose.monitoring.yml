@@ -20,9 +20,13 @@ networks:
   socket-proxy-watchtower-net:
     driver: bridge
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated   # no address on the host (docs/networks.md)
   socket-proxy-monitoring-net:
     driver: bridge
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated   # no address on the host (docs/networks.md)
   watchtower-egress:
     driver: bridge  # Outbound access for the ntfy notifications
 

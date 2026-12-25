@@ -83,6 +83,8 @@ week) fits in the headroom next to prod.
   every container and every injected secret). Jobs build against its rootless daemon; each
   runner's `.env` (loaded by the runner into every job) sets `DOCKER_HOST` to that socket. The
   setup script removes any `docker` or `sudo` membership on every run.
+- **No Docker API through a socket proxy.** The four socket-proxy networks have no address on the
+  host; a proxy answers only the containers on its own network (`docs/networks.md`).
 - **No prod secrets.** The deploy user's home is `0750` and not world-traversable (re-asserted by
   the script), so the op-injected `apps/*/.env` files are unreadable; `/etc/vps/*.env` are root
   `0600`. A job holds only what its workflow gives it (e.g. the GitHub OIDC token RollHook

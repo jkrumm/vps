@@ -19,6 +19,10 @@ Internal networks (created by Docker Compose, not external):
 | `socket-proxy-watchtower-net` | Watchtower → socket-proxy-watchtower (POST=1, write access) |
 | `socket-proxy-monitoring-net` | Dozzle + host-probe → socket-proxy-monitoring (read-only, LOGS+STATS) |
 
+The four socket-proxy networks have no address on the host, so a socket proxy answers only the
+containers on its own network. They run in Docker's `isolated` gateway mode, which needs
+`internal: true`, so keep both.
+
 **Traffic routing model:**
 
 | Traffic type | Path |
