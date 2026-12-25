@@ -1,4 +1,4 @@
-# Disaster Recovery — restoring a PRODUCTION database from S3
+# Disaster Recovery — restoring PRODUCTION data from S3
 
 > Restoring prod **overwrites the live database**. This is a last-resort
 > operation. There is **no `make` target** for it on purpose. Read this whole
@@ -8,11 +8,12 @@
 
 | Operation | How | Guarded? |
 |-|-|-|
-| Backup prod → S3 | `make backup` / `make fpp-backup` (+ nightly cron) | no — safe |
+| Backup prod → S3 | `make backup` / `make fpp-backup` (+ nightly cron); mail stores and drawings by cron only (`cron/`) | no — safe |
 | Local ← prod (db→db) | `make pg-sync-schema SCHEMA=…`, `make fpp-sync-from-prod` | dev-only, never touches prod |
 | Local ← S3 | `make restore-local`, `make fpp-restore-local` | dev-only, never touches prod |
 | Verify counts | `make db-counts` | read-only, both envs |
 | **Prod ← S3 (restore)** | **scripts below — no make target** | **heavily gated** |
+| Mail stores, drawings ← S3 | the commands below, typed on the VPS | no script, no gate |
 
 Nothing else writes to prod. The dev syncs always replace the **whole schema**
 (Postgres, `pg-sync-schema`) or the whole MariaDB database — there is no partial/table-level
@@ -43,21 +44,28 @@ silently and gate 3 is the typed confirmation.
 ### 1. Pick the backup version
 
 ```bash
-# Postgres
-op run --env-file=.env.tpl -- \
-  aws s3 ls "s3://$AWS_S3_BUCKET/backups/vps/postgres/" --endpoint-url "$AWS_S3_ENDPOINT"
-# MariaDB
-op run --env-file=.env.tpl -- \
-  aws s3 ls "s3://$AWS_S3_BUCKET/backups/vps/mariadb/" --endpoint-url "$AWS_S3_ENDPOINT"
+# On the VPS, in ~/vps. bash -c: the variables exist only inside op run.
+# postgres | mariadb | email-gateway
+op run --env-file=.env.tpl -- bash -c \
+  'aws s3 ls "s3://$AWS_S3_BUCKET/backups/vps/postgres/" --endpoint-url "$AWS_S3_ENDPOINT"'
 ```
 
-Validate the chosen dump **first** without touching prod — restore it locally and
-confirm the row counts are sane:
+Validate the chosen dump **first** without touching prod. On the mini, this restores it into a
+scratch cluster and checks it against the declaration:
 
 ```bash
-BACKUP_FILE=postgres_<db>_YYYYMMDD_HHMMSS.dump make restore-local   # dev box
+BACKUP_FILE=postgres_<db>_YYYYMMDD_HHMMSS.dump make pg-fresh-build
+```
+
+The MacBook's way, for the row counts:
+
+```bash
+BACKUP_FILE=postgres_<db>_YYYYMMDD_HHMMSS.dump make restore-local   # into the local Postgres
 make db-counts                                                      # exact COUNT(*) per table
 ```
+
+A MariaDB dump: `BACKUP_FILE=mariadb_<db>_YYYYMMDD_HHMMSS.sql.gz make fpp-restore-local` (MacBook).
+The restore script itself downloads the dump and checks it is whole before it drops anything.
 
 ### 2. Restore prod (on the VPS, deliberate)
 
@@ -113,6 +121,58 @@ If a table shows the wrong owner (a restore taken with the old
 `--no-owner` behaviour), fix it per table as superuser:
 `ALTER TABLE <app>.<t> OWNER TO <app>`, then `make pg-apply` (from the mini).
 Schemas stay superuser-owned; do not transfer them to the app role.
+
+## The mail stores (email-gateway)
+
+On the VPS, in `~/vps`. The service is down from step 2 to step 4. The stores are in
+`/var/lib/email-gateway`, owned by the image's app user (uid 100, gid 101).
+
+```bash
+# 1. Fetch and unpack the chosen backup into a private folder.
+work=$(mktemp -d)
+FILE=email-gateway_YYYYMMDD_HHMMSS.tar.gz WORK="$work" op run --env-file=.env.tpl -- bash -c \
+  'aws s3 cp "s3://$AWS_S3_BUCKET/backups/vps/email-gateway/$FILE" "$WORK/backup.tar.gz" --endpoint-url "$AWS_S3_ENDPOINT"'
+tar -C "$work" -xzf "$work/backup.tar.gz" && ls -l "$work"
+# 2. Stop. Keep the IDs: `make email-gateway-down` would remove the container and with it the image pin.
+ids=$(docker ps -q --filter label=com.docker.compose.service=email-gateway)
+docker stop $ids
+# 3. Keep what is there now, then put each restored store in place. Its old -wal and -shm files
+#    belong to the replaced database and would corrupt the restored one.
+sudo cp -a /var/lib/email-gateway "/var/lib/email-gateway.before-restore-$(date +%Y%m%d_%H%M%S)"
+for db in "$work"/*.sqlite; do
+  target="/var/lib/email-gateway/$(basename "$db")"
+  sudo rm -f "$target-wal" "$target-shm"
+  sudo cp "$db" "$target"
+  sudo chown 100:101 "$target"
+done
+# 4. Start and check.
+docker start $ids
+make verify APP=email-gateway ENV=prod
+rm -rf "$work"
+```
+
+Delete the `before-restore` folder once the service is confirmed good: it holds mail.
+
+**Rehearsed 2026-12-25** on the VPS, on a copy: steps 1 and 3 with a temp folder in place of
+`/var/lib/email-gateway`, from `email-gateway_20261225_034502.tar.gz`. The service was not stopped
+and none was started on the copy. Both stores passed `PRAGMA integrity_check`; rows:
+
+| Store | Tables |
+|-|-|
+| `mail.sqlite` | jobs 2171, send_log 124, send_events 92, submissions 59, send_bodies 46, templates 7, ses_account 1, idempotency_keys 0 |
+| `email-gateway.sqlite` | emails 34, email_enrichments 34, submissions 27, imap_sync_state 2, sync_state 2 |
+
+## The drawings (basalt-ui-draw)
+
+The rows are in the Postgres dump, the objects under `draw/prod/`. The nightly copy
+(`scripts/backup-draw-objects.sh`) goes back the same way, reversed. It only adds and replaces,
+and it helps against a delete or an application bug, not against the loss of the bucket:
+
+```bash
+op run --env-file=.env.tpl -- bash -c \
+  'aws s3 sync "s3://$AWS_S3_BUCKET/backups/vps/draw-objects/" "s3://$AWS_S3_BUCKET/draw/prod/" \
+     --endpoint-url "$AWS_S3_ENDPOINT" --copy-props metadata-directive'
+```
 
 ## The mini: its Postgres and the factory's files
 

@@ -12,6 +12,9 @@
 # =============================================================================
 set -euo pipefail
 
+# shellcheck source=scripts/lib-backup.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib-backup.sh"
+
 BACKUP_PREFIX="backups/vps/mariadb"
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
@@ -48,21 +51,33 @@ read -rp "Type the database name to confirm: " CONFIRM
 [[ "${CONFIRM}" != "${MARIADB_DB}" ]] && { echo "Mismatch — abort."; exit 1; }
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Read and checked whole BEFORE the drop: a missing object or a cut dump leaves the database as it is.
+TMP=$(mktemp /tmp/mariadb_restore_XXXXXX.sql.gz)
+trap 'rm -f "${TMP}"' EXIT
+log "Downloading ${BACKUP_FILE} from S3..."
+aws s3 cp "s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/${BACKUP_FILE}" "${TMP}" \
+  --endpoint-url "${AWS_S3_ENDPOINT}"
+if ! sql_dump_complete "${TMP}"; then
+  log "Dump damaged or incomplete (no '-- Dump completed' trailer): nothing was changed"
+  exit 1
+fi
+
+# -e NAME without a value: docker reads it from its own environment, so it is not in the process list.
+export MYSQL_PWD="${MARIADB_ROOT_PASSWORD}"
+
 log "Dropping and recreating ${MARIADB_DB}..."
 docker exec -i \
-  -e MYSQL_PWD="${MARIADB_ROOT_PASSWORD}" \
+  -e MYSQL_PWD \
   mariadb mariadb -u root <<SQL
 DROP DATABASE IF EXISTS \`${MARIADB_DB}\`;
 CREATE DATABASE \`${MARIADB_DB}\`
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 SQL
 
-log "Streaming ${BACKUP_FILE} from S3 → mariadb..."
-aws s3 cp "s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/${BACKUP_FILE}" - \
-  --endpoint-url "${AWS_S3_ENDPOINT}" \
-  | gunzip \
+log "Loading ${BACKUP_FILE} → mariadb..."
+gzip -dc "${TMP}" \
   | docker exec -i \
-      -e MYSQL_PWD="${MARIADB_ROOT_PASSWORD}" \
+      -e MYSQL_PWD \
       mariadb mariadb -u root "${MARIADB_DB}"
 
 log "Restore complete. Run 'make fpp-mariadb-setup' to ensure fpp user grants are intact."

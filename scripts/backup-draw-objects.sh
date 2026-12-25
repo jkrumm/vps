@@ -14,8 +14,12 @@
 # Required env vars (from 1Password via .env.tpl):
 #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 #   AWS_S3_BUCKET, AWS_S3_ENDPOINT
+#   UPTIME_KUMA_DRAW_OBJECTS_BACKUP_PUSH_URL  (Uptime Kuma push monitor)
 # =============================================================================
 set -euo pipefail
+
+# shellcheck source=scripts/lib-backup.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib-backup.sh"
 
 SOURCE_PREFIX="draw/prod/"
 BACKUP_PREFIX="backups/vps/draw-objects/"
@@ -33,7 +37,10 @@ count_keys() {
 
 on_exit() {
   local rc=$?
-  [[ ${rc} -eq 0 ]] || log "Backup FAILED: draw objects"
+  if [[ ${rc} -ne 0 ]]; then
+    log "Backup FAILED: draw objects"
+    kuma_push "${UPTIME_KUMA_DRAW_OBJECTS_BACKUP_PUSH_URL:-}" "down" "backup_failed"
+  fi
 }
 trap on_exit EXIT
 
@@ -56,3 +63,4 @@ if (( COPY_COUNT < SOURCE_COUNT )); then
 fi
 
 log "Backup complete: source ${SOURCE_COUNT} objects, copy ${COPY_COUNT}"
+kuma_push "${UPTIME_KUMA_DRAW_OBJECTS_BACKUP_PUSH_URL:-}" "up" "backup_ok"

@@ -250,6 +250,8 @@ All in `op://vps/basalt-ui-draw/*` via `apps/basalt-ui-draw/.env.tpl` (`make bas
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `<key>`/`<secret>` | Object storage provider credential |
 | `AWS_S3_BUCKET`, `AWS_S3_ENDPOINT` | `<bucket>`/`https://...` | Bucket name + S3-compatible endpoint URL |
 | `UPTIME_KUMA_PUSH_URL` | `https://...` | Uptime Kuma → Add monitor → Push type → copy URL |
+| `UPTIME_KUMA_EMAIL_GATEWAY_BACKUP_PUSH_URL` | `https://...` | Uptime Kuma push monitor for the mail-store backup cron |
+| `UPTIME_KUMA_DRAW_OBJECTS_BACKUP_PUSH_URL` | `https://...` | Uptime Kuma push monitor for the drawing-object copy cron |
 
 **Cron env seeding**
 
@@ -345,13 +347,13 @@ Four daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. 
 |-|-|-|-|-|
 | `/etc/cron.d/pg-backup` | 03:00 | `scripts/backup-pg.sh` | `backups/vps/postgres/` | `UPTIME_KUMA_PUSH_URL` |
 | `/etc/cron.d/fpp-mariadb-backup` | 03:30 | `apps/fpp/scripts/backup-mariadb.sh` | `backups/vps/mariadb/` | `UPTIME_KUMA_FPP_BACKUP_PUSH_URL` |
-| `/etc/cron.d/email-gateway-backup` | 03:45 | `scripts/backup-email-gateway.sh` (SQLite `.backup` of `email-gateway.sqlite` + `mail.sqlite`) | `backups/vps/email-gateway/` | `EMAIL_GATEWAY_BACKUP_KUMA_PUSH_URL` (optional, not yet in a template) |
-| `/etc/cron.d/draw-objects-backup` | 03:50 | `scripts/backup-draw-objects.sh` (server-side copy of `draw/prod/`, same bucket) | `backups/vps/draw-objects/` | — |
+| `/etc/cron.d/email-gateway-backup` | 03:45 | `scripts/backup-email-gateway.sh` (SQLite `.backup` of `mail.sqlite`, and of the old `email-gateway.sqlite` while it exists) | `backups/vps/email-gateway/` | `UPTIME_KUMA_EMAIL_GATEWAY_BACKUP_PUSH_URL` |
+| `/etc/cron.d/draw-objects-backup` | 03:50 | `scripts/backup-draw-objects.sh` (server-side copy of `draw/prod/`, same bucket) | `backups/vps/draw-objects/` | `UPTIME_KUMA_DRAW_OBJECTS_BACKUP_PUSH_URL` |
 | `/etc/cron.d/pg-health` | every minute | `scripts/health-pg.sh` | n/a (liveness) | `UPTIME_KUMA_POSTGRES_PUSH_URL` |
 | `/etc/cron.d/docker-prune` | daily 04:30 / 04:35 / 04:40 / 04:45 / 05:00, plus every 15 min | `scripts/prune-images.sh --older-than 48` (unused images, RollHook's kept) + `builder prune -af --max-used-space 3GB` (prod, never volumes); the runners' daemon pruned with a 3 GB cache cap; `scripts/gh-runner-clean.sh`; `scripts/exp-sweep.sh`; `scripts/disk_budget.py`; `scripts/disk-pressure.sh` (acts only at ≥ 82 % disk use) — budget table in `docs/disk.md` | n/a (hygiene) | — |
 | `/etc/cron.d/disk-watch` | every 15 min | `scripts/disk-watch.sh` — ntfy `alerts` at >= 80 % of `/` bytes or inodes (env `/etc/vps/disk-watch.env`, `make cron-env-seed`) | n/a (alert) | — |
 
-Manual triggers: `make backup` (Postgres), `make fpp-backup` (MariaDB). Pg and MariaDB dumps are verified before the Kuma ping.
+Manual triggers: `make backup` (Postgres), `make fpp-backup` (MariaDB). Pg and MariaDB dumps are verified before the Kuma ping. A push is tried three times (`scripts/lib-backup.sh`); restore steps: `docs/disaster-recovery.md`.
 
 **Not backed up:** `shutterflow-key-broker-state` (only `purges.json`: closed accounts + grace periods; not rebuildable, a known gap) and `rollhook-data` (deploy history, rebuilt by re-running CI). Postgres roles/globals come from `make pg-apply` (`config/postgres/cluster.yaml`).
 Restoring PROD from S3 has **no make target by design** — gated, human-only DR

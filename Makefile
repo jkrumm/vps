@@ -78,7 +78,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-key-broker-image shutterflow-key-broker-deploy \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade clickstack-snapshot clickstack-rehearse-restore host-agent-recreate \
-        check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
+        check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
         traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
 ## Show this help (default). Adapts to ENV — dims targets not available in the current env.
@@ -771,7 +771,7 @@ PY_YAML := $(if $(shell python3 -I -c 'import yaml' 2>/dev/null && echo y),pytho
 
 ## Local validation: compose YAML + invariants + shell syntax — no server, no Docker, no secrets.
 # The parts run side by side (scripts/run-parallel.sh), so none may write into the tree or to a fixed path.
-CHECK_PARTS = _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk
+CHECK_PARTS = _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup
 check:
 	@MAKE="$(MAKE)" bash scripts/run-parallel.sh $(CHECK_PARTS)
 	@echo "OK: local validation passed"
@@ -802,6 +802,9 @@ _check-gh-actions:
 
 _check-registry:
 	@[ ! -f $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts ] || ! command -v bun >/dev/null 2>&1 || bun $(HOME)/SourceRoot/dotfiles/scripts/mini-registry.ts lint
+
+_check-backup:
+	@bash scripts/test_backup_restore.sh
 
 _check-deploy:
 	@bash scripts/test_deploy_affected.sh

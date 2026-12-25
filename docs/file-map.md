@@ -32,8 +32,9 @@ config/postgres/cluster.yaml  The VPS's Postgres declared: roles, grants, schema
 scripts/pg-ro-grants.sql      SELECT for the <schema>_ro roles on existing tables and sequences (make pg-ro-grants)
 scripts/pg-fresh-build.sh     Scratch cluster from that declaration + newest dump must plan in sync (make pg-fresh-build, mini)
 scripts/backup-pg.sh          pg_dump → S3 (verified before the Kuma push ping)
-scripts/backup-email-gateway.sh  SQLite `.backup` snapshots of email-gateway.sqlite + mail.sqlite → tar.gz → S3 `backups/vps/email-gateway/`; optional Kuma push via `EMAIL_GATEWAY_BACKUP_KUMA_PUSH_URL` (not yet in any template)
+scripts/backup-email-gateway.sh  SQLite `.backup` snapshots of mail.sqlite (required) + email-gateway.sqlite (old store, while it exists) → tar.gz → S3 `backups/vps/email-gateway/`
 scripts/backup-draw-objects.sh   Server-side copy of `draw/prod/` into `backups/vps/draw-objects/` (same bucket), fails when the copy holds fewer keys than the source
+scripts/lib-backup.sh         Sourced by the backup scripts and restore-mariadb.sh: the Kuma push (three tries), the whole-SQL-dump check; test: scripts/test_backup_restore.sh
 scripts/health-pg.sh          SELECT 1 → Uptime Kuma push ping (per-minute liveness)
 scripts/db-counts.sh          Exact per-table COUNT(*) (Postgres + MariaDB) — read-only, diff-friendly verification (make db-counts)
 scripts/setup-gh-runner.sh    Idempotent per-repo Actions runner for private repos — gh-runner user, rootless Docker, headless Chromium + WebKit libraries, systemd unit (make gh-runner-setup / gh-runner-remove REPO=…, docs/gh-runner.md)

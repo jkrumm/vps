@@ -13,6 +13,9 @@
 # =============================================================================
 set -euo pipefail
 
+# shellcheck source=scripts/lib-backup.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib-backup.sh"
+
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILENAME="postgres_${POSTGRES_DB}_${TIMESTAMP}.dump"
 BACKUP_PREFIX="backups/vps/postgres"
@@ -22,14 +25,6 @@ BACKUP_PREFIX="backups/vps/postgres"
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
-ping_kuma() {
-  local status="$1"
-  local msg="$2"
-  if [[ -n "${UPTIME_KUMA_PUSH_URL:-}" ]]; then
-    curl -fsSL --max-time 10 "${UPTIME_KUMA_PUSH_URL}?status=${status}&msg=${msg}&ping=" > /dev/null 2>&1 || true
-  fi
-}
-
 TMP=$(mktemp /tmp/pg_backup_XXXXXX.dump)
 
 cleanup() {
@@ -37,7 +32,7 @@ cleanup() {
   rm -f "${TMP}"
   if [[ ${rc} -ne 0 ]]; then
     log "Backup FAILED: ${BACKUP_FILENAME}"
-    ping_kuma "down" "backup_failed"
+    kuma_push "${UPTIME_KUMA_PUSH_URL:-}" "down" "backup_failed"
   fi
 }
 trap cleanup EXIT
@@ -95,4 +90,4 @@ log "Backup uploaded: s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/${BACKUP_FILENAME}"
 # Retention handled by B2 lifecycle rule — no client-side pruning needed.
 
 log "Backup complete."
-ping_kuma "up" "backup_ok"
+kuma_push "${UPTIME_KUMA_PUSH_URL:-}" "up" "backup_ok"
