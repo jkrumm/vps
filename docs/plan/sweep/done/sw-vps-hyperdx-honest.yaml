@@ -1,7 +1,9 @@
 title: "Alert sync fails when an alert is refused, and the telemetry lint cannot print its key"
 kind: chore
 prio: 20
-after: [dotfiles-private:sw-sec-vps-argv]
+after: [ dotfiles-private:sw-sec-vps-argv ]
+issue: 11025
+outcome: done
 facts:
   why: |-
     - `apply_alerts || failed=1` turns set -e off inside the function (scripts/hyperdx-sync.sh:463): a refused alert prints "updated" or "created" and the run exits 0. When only the alert list fails to load (line 486), every alert is created again.
