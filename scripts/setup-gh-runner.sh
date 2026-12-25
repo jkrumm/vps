@@ -171,7 +171,8 @@ ensure_ci_slice() {
 #   the ruleset, Docker's and UFW's with it.
 # - Priority mangle, before Docker's address translation in the output hook (-100): after it a published
 #   tailnet port already carries the container's address and still leaves by lo.
-# - Loopback is allowed by address, not by interface: every address of the host leaves by lo.
+# - Loopback is allowed by address, not by interface: every address of the host leaves by lo. Ports the
+#   host publishes on loopback (ClickStack's OTLP tier) therefore stay open to a job.
 # - No address or bridge is named, so a recreated network or a late tailscale0 needs no reload.
 # A job that needs one of these addresses gets its own accept line here: that address, one port.
 # The unit has no ExecStop: a restart replaces the table in one transaction, with no open moment.
@@ -212,7 +213,7 @@ EOF
   fi
   systemctl enable --quiet gh-runner-net.service
   systemctl restart gh-runner-net.service
-  echo "  ✓ gh-runner-net.service: jobs reach loopback and the internet, not prod"
+  echo "  ✓ gh-runner-net.service: jobs reach loopback and the internet, not prod's networks"
 }
 
 # Auto-recovery from the listener's multi-hour reconnect back-off (scripts/gh-runner-watchdog.sh).

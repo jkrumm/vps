@@ -86,11 +86,12 @@ week) fits in the headroom next to prod.
   setup script removes any `docker` or `sudo` membership on every run.
 - **No Docker API through a socket proxy.** The four socket-proxy networks have no address on the
   host; a proxy answers only the containers on its own network (`docs/networks.md`).
-- **No connection to prod.** A job is a process in the host's network, so `gh-runner-net.service`
+- **No connection to prod's networks.** A job is a process in the host's network, so `gh-runner-net.service`
   loads an nftables table of its own (`ensure_runner_net` in `scripts/setup-gh-runner.sh`) that
   refuses `gh-runner` and its subordinate ids every container on the prod daemon's networks and every
-  address of the host except loopback, the tailnet one included. Loopback and the internet stay open,
-  so a job reaches a prod app the way everyone does, through its public URL. The job's own rootless
+  address of the host except loopback, the tailnet one included. Loopback and the internet stay open:
+  a job reaches a prod app the way everyone does, through its public URL, and a port the host
+  publishes on loopback (ClickStack's OTLP tier) stays reachable too. The job's own rootless
   containers talk to each other as before; toward the host they are held to the same rule. A job that
   needs one of the refused addresses gets its own accept line in that function: one address, one port.
   Off in an emergency, until the next boot, setup or unit restart: `sudo nft delete table inet gh_runner`.
