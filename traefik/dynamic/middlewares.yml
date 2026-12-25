@@ -23,6 +23,17 @@ http:
         sourceCriterion:
           requestHeaderName: Cf-Connecting-Ip
 
+    # The public contact route only: it takes no credential and each post costs a model call and a mail.
+    # Keep the refill slow: Traefik drops a bucket idle for 1 + period/average seconds and starts a
+    # full one, so 3 a minute with burst 5 would admit 5 every 21 seconds.
+    contact-rate-limit:
+      rateLimit:
+        average: 1
+        period: 1m
+        burst: 4
+        sourceCriterion:
+          requestHeaderName: Cf-Connecting-Ip
+
     # The entrypoint's set: only what no router may differ on.
     security-headers-base:
       headers:
