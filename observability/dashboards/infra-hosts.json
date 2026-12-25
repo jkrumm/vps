@@ -748,6 +748,30 @@
       "w": 12,
       "x": 12,
       "y": 45
+    },
+    {
+      "config": {
+        "displayType": "number",
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Samples vps",
+            "metricName": "container.cpu.utilization",
+            "metricType": "gauge",
+            "valueExpression": "",
+            "where": "ResourceAttributes['host.name'] = 'vps'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Metrics"
+      },
+      "containerId": "host",
+      "h": 3,
+      "id": "6d8c58d2cc6be6714ad2b06b",
+      "name": "host-probe samples: vps (10m silence alerts)",
+      "w": 24,
+      "x": 0,
+      "y": 48
     }
   ]
 }

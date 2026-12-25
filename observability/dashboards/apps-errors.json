@@ -392,6 +392,41 @@
       "w": 6,
       "x": 0,
       "y": 15
+    },
+    {
+      "config": {
+        "color": "chart-green",
+        "colorRules": [
+          {
+            "color": "chart-error",
+            "label": "errors",
+            "operator": "gte",
+            "value": 5
+          }
+        ],
+        "displayType": "number",
+        "numberFormat": {
+          "mantissa": 0,
+          "output": "number",
+          "thousandSeparated": true
+        },
+        "select": [
+          {
+            "aggFn": "count",
+            "alias": "Errors",
+            "valueExpression": "",
+            "where": "ServiceName = 'software-factory' AND SpanKind = 'Server' AND StatusCode = 'Error'",
+            "whereLanguage": "sql"
+          }
+        ],
+        "source": "Traces"
+      },
+      "h": 3,
+      "id": "b8caf33ea93a86443d15d27b",
+      "name": "software-factory server error spans (count)",
+      "w": 6,
+      "x": 6,
+      "y": 15
     }
   ]
 }

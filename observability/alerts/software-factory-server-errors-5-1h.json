@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Apps \u2014 Errors",
+  "displayName": "Apps \u2014 Errors - software-factory server error spans (count)",
+  "interval": "1h",
+  "message": null,
+  "name": "software-factory server errors >= 5 (1h)",
+  "note": "software-factory: 5 or more server spans with status Error in an hour (a read that timed out answers 503 and logs only a warning). Internal spans (loops, processes) are errors too and are not counted here.",
+  "numConsecutiveWindows": null,
+  "renotifyIntervalMinutes": null,
+  "source": "tile",
+  "tags": [
+    "software-factory"
+  ],
+  "threshold": 5,
+  "thresholdType": "above",
+  "tile": "software-factory server error spans (count)"
+}

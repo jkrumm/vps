@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "home-hub (standard)",
+  "displayName": "home-hub (standard) - home-hub errors (error spans or 5xx; count)",
+  "interval": "15m",
+  "message": null,
+  "name": "home-hub errors >= 3 (15m)",
+  "note": "Error burst of home-hub (home, repo home): 3 or more error spans or 5xx in 15 minutes.",
+  "numConsecutiveWindows": null,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 3,
+  "thresholdType": "above",
+  "tile": "home-hub errors (error spans or 5xx; count)"
+}

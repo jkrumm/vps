@@ -1,0 +1,22 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "home-hub (standard)",
+  "displayName": "home-hub (standard) - home-hub uptime samples (10m silence alert)",
+  "interval": "5m",
+  "message": null,
+  "name": "home-hub silent (10m)",
+  "note": "home-hub (home, repo home) sent no process.uptime sample for 10 minutes: the process is dead or wedged, or its export is broken.",
+  "numConsecutiveWindows": 2,
+  "source": "tile",
+  "tags": [
+    "generated"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "home-hub uptime samples (10m silence alert)"
+}

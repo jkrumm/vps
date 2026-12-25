@@ -43,6 +43,9 @@ SIGNALS = ("traces", "logs", "metrics")
 # The 1 % bound of the empty-Body rule and the silence window.
 EMPTY_BODY_SHARE = 0.01
 SILENCE_HOURS = 24
+# The alert-error window; HyperDX keeps the history for 30 days.
+ALERT_ERROR_DAYS = 7
+ALERT_ERROR_LIMIT = 500
 
 # --- the factory's finding line (software-factory docs/hygiene.md, "A probe that finds many things")
 FINDING_PREFIX = "FACTORY-FINDING "
@@ -85,6 +88,7 @@ RULES = (
     "error-class",  # error spans outside the minutes after a deploy
     "seq-scan",  # a Postgres table read in full more than SCANS_PER_DAY
     "route-share",  # one route above ROUTE_SHARE of a service's server spans
+    "alert-error",  # an alert whose delivery or query failed in the last ALERT_ERROR_DAYS
 )
 
 
@@ -307,6 +311,40 @@ def parse_rows(text):
                     row[key] = int(row[key])
             out[row.pop("q")].append(row)
     return out
+
+
+# Read from the history, not from the alert's executionErrors: every evaluation overwrites that field, so it is
+# empty again once the alert is OK. Error types and counts only: a message can name a host.
+ALERT_ERRORS_JS = (
+    "print(JSON.stringify(db.alerthistories.aggregate(["
+    "{$match: {state: 'ERROR', createdAt: {$gte: new Date(Date.now() - " + str(ALERT_ERROR_DAYS * 86400000) + ")}}},"
+    "{$unwind: '$errors'},"
+    "{$group: {_id: {alert: '$alert', type: '$errors.type'}, count: {$sum: 1}}},"
+    "{$limit: " + str(ALERT_ERROR_LIMIT + 1) + "}"
+    "]).toArray().map(function (r) {"
+    "var a = db.alerts.findOne({_id: r._id.alert}, {name: 1});"
+    "return {alert: a ? a.name || String(r._id.alert) : null, type: r._id.type, count: r.count};"
+    "})))"
+)
+
+
+def alert_errors(ssh):
+    """[{alert, type, count}] of the failed evaluations in HyperDX's store, read through the same ssh door."""
+    remote = f"docker exec clickstack mongo --quiet hyperdx --eval {shlex.quote(ALERT_ERRORS_JS)}"
+    try:
+        proc = subprocess.run(shlex.split(ssh) + [remote], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ProbeError(f"HyperDX store unreachable ({ssh}): {type(exc).__name__}") from exc
+    if proc.returncode != 0:
+        raise ProbeError(f"HyperDX store query failed (exit {proc.returncode})")
+    try:
+        rows = json.loads(proc.stdout.strip().splitlines()[-1])
+        rows = [{"alert": r["alert"], "type": str(r["type"]), "count": int(r["count"])} for r in rows]
+    except (IndexError, ValueError, KeyError, TypeError) as exc:
+        raise ProbeError("HyperDX store answered something unparseable") from exc
+    if len(rows) > ALERT_ERROR_LIMIT:
+        raise ProbeError(f"alert history query hit its limit of {ALERT_ERROR_LIMIT} rows: raise ALERT_ERROR_LIMIT")
+    return rows
 
 
 TABLE_LIMIT = 200  # per database; the query asks for one more, so a truncated read is an error
@@ -755,6 +793,16 @@ def evaluate(registry, snap, now, drift=None, postgres=None, skipped=None):
             add("route-share", name, f"{mask(route)!r} is {row['rows']} of {total} server spans ({pct(row['rows'], total)}, 24 h)",
                 share, "share", ROUTE_SHARE)
 
+    failed = {}
+    for row in snap.get("alert_errors", []):
+        if row["alert"] is not None:  # None: the alert was deleted since, so there is nothing left to repair
+            types = failed.setdefault(row["alert"], {})
+            types[row["type"]] = types.get(row["type"], 0) + row["count"]
+    for alert, types in sorted(failed.items()):
+        counts = ", ".join(f"{t} x {n}" for t, n in sorted(types.items(), key=lambda kv: (-kv[1], kv[0])))
+        findings.append(Finding("alert-error", alert, f"{counts} in {ALERT_ERROR_DAYS} d", "vps",
+                                sum(types.values()), f"errors/{ALERT_ERROR_DAYS}d", 0))
+
     silenced = postgres.get("ignore") or {}
     for row in snap.get("tables", []):
         if row["rows"] < SCAN_MIN_ROWS or not row["scans"] or row["read"] / row["scans"] < SCAN_MIN_READ:
@@ -829,6 +877,7 @@ def main(argv=None):
         snap = clickhouse(args.ssh, standard_services(registry), named_upstreams(registry))
         if args.seed_budgets:
             return seed_budgets(snap)
+        snap["alert_errors"] = alert_errors(args.ssh)
         snap["tables"] = postgres_tables(args.ssh, args.psql)
         drift = None if args.no_drift else (hyperdx_names(), exported_names())
     except ProbeError as exc:

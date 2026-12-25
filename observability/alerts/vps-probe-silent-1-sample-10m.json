@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {
+      "type": "webhook",
+      "webhook": "Factory door"
+    }
+  ],
+  "dashboard": "Infra \u2014 Hosts",
+  "displayName": "Infra \u2014 Hosts - host-probe samples: vps (10m silence alerts)",
+  "interval": "5m",
+  "message": null,
+  "name": "vps probe silent < 1 sample (10m)",
+  "note": "No container.cpu.utilization sample of host vps for 10 minutes: the probe collector (host-probe) or its export is dead, so the container restart and unhealthy alerts read nothing.",
+  "numConsecutiveWindows": 2,
+  "renotifyIntervalMinutes": null,
+  "source": "tile",
+  "tags": [
+    "agent"
+  ],
+  "threshold": 1,
+  "thresholdType": "below",
+  "tile": "host-probe samples: vps (10m silence alerts)"
+}

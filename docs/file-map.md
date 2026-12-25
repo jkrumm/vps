@@ -45,7 +45,7 @@ scripts/disk-pressure.sh     At 82 % disk use or over: build caches to 3 GB, unu
 scripts/prune-images.sh     Removes unused prod images older than N hours, never RollHook's (tagged under its host): cron 04:30 (48 h), disk-pressure (12 h), make prune (0 h) (test: scripts/test_prune_images.sh)
 scripts/disk_budget.py       Daily disk budget check: sum of caps under 75 %, measure every row, one signal per over-cap owner (cron/docker-prune 05:00; test: scripts/test_disk_budget.py)
 config/disk-budget.json      The budget table as data: row, paths, owner, cap_gib, class, enforced_by (docs/disk.md has the same table)
-scripts/gh-runner-watchdog.sh Restarts runners stuck in reconnect back-off — installed by setup as a 5-min systemd timer
+scripts/gh-runner-watchdog.sh Restarts runners stuck in reconnect back-off, pushes for a failed or inactive one — installed by setup as a 5-min systemd timer
 scripts/restore-pg.sh         PROD restore from S3 — gated DR tool, NO make target (docs/disaster-recovery.md)
 scripts/restore-pg-local.sh   Dev — non-interactive S3 → local whole-DB restore (DR validation + seeding)
 scripts/backup-pg-dev.sh      Mac mini Postgres → HomeLab nightly backup (globals, per-DB dumps, counts.tsv, SHA256SUMS; keep 14) — make dev-pg-backup

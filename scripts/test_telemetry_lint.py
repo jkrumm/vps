@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shlex
 import tempfile
 import unittest
 from unittest import mock
@@ -30,6 +31,12 @@ def attr(service="svc", signal="traces", env="prod", ns="p", version="abc1234", 
 
 def act(service="svc", signal="traces", rows7d=700, rows24h=100, last=NOW - 60):
     return {"signal": signal, "service": service, "rows7d": rows7d, "rows24h": rows24h, "last": last}
+
+
+def fake_ssh(alert_history):
+    """An ssh that answers the alert-history command with `alert_history` and every other query with nothing."""
+    script = f'case "$0" in *mongo*) printf "%s\\n" {shlex.quote(alert_history)};; *) cat >/dev/null;; esac'
+    return f"sh -c {shlex.quote(script)}"
 
 
 def run(entries, activity=(), attrs=(), logs=(), drift=None, standard=()):
@@ -102,6 +109,23 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules(run([entry(budget={"traces": 1000})], a)), [("volume", "svc")])
         self.assertEqual(run([entry(budget={"traces": 1001})], a), [])
         self.assertEqual(run([entry()], a), [])
+
+    def test_failed_delivery_of_an_alert_that_is_ok_again(self):
+        # the rows come from the history: the alert's own executionErrors is empty by the time the lint runs
+        history = json.dumps([
+            {"alert": "svc errors >= 3 (15m)", "type": "WEBHOOK_ERROR", "count": 3},
+            {"alert": "svc errors >= 3 (15m)", "type": "QUERY_ERROR", "count": 1},
+            {"alert": None, "type": "WEBHOOK_ERROR", "count": 9},
+        ])
+        rows = lint.alert_errors(fake_ssh(history))
+        found = lint.evaluate({}, {"activity": [], "attrs": [], "logs": [], "alert_errors": rows}, NOW)
+        self.assertEqual([(f.rule, f.repo, f.value, f.measured) for f in found],
+                         [("alert-error", "vps", 4, "WEBHOOK_ERROR x 3, QUERY_ERROR x 1 in 7 d")])
+
+    def test_unreadable_alert_history_is_a_probe_error(self):
+        for ssh in ("false", "true", fake_ssh("not json")):
+            with self.assertRaises(lint.ProbeError):
+                lint.alert_errors(ssh)
 
     def test_drift(self):
         drift = (({"A", "P"}, {"x"}), ({"A", "R"}, {"x"}))
@@ -435,7 +459,7 @@ class Exit(unittest.TestCase):
 
     def test_unreadable_postgres_is_exit_2_and_no_finding(self):
         # ssh answers ClickHouse with nothing; the mini's psql fails
-        code, out = self.main("--ssh", "sh -c 'cat >/dev/null'", "--psql", "false", "--no-drift")
+        code, out = self.main("--ssh", fake_ssh("[]"), "--psql", "false", "--no-drift")
         self.assertEqual((code, out), (2, ""))
 
     def test_clean_exits_0_without_a_finding_line_and_probe_exits_0_with_them(self):
@@ -443,7 +467,7 @@ class Exit(unittest.TestCase):
             registry = os.path.join(d, "services.yaml")
             with open(registry, "w") as f:
                 f.write("services: []\n")
-            empty = ("--registry", registry, "--ssh", "sh -c 'cat >/dev/null'", "--psql", "true", "--no-drift",
+            empty = ("--registry", registry, "--ssh", fake_ssh("[]"), "--psql", "true", "--no-drift",
                      "--scan-state", os.path.join(d, "scans.json"))
             code, out = self.main(*empty)
             self.assertEqual((code, "FACTORY-FINDING" in out), (0, False))

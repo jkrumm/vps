@@ -168,7 +168,7 @@ ensure_watchdog() {
   install -o root -g root -m 0755 "${WATCHDOG_SRC}" /usr/local/sbin/gh-runner-watchdog
   local unit=/etc/systemd/system/gh-runner-watchdog
   local svc_body timer_body
-  svc_body="$(printf '[Unit]\nDescription=Restart GitHub Actions runners stuck in reconnect back-off\n\n[Service]\nType=oneshot\nExecStart=/usr/local/sbin/gh-runner-watchdog')"
+  svc_body="$(printf '[Unit]\nDescription=Restart GitHub Actions runners stuck in reconnect back-off, report dead ones\n\n[Service]\nType=oneshot\nEnvironmentFile=-/etc/vps/disk-watch.env\nStateDirectory=gh-runner-watchdog\nStateDirectoryMode=0700\nExecStart=/usr/local/sbin/gh-runner-watchdog')"
   timer_body="$(printf '[Unit]\nDescription=Check GitHub Actions runners every 5 minutes\n\n[Timer]\nOnBootSec=5min\nOnUnitActiveSec=5min\n\n[Install]\nWantedBy=timers.target')"
   if [[ "$(cat "${unit}.service" 2>/dev/null)" != "${svc_body}" || "$(cat "${unit}.timer" 2>/dev/null)" != "${timer_body}" ]]; then
     printf '%s\n' "${svc_body}" >"${unit}.service"
