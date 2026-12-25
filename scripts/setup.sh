@@ -157,6 +157,9 @@ kernel.dmesg_restrict = 1
 kernel.kptr_restrict = 2
 kernel.unprivileged_bpf_disabled = 1
 net.core.bpf_jit_harden = 2
+
+# Docker binds published ports to the Tailscale address; allow the bind before tailscale0 holds it (no unit ordering guarantees it)
+net.ipv4.ip_nonlocal_bind = 1
 EOF
 sysctl -p /etc/sysctl.d/99-hardening.conf
 
