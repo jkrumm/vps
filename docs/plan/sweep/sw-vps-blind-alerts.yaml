@@ -1,7 +1,7 @@
 title: "Alerts notice when their own source, their delivery or a CI runner dies"
 kind: chore
 prio: 20
-after: [sw-vps-edge-telemetry, dotfiles-private:sw-sec-vps-proxy-nets]
+after: [sw-vps-edge-telemetry, dotfiles-private:sw-sec-vps-proxy-nets, sw-vps-hyperdx-honest]
 facts:
   why: |-
     - The container restart and unhealthy alerts read the probe collector; the "host silent" alert counts the other collector (observability/alerts/vps-host-silent-1-sample-10m.json). If the probe dies, both read nothing and stay green.
@@ -17,6 +17,7 @@ facts:
     - The watchdog also reports an enabled runner unit that is failed or inactive: a push to the ntfy topic `alerts` like scripts/disk-watch.sh (DOMAIN and NTFY_TOKEN from /etc/vps/disk-watch.env as the unit's EnvironmentFile, token off the command line, at most every 6 h per unit, state written after a delivered push), then a non-zero exit. A failed unit on this host reaches nobody by itself. Check before the early exit on an empty active list. Its restart rules stay.
     - Register the two services; delete the four retired entries without metrics, keep the five that emitted metrics.
     - An alert on server error spans of software-factory, 5 in an hour, shaped like imgproxy-5xx-3-15m.json.
+    - The note that fpp-site sends nothing yet is outdated (observability/services.yaml:65): correct it and seed a budget.
   acceptance: |-
     - Fixture tests, run by `make check`, for the lint finding and for a runner unit in state failed (one push).
     - `make gh-runner-reapply` ran on the server: make deploy does not install the watchdog.

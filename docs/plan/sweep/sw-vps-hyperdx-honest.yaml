@@ -1,0 +1,23 @@
+title: "Alert sync fails when an alert is refused, and the telemetry lint cannot print its key"
+kind: chore
+prio: 20
+after: [dotfiles-private:sw-sec-vps-argv]
+facts:
+  why: |-
+    - `apply_alerts || failed=1` turns set -e off inside the function (scripts/hyperdx-sync.sh:463): a refused alert prints "updated" or "created" and the run exits 0. When only the alert list fails to load (line 486), every alert is created again.
+    - When curl fails, the lint puts the whole command, bearer key included, into its error (scripts/telemetry-lint.py:420), and the factory files that output as a finding.
+    - hyperdx-agent-setup.sh:102 and :73 pass a key and an invite token as process arguments. (second reader: confirmed)
+  what: |-
+    scripts/hyperdx-sync.sh, scripts/test_hyperdx_sync.py, scripts/telemetry-lint.py, scripts/test_telemetry_lint.py, scripts/hyperdx-agent-setup.sh.
+  change: |-
+    - `|| return 1` on the four list calls; a failed PUT or POST prints a cross, marks the run failed and goes on with the next file.
+    - The key goes to curl on stdin (-H @-), and errors are built from the exit code and stderr, never from the exception's text.
+    - The mongo script and the invite address go in on stdin.
+  acceptance: |-
+    - Fake-server tests: 400 on PUT and on POST exit non-zero; a failed alert list sends no POST.
+    - A failing fake curl: the key is not in the output.
+    - `make check` passes; one hyperdx-apply against production reports no change.
+  decided: |-
+    - An alert that fails does not stop the others: the sweep's.
+  not: |-
+    The key's rotation (owner, if an old finding holds it).

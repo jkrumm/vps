@@ -10,12 +10,14 @@ facts:
     - Two DSN variables and the ingestion key in .env.tpl:31 reach no container; README.md:219 lists storage and mail secrets that no template has.
     - Three make targets are a retired stub, a finished migration and a copy of cron-install (Makefile:471). (second reader: confirmed)
   what: |-
-    scripts/lint-compose.py, scripts/test_lint_compose.py, scripts/test_gen_standard_observability.py, scripts/disk_budget.py, Makefile, .env.tpl, .env.dev.tpl, README.md, docs/make-targets.md, docs/disk.md, docs/mini-postgres.md, docs/gh-runner.md, docs/file-map.md, docs/postgres-schema-model.md.
+    scripts/lint-compose.py, scripts/test_lint_compose.py, scripts/test_gen_standard_observability.py, scripts/disk_budget.py, Makefile, .env.tpl, .env.dev.tpl, apps/fpp/.env.tpl, apps/email-gateway/.env.tpl, apps/email-gateway/compose.yml, .github/workflows/ci.yml, cron/docker-prune, README.md, docs/make-targets.md, docs/disk.md, docs/mini-postgres.md, docs/gh-runner.md, docs/file-map.md, docs/postgres-schema-model.md.
   change: |-
     - One test: no unescaped % in a cron command line, no op reference in a comment of an injected template. lint-compose loads every file in traefik/dynamic.
     - Delete the subset test and the second table run; fix the docstring.
     - Delete the unread variables, the README rows, and the targets db-shared, dev-pg-container-remove and prune-cron-install; docs point at make cron-install.
     - Correct the sentence on the schema sync that no longer runs.
+    - The two DSN lines go from apps/fpp/.env.tpl:20 too; the mail gateway loses a shared model key it never reads (apps/email-gateway/.env.tpl:32, compose.yml:49).
+    - CI pins its two actions by commit and PyYAML by version, as the sibling repos do. bash -n and shellcheck also read agent/*.sh.
   acceptance: |-
     - The new test fails on the two old commits' content and passes today. CI time stays near its 21 s median.
     - `make check` passes; each deleted name has no hit left in the repo.

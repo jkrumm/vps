@@ -1,0 +1,24 @@
+title: "One checklist rebuilds the server, and setup.sh no longer stops half way"
+kind: chore
+prio: 10
+after: [sw-vps-boot-bind, sw-vps-verify-truth]
+facts:
+  why: |-
+    - The checklist AGENTS.md names leaves out the network tag and the setting that keeps source addresses (docs/deployment-order.md:8); without it the read-only telemetry user is refused. Only the second walkthrough has both (docs/provisioning.md:24).
+    - setup.sh logs in to a registry nothing pulls from (scripts/setup.sh:301); when the token is not passed on, the login fails and the script stops before networks, cron and fail2ban.
+    - It keeps its own cron list and prints a third, older order (scripts/setup.sh:372, 404).
+    - The upgrade note for Postgres leaves out the old data folder (docs/disaster-recovery.md:117). Nine more sentences contradict the compose files. (second reader: confirmed)
+  what: |-
+    docs/deployment-order.md, docs/provisioning.md, docs/disaster-recovery.md, docs/edge-cache.md, docs/image-cdn.md, docs/object-storage.md, docs/deploy.md, docs/mini-postgres.md, scripts/setup.sh, README.md, .claude/skills/audit/SKILL.md, .claude/skills/docs/SKILL.md.
+  change: |-
+    - Move the tag, the setting and what else is unique into deployment-order.md; delete provisioning.md; README.md:134 points there.
+    - Delete the registry login. Install every cron file by the loop make cron-install uses. The printed list becomes a pointer, once the sshd restart is in the document.
+    - Add the move-aside step and the version pins to the upgrade note.
+    - Correct: the mail provider and the image service's keys (README.md:104), the audit skill's list of containers, the purge line of edge-cache.md:4, the two missing agent rows in deploy.md:13.
+  acceptance: |-
+    - bash -n and shellcheck pass; a dry read of setup.sh against the checklist finds each step once, listed in the Issue.
+    - `make check` passes. No run on the live server.
+  decided: |-
+    - Text of the live network rules stays out of the repo: the sweep's.
+  not: |-
+    Alert documentation (observability.md).

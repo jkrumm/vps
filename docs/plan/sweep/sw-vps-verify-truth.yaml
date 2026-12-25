@@ -1,0 +1,28 @@
+title: "make verify and make deploy say so when they checked or did nothing"
+kind: chore
+prio: 20
+after: [sw-vps-check-gaps]
+facts:
+  why: |-
+    - After an infrastructure-only deploy `make verify` skips every recorded part and exits 0 without one probe (Makefile:945).
+    - fpp-api has run since November but still counts as optional (Makefile:759): verify passes without its container.
+    - When git diff fails, deploy reads that as "nothing to deploy" and moves its baseline (Makefile:744; plausible, not seen).
+    - `make firewall`, the proof that SSH is closed, runs without root and always fails (Makefile:678).
+    - The production restore drops the database before it has read the dump (scripts/restore-pg.sh:75), and its refusal sends the operator to a machine where the script cannot reach production (line 43). (second reader: confirmed)
+  what: |-
+    Makefile, docs/deploy.md, docs/fpp-api.md, docs/disaster-recovery.md, scripts/restore-pg.sh, scripts/restore-pg-local.sh, scripts/db-counts.sh, scripts/dev-db-passwords.sh, apps/fpp/scripts/restore-mariadb-local.sh, apps/fpp/scripts/restore-mariadb.sh.
+  change: |-
+    - When the last deploy recorded no app, verify checks every known app.
+    - fpp-api moves into the required list, after fpp-server; the optional list and its loop go.
+    - deploy fails when the recorded commit is not in the repo.
+    - sudo in the firewall target.
+    - restore-pg.sh reads the whole dump (pg_restore to /dev/null) before dropdb. Both refusals name the real way: on the server with BREAK_GLASS=1. The gates stay.
+    - "No matching backup" prints in both local restores; the local MariaDB restore uses the container's own password; a stopped MariaDB container reads as stopped.
+    - db-counts.sh uses pg-counts.sql instead of its copy.
+  acceptance: |-
+    - Tests with stubs: infrastructure-only deploy, missing fpp-api, unknown baseline commit, damaged dump leaves the database.
+    - `make check` passes; make verify after the deploy lists the apps it probed.
+  decided: |-
+    - An unrelated sick app then fails an infrastructure deploy, as it does today with an empty list: the sweep's.
+  not: |-
+    A restore on production.
