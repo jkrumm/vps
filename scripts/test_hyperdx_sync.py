@@ -20,6 +20,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
     dashboards, alerts, webhooks, puts, posts, deletes = [], [], [], [], [], []
     refused = set()  # "METHOD name" or "GET kind" answered with 400
     throttled = set()  # "METHOD name" answered with 429 once
+    unavailable = set()  # "METHOD name" answered with 503 once
 
     auth = []
 
@@ -51,6 +52,9 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if key in self.throttled:
             self.throttled.remove(key)
             return self.reply({}, 429)
+        if key in self.unavailable:
+            self.unavailable.remove(key)
+            return self.reply({}, 503)
         self.reply(answer, 400 if key in self.refused else 200)
 
     def do_POST(self):
@@ -81,6 +85,7 @@ class Sync(unittest.TestCase):
         self.base = f"http://127.0.0.1:{server.server_port}"
         Fake.dashboards, Fake.alerts, Fake.webhooks, Fake.puts, Fake.deletes = [], [], [], [], []
         Fake.posts, Fake.refused, Fake.throttled, Fake.auth = [], set(), set(), []
+        Fake.unavailable = set()
 
     def alert_files(self, *names):
         folder = os.path.join(self.root, "observability", "alerts")
@@ -135,6 +140,14 @@ class Sync(unittest.TestCase):
         done = self.sync("apply", "prod")
         self.assertEqual([p["name"] for p in Fake.puts], ["a", "a"])
         self.assertEqual([p["name"] for p in Fake.posts], ["b", "b"])
+        self.assertNotIn("✗", done.stdout)
+
+    def test_a_write_the_server_fails_is_sent_again(self):
+        self.alert_files("a")
+        Fake.alerts = [{"id": "1", "name": "a"}]
+        Fake.unavailable = {"PUT a"}
+        done = self.sync("apply", "prod")
+        self.assertEqual([p["name"] for p in Fake.puts], ["a", "a"])
         self.assertNotIn("✗", done.stdout)
 
     def test_a_list_that_fails_to_load_sends_nothing(self):

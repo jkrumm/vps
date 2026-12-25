@@ -70,21 +70,24 @@ API_WAIT="${HDX_API_WAIT:-15}"
 
 # The key reaches curl over a file descriptor, never its command line, which every user of the host can list.
 auth_header() { printf 'Authorization: Bearer %s\n' "$KEY"; }
-# One apply request, answered as `curl -fsS` would: the body on stdout, any other answer fails. A 429 is sent again
-# after API_WAIT seconds, up to 8 times. curl's own --retry does not do this: it obeys the short Retry-After of the 429
-# and sends the request again at once, each retry counted by the API.
+# One apply request, answered as `curl -fsS` would: the body on stdout, any other answer fails. A 429, a 5xx or a
+# failed connection is sent again after API_WAIT seconds, up to 8 times, as curl --retry did for 5xx and timeouts.
+# curl's own --retry is not used for a 429: it obeys the short Retry-After of the 429 and sends the request at once.
 api_call() {
-  local answer code tries=0
+  local answer code="" tries=0
   while :; do
     sleep "$API_PACE"
-    answer=$(curl -sS -w '\n%{http_code}' -H @<(auth_header) "$@") || return $?
-    code="${answer##*$'\n'}"
-    (( code != 429 || ++tries > 8 )) && break
-    echo "  429 from the API: waiting ${API_WAIT} s" >&2
+    answer=$(curl -sS -w '\n%{http_code}' -H @<(auth_header) "$@") && code="${answer##*$'\n'}" || code=""
+    case "$code" in
+    429 | 5?? | "") ;;
+    *) break ;;
+    esac
+    (( ++tries > 8 )) && break
+    echo "  ${code:-no answer} from the API: waiting ${API_WAIT} s" >&2
     sleep "$API_WAIT"
   done
   if [[ "$code" != 2* ]]; then
-    echo "  HTTP ${code} from the API" >&2
+    echo "  HTTP ${code:-no answer} from the API" >&2
     return 22
   fi
   printf '%s\n' "${answer%$'\n'*}"
