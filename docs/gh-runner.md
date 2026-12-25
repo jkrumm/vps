@@ -16,7 +16,7 @@ One runner shared by all repos would need the repos in a GitHub organization.
 | User | `gh-runner` (system user, no password, not in `docker`/`sudo`) — shared by all runners |
 | Install | `/home/gh-runner/runners/<repo>` (instance n: `<repo>@<n>`) |
 | Service | `actions.runner.jkrumm-<repo>.<runner-name>.service` (systemd, runs as `gh-runner`) |
-| Watchdog | `gh-runner-watchdog.timer` (every 5 min) restarts a runner stuck in reconnect back-off, pushes for an enabled one that is failed or inactive |
+| Watchdog | `gh-runner-watchdog.timer` (every 5 min) restarts a runner stuck in reconnect back-off, pushes for an enabled one that is failed, inactive or restarting over and over |
 | CPU priority | all runner services run in `ghrunner.slice` (`CPUWeight=20`, no cap; `system.slice` with prod is 100) |
 | Job `HOME` | `<install>/home`, one per runner: its own `~/.bun/bin`, shared tool caches (Job HOME below) |
 | `/tmp` | private per runner service (`PrivateTmp=yes`, below) |
@@ -240,8 +240,10 @@ through a peering fault). `gh-runner-watchdog.timer` handles that: a runner whos
 is a `Runner connect error` older than 10 min, with no job running, is restarted once
 `https://broker.actions.githubusercontent.com/health` answers 200. What it did:
 `sudo journalctl -u gh-runner-watchdog -n 50`.
-It also reports every enabled runner unit that is `failed` or `inactive`: a push to the ntfy topic `alerts`, at most every
-6 h per unit (`DOMAIN` and `NTFY_TOKEN` from `/etc/vps/disk-watch.env`, `make cron-env-seed`; state in the root-only
+It also reports every enabled runner unit that is `failed`, `inactive`, or `activating` at two runs in a row (a runner that
+crashes at every start never reaches systemd's start limit): a push to the ntfy topic `alerts`, at most every
+6 h per unit while it stays down; a run that finds it `active` resets that (`DOMAIN` and
+`NTFY_TOKEN` from `/etc/vps/disk-watch.env`, `make cron-env-seed`; state in the root-only
 `/var/lib/gh-runner-watchdog`). It does not start that unit. A runner stopped on purpose is disabled
 (`systemctl disable --now`), or it is reported. Every `make gh-runner-setup` reinstalls it. A
 runner process that dies (OOM, crash) is restarted by systemd (`Restart=on-failure` in the

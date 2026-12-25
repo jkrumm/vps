@@ -133,10 +133,10 @@
         },
         "select": [
           {
-            "aggFn": "count",
+            "aggFn": "count_distinct",
             "alias": "Errors",
-            "valueExpression": "",
-            "where": "ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
+            "valueExpression": "TraceId",
+            "where": "ServiceName = 'iris-server' AND ResourceAttributes['deployment.environment.name'] = 'prod' AND SpanKind != 'Client' AND (StatusCode = 'Error' OR (SpanKind = 'Server' AND SpanAttributes['http.response.status_code'] >= '500'))",
             "whereLanguage": "sql"
           }
         ],
@@ -144,7 +144,7 @@
       },
       "h": 5,
       "id": "9b691110dc48fb451a3203cc",
-      "name": "iris-server errors (error spans or 5xx; count)",
+      "name": "iris-server errors (failed traces; count)",
       "w": 6,
       "x": 12,
       "y": 28

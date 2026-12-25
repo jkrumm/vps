@@ -8,9 +8,10 @@
 # `Runner connect error` older than STUCK_AFTER_S, the broker answers again, and no job is
 # running. A restart logs `Listening for Jobs`, so a false positive restarts an idle runner once.
 #
-# An enabled runner unit that is failed or inactive is not restarted here but reported: one push to
-# the ntfy topic `alerts`, at most every REPEAT_SECS per unit. DOMAIN and NTFY_TOKEN come from the
-# service's EnvironmentFile (/etc/vps/disk-watch.env) and are needed only when a push is due.
+# An enabled runner unit that is failed, inactive or activating at two runs in a row (a crash loop:
+# systemd never gives up on it) is not restarted here but reported: one push to the ntfy topic
+# `alerts`, at most every REPEAT_SECS per unit while it stays down; an active unit resets that.
+# DOMAIN and NTFY_TOKEN come from the service's EnvironmentFile (/etc/vps/disk-watch.env) and are needed only when a push is due.
 # The state lives in the unit's root-only StateDirectory: a CI job must not be able to write it.
 #
 # Installed by scripts/setup-gh-runner.sh as /usr/local/sbin/gh-runner-watchdog plus a systemd
@@ -73,9 +74,22 @@ while IFS= read -r unit; do
   [[ -n "${unit}" ]] || continue
   # is-active exits non-zero for every state but active; its output is the answer.
   state="$(systemctl is-active "${unit}" || true)"
+  marker="${STATE_DIR}/${unit}.activating"
+  # One activating run is a restart in progress; the marker carries it to the next run.
+  if [[ "${state}" == "activating" ]]; then
+    if [[ -f "${marker}" ]]; then
+      report_down "${unit}" "${state}" || failed=1
+    else
+      mkdir -p "${STATE_DIR}"
+      : >"${marker}"
+    fi
+    continue
+  fi
+  rm -f "${marker}"
   case "${state}" in
     failed | inactive) report_down "${unit}" "${state}" || failed=1 ;;
-    active | activating | deactivating | reloading) ;;
+    active) rm -f "${STATE_DIR}/${unit}" ;;
+    deactivating | reloading) ;;
     *)
       echo "${unit}: state unreadable ('${state}')" >&2
       failed=1

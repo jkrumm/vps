@@ -62,7 +62,30 @@ rm -rf "${tmp}/state" "${tmp}/pushes"
 if run NTFY_TOKEN=; then fail "due push without a token exited 0"; fi
 [[ "$(pushes)" == 0 ]] || fail "pushed without a token"
 
-run DEAD_STATE=activating || fail "activating unit exited non-zero"
-[[ "$(pushes)" == 0 ]] || fail "pushed for a restarting unit"
+# one activating check is a restart in progress; twice in a row is a crash loop
+reset() { rm -rf "${tmp}/state" "${tmp}/pushes"; }
+check() { run DEAD_STATE="$1" || fail "run with a $1 unit exited non-zero"; }
+expect() { [[ "$(pushes)" == "$1" ]] || fail "$2: expected $1 push(es), got $(pushes)"; }
+
+reset
+check activating
+expect 0 "activating once"
+check activating
+expect 1 "activating twice in a row"
+check activating
+expect 1 "still activating within the repeat window"
+
+reset
+check activating
+check active
+check activating
+expect 0 "activating, not twice in a row"
+
+# a recovery forgets the last push: dying again is reported at once
+reset
+check failed
+check active
+check failed
+expect 2 "failed, active, failed"
 
 echo "gh-runner-watchdog: ok"
