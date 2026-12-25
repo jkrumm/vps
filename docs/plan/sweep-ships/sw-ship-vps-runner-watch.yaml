@@ -1,0 +1,30 @@
+title: "A CI runner that keeps crashing is reported, and so is one that dies twice"
+kind: bug
+prio: 35
+paths:
+  - scripts/gh-runner-watchdog.sh
+  - scripts/test_gh_runner_watchdog.sh
+  - docs/gh-runner.md
+  - observability/services.yaml
+facts:
+  why: |-
+    Rests of cb1fa9167 (row sw-vps-blind-alerts) and of two rows whose alert side lies here.
+    1. The watchdog pushes for failed or inactive. A runner restarts 30 s after each crash and never reaches the limit of systemd, so one that crashes at every start reads "activating" for ever, and nobody is told.
+    2. The time of the last push outlives a recovery: a runner that comes back and dies again within 6 hours is silent.
+    3. The traces budget of the proxy is still 165000 with a note of 55,000 spans a day. Without the dropped polls 18 to 24 December had 97,000 a day and up to 151,000: a busy day would file a false finding.
+    4. Since iris e0c927cff a failed memo marks its root span too, so one failed turn makes the three errors of the alert "iris-server errors >= 3 (15m)", which is meant for a burst.
+  what: |-
+    scripts/gh-runner-watchdog.sh:50-78, scripts/setup-gh-runner.sh:375-396 (Restart, RestartSec; for reading), scripts/disk-watch.sh:35 (the model), docs/gh-runner.md; observability/services.yaml:48 and the entry iris-server at :76.
+  change: |-
+    1. activating at one check writes a marker, at the next one it is reported as down; any other state removes the marker. No limit of starts: it would end the self-healing.
+    2. active removes the time of the last push. The document says: at most every 6 hours while it stays down.
+    3. traces: 300000, note "3x about 97,000 spans a day, the 2026-12-18 to 12-24 average without the socket-proxy polls".
+    4. error_scope: inbound for iris-server, so that three failed traces count and not three spans. Then make gen-standard.
+  acceptance: |-
+    - Fixtures, red before: activating once gives no push, twice in a row one; failed, active, failed gives two.
+    - make check passes. After make gh-runner-reapply and the alert sync the ship quotes the runners' states and the alert's query. No runner is stopped for a proof.
+  decided: |-
+    The sweep's: the smallest change that closes the fault. A second reader confirmed it by walking the code. Re-check each line before acting; drop a point that no longer holds and say so.
+    A single memo that fails through all its tries then no longer pages; three in 15 minutes do.
+  not: |-
+    The other budgets; row sw-err-vps-disk-rows, which also edits services.yaml.
