@@ -40,7 +40,7 @@ All in `cron/docker-prune` (`make cron-install`), each logs one line per step:
 | 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, `_diag` logs, old bun cache entries, superseded-toolchain build caches, kept volumes over 6 GiB, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
 | 04:45 | `scripts/exp-sweep.sh`: closed Issues' scratch | `/var/log/exp-sweep.log` |
 | every 15 min | `scripts/disk-pressure.sh`, only at 82 % used or over (below) | `/var/log/disk-pressure.log` |
-| 05:00 | `scripts/disk_budget.py`: sum check, measure every row, unknown paths over 5 GiB, status file `/var/tmp/disk-budget.json`, one signal per over-cap owner (refiled every 7 days while over) | `/var/log/disk-budget.log` |
+| 05:00 | `scripts/disk_budget.py`: sum check, measure every row, unknown paths over 5 GiB, one log record per row to ClickStack (`service.name` `disk-budget`), status file `/var/tmp/disk-budget.json` (`send` says whether the records went out), one signal per over-cap owner (refiled every 7 days while over) | `/var/log/disk-budget.log` |
 
 The signal is `factory signal file --repo <owner>` when the factory CLI is on the host; this host has none, so
 the job falls back to one ntfy push per owner on `alerts`. `exp-sweep.sh` asks the factory about an Issue the

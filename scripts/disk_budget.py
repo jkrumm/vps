@@ -5,6 +5,8 @@ Steps, each logged on its own line:
   table    the caps must sum under max_pct of the disk, else exit 2 (the table over-commits the disk)
   measure  du -xk per row; the row marked "rest" is df-used minus every other row
   unknown  a path over unknown_gib under scan_roots that no row covers
+  send     one OTLP log record per row (name, GiB, cap, over or under; no paths) to the collector on this host, so the
+           sizes are on record off the disk; a failed send changes no exit code and is named in --status
   status   the table with measured and cap, written to --status
   signal   ONE signal per owner with a row over its cap (refiled every REFILE_DAYS while it stays over)
 
@@ -29,6 +31,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_BUDGET = os.path.join(HERE, "..", "config", "disk-budget.json")
 GIB_KIB = 1024 * 1024
 REFILE_DAYS = 7
+# ClickStack's unauthed tier, loopback only; it stamps host.name
+OTLP_URL = "http://127.0.0.1:4319/v1/logs"
 
 
 def log(step, msg):
@@ -116,6 +120,62 @@ def unknown_growth(budget, du=du_kib, listdir=os.listdir):
             if gib > budget["unknown_gib"]:
                 found.append({"path": path, "gib": round(gib, 2)})
     return found
+
+
+def deployed_version(path=os.path.join(HERE, "..", ".deploy-sha")):
+    """The short SHA of the last `make deploy`. Not `git rev-parse`: cron runs as root, and git refuses
+    another user's checkout."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            sha = f.read().strip()[:7]
+    except OSError as exc:
+        log("send", f"service.version unknown: {exc}")
+        return "unknown"
+    return sha or "unknown"
+
+
+def otlp_logs(rows, version, at_ns):
+    """The OTLP/HTTP JSON body: one record per row. Row ids and sizes only, never a path."""
+    def attrs(pairs):
+        return [{"key": k, "value": v} for k, v in pairs]
+
+    resource = {"service.name": "disk-budget", "service.namespace": "vps", "service.version": version,
+                "deployment.environment.name": "prod"}
+    records = [{
+        "timeUnixNano": str(at_ns),
+        "severityNumber": 9,
+        "severityText": "INFO",
+        "body": {"stringValue": f"disk-budget {r['id']}: {r['measured_gib']} GiB of {r['cap_gib']}, {'over' if r['over'] else 'under'}"},
+        "attributes": attrs([
+            ("disk.row", {"stringValue": r["id"]}),
+            ("disk.gib", {"doubleValue": r["measured_gib"]}),
+            ("disk.cap_gib", {"doubleValue": r["cap_gib"]}),
+            ("disk.over", {"boolValue": r["over"]}),
+        ]),
+    } for r in rows]
+    return {"resourceLogs": [{
+        "resource": {"attributes": attrs((k, {"stringValue": v}) for k, v in resource.items())},
+        "scopeLogs": [{"scope": {"name": "disk_budget"}, "logRecords": records}],
+    }]}
+
+
+def send_rows(rows, version):
+    """'sent N records' or 'FAILED <why>'. Never raises: the report and its signals do not depend on the collector."""
+    try:
+        req = urllib.request.Request(
+            os.environ.get("DISK_BUDGET_OTLP_URL", OTLP_URL),
+            data=json.dumps(otlp_logs(rows, version, time.time_ns())).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            answer = json.loads(resp.read() or b"{}")
+        rejected = int(answer.get("partialSuccess", {}).get("rejectedLogRecords", 0))
+        if rejected:
+            return f"FAILED the collector rejected {rejected} of {len(rows)} records"
+    except Exception as exc:
+        return f"FAILED {exc}"
+    return f"sent {len(rows)} records"
 
 
 def ntfy_push(title, text):
@@ -206,6 +266,8 @@ def main(argv=None):
         log("unknown", f"{u['path']}: {u['gib']} GiB, no row covers it")
     status = {"at": int(time.time()), "caps_gib": total, "limit_gib": limit, "rows": rows, "unknown": unknown}
     if not args.dry:
+        status["send"] = send_rows(rows, deployed_version())
+        log("send", status["send"])
         with open(args.status, "w", encoding="utf-8") as f:
             json.dump(status, f, indent=2)
     log("status", f"{sum(r['over'] for r in rows)} row(s) over cap, {len(unknown)} unknown path(s), written to {args.status}")

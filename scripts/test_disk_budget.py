@@ -1,7 +1,12 @@
+import json
 import os
 import re
 import sys
+import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import disk_budget as db  # noqa: E402
@@ -118,6 +123,78 @@ class Measure(unittest.TestCase):
         sizes = {"/h/exp12": 9, "/h/steps": 9, "/h/stray": 9, "/h/small": 1}
         found = db.unknown_growth(budget, du=lambda p: sizes[p] * GIB, listdir=lambda _: list(n.split("/")[-1] for n in sizes))
         self.assertEqual([f["path"] for f in found], ["/h/stray"])
+
+
+class Send(unittest.TestCase):
+    """main() against a stand-in collector."""
+
+    def setUp(self):
+        self.got, self.answer = got, answer = [], {"status": 200, "body": b"{}"}
+
+        class Collector(BaseHTTPRequestHandler):
+            def do_POST(self):
+                got.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(answer["status"])
+                self.send_header("Content-Length", str(len(answer["body"])))
+                self.end_headers()
+                self.wfile.write(answer["body"])
+
+            def log_message(self, *_):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Collector)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.status = os.path.join(tmp.name, "status.json")
+        self.budget = os.path.join(tmp.name, "budget.json")
+        rows = [{"id": i, "paths": [os.path.join(tmp.name, "none-" + i)], "owner": "o", "cap_gib": 2} for i in ("a", "b")]
+        with open(self.budget, "w") as f:
+            json.dump({"disk_gib": 100, "max_pct": 75, "rows": rows}, f)
+        self.args = ["--budget", self.budget, "--status", self.status, "--state", os.path.join(tmp.name, "state.json")]
+        env = mock.patch.dict(os.environ, {
+            "DISK_BUDGET_OTLP_URL": f"http://127.0.0.1:{server.server_port}/v1/logs",
+            "DISK_BUDGET_FACTORY": "no-such-factory", "DOMAIN": "", "NTFY_TOKEN": "",
+        })
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_one_record_per_row_and_no_path(self):
+        self.assertEqual(db.main(self.args), 0)
+        [(path, body)] = self.got
+        self.assertEqual(path, "/v1/logs")
+        [resource] = body["resourceLogs"]
+        attrs = {a["key"]: a["value"]["stringValue"] for a in resource["resource"]["attributes"]}
+        self.assertEqual({k: v for k, v in attrs.items() if k != "service.version"},
+                         {"service.name": "disk-budget", "service.namespace": "vps", "deployment.environment.name": "prod"})
+        records = resource["scopeLogs"][0]["logRecords"]
+        self.assertEqual([r["body"]["stringValue"] for r in records],
+                         ["disk-budget a: 0.0 GiB of 2, under", "disk-budget b: 0.0 GiB of 2, under"])
+        self.assertNotIn("none-", json.dumps(body))
+        self.assertEqual(db.load(self.status)["send"], "sent 2 records")
+
+    def test_a_refused_send_keeps_the_exit_code_and_is_in_the_status(self):
+        self.answer["status"] = 503
+        self.assertEqual(db.main(self.args), 0)
+        self.assertIn("FAILED", db.load(self.status)["send"])
+
+    def test_rejected_records_are_a_failed_send(self):
+        self.answer["body"] = b'{"partialSuccess": {"rejectedLogRecords": "2"}}'
+        self.assertEqual(db.main(self.args), 0)
+        self.assertEqual(db.load(self.status)["send"], "FAILED the collector rejected 2 of 2 records")
+
+    def test_dry_and_table_send_nothing(self):
+        self.assertEqual(db.main(self.args + ["--dry"]), 0)
+        self.assertEqual(db.main(self.args + ["--table"]), 0)
+        self.assertEqual(self.got, [])
+
+    def test_version_is_the_deployed_sha(self):
+        with open(self.status, "w") as f:
+            f.write("0123456789abcdef\n")
+        self.assertEqual(db.deployed_version(self.status), "0123456")
+        self.assertEqual(db.deployed_version(self.status + ".gone"), "unknown")
 
 
 if __name__ == "__main__":
