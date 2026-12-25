@@ -28,9 +28,10 @@ Run it before the bump commit is pulled. It stops `clickstack`, tars `vps_clicks
 container again and deletes the previous snapshot. A failed run starts ClickStack and removes its partial
 directory. ClickStack is down for the stop, the tars and the start (8.5 to 9 minutes at 9 GB, see the table below): the HyperDX Kuma monitors go down, no alert is evaluated, telemetry from apps and
 browsers sent meanwhile can be lost, and host-agent queues host metrics. The snapshot holds users, password hashes
-and webhook tokens: it stays in the home directory (mode 700). The container's shell ignores SIGTERM, so both
-databases are killed after Docker's grace period, as on every recreate, and recover from their journals on the
-next start: the snapshot is a crash-consistent image.
+and webhook tokens: it stays in the home directory (mode 700). The stop runs
+`clickstack/stop-order.sh` (collector, then ClickHouse and MongoDB), so both databases are shut down when the tar
+starts. `docker logs clickstack` names a process that was given up on after 25 s: the snapshot is then only a
+crash-consistent image, as with a container created before that script.
 
 ## Rehearsal (mini, `~/SourceRoot/vps`, `ENV=dev`)
 
