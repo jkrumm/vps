@@ -23,7 +23,7 @@ BACKUP_PREFIX="backups/vps/mariadb"
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
-TMP=$(mktemp /tmp/mariadb_backup_XXXXXX.sql.gz)
+TMP=$(mktemp /tmp/mariadb_backup.XXXXXX)
 
 cleanup() {
   local rc=$?

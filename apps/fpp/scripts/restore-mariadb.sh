@@ -52,7 +52,7 @@ read -rp "Type the database name to confirm: " CONFIRM
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Read and checked whole BEFORE the drop: a missing object or a cut dump leaves the database as it is.
-TMP=$(mktemp /tmp/mariadb_restore_XXXXXX.sql.gz)
+TMP=$(mktemp /tmp/mariadb_restore.XXXXXX)
 trap 'rm -f "${TMP}"' EXIT
 log "Downloading ${BACKUP_FILE} from S3..."
 aws s3 cp "s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/${BACKUP_FILE}" "${TMP}" \

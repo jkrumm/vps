@@ -25,7 +25,7 @@ BACKUP_PREFIX="backups/vps/postgres"
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
-TMP=$(mktemp /tmp/pg_backup_XXXXXX.dump)
+TMP=$(mktemp /tmp/pg_backup.XXXXXX)
 
 cleanup() {
   local rc=$?

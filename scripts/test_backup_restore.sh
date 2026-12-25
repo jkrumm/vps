@@ -63,9 +63,10 @@ export ROOT="$root" S3="$s3" PATH="$bin:$PATH" KUMA_RETRY_DELAY=0
 export AWS_S3_BUCKET=bucket AWS_S3_ENDPOINT=http://s3.invalid MARIADB_DB=fpp MARIADB_ROOT_PASSWORD=s3cret
 export UPTIME_KUMA_EMAIL_GATEWAY_BACKUP_PUSH_URL="http://kuma.invalid/push/x?status=up"
 
-fail=0
-check() { "$@" || { echo "✗ $*" >&2; cat "$root/out" >&2; fail=1; }; }
-refuse() { if "$@"; then echo "✗ passed: $*" >&2; fail=1; fi; }
+fail=0 failed=""
+miss() { echo "✗ $*" >&2; fail=1; failed+="✗ $*"$'\n'; }
+check() { "$@" || { miss "$*"; cat "$root/out" >&2; }; }
+refuse() { if "$@"; then miss "passed: $*"; fi; }
 backup() { rm -f "${s3:?}"/* "$root/pushes"; EMAIL_GATEWAY_DATA_DIR="$data" bash "$here/backup-email-gateway.sh" >"$root/out" 2>&1; }
 pushed() { grep -q "$1" "$root/pushes"; }
 archived() { tar -tzf "$s3"/email-gateway_*.tar.gz | sort | tr '\n' ' '; }
@@ -116,5 +117,6 @@ check grep -q 'DROP DATABASE' "$root/docker"
 check grep -q 'CREATE TABLE t' "$root/docker"
 refuse grep -q s3cret "$root/docker"
 
-[[ $fail -eq 0 ]] || { cat "$root/out" >&2; exit 1; }
+# The failed checks print last: the hygiene probe keeps only the tail of a red run.
+[[ $fail -eq 0 ]] || { cat "$root/out" >&2; printf '%s' "$failed" >&2; exit 1; }
 echo "✓ backup-restore"

@@ -53,7 +53,7 @@ read -rp "Type the database name to confirm: " confirm
 # ─────────────────────────────────────────────────────────────────────────────
 
 echo "Downloading ${BACKUP_FILE} from S3..."
-TMPFILE=$(mktemp /tmp/pg_restore_XXXXXX.dump)
+TMPFILE=$(mktemp /tmp/pg_restore.XXXXXX)
 trap 'rm -f "${TMPFILE}"' EXIT
 
 aws s3 cp "s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/${BACKUP_FILE}" "${TMPFILE}" \
