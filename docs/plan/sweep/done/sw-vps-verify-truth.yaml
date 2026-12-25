@@ -1,7 +1,9 @@
 title: "make verify and make deploy say so when they checked or did nothing"
 kind: chore
 prio: 20
-after: [sw-vps-check-gaps]
+after: [ sw-vps-check-gaps ]
+issue: 11615
+outcome: done
 facts:
   why: |-
     - After an infrastructure-only deploy `make verify` skips every recorded part and exits 0 without one probe (Makefile:945).

@@ -6,8 +6,8 @@
 # target for it. It is heavily gated (see guard below). Read
 # docs/disaster-recovery.md FIRST.
 #
-# Usage (human, deliberate):
-#   op run --env-file=.env.tpl -- ./apps/fpp/scripts/restore-mariadb.sh
+# Usage (human, deliberate), on the server: the database is reachable only there.
+#   BREAK_GLASS=1 op run --env-file=.env.tpl -- ./apps/fpp/scripts/restore-mariadb.sh
 # Required env vars: MARIADB_DB, MARIADB_ROOT_PASSWORD, AWS_*
 # =============================================================================
 set -euo pipefail
@@ -41,8 +41,8 @@ echo "##############################################################"
 sudo -k 2>/dev/null || true
 if [[ "${BREAK_GLASS:-}" != "1" ]] && sudo -n true 2>/dev/null; then
   echo "REFUSED: passwordless sudo detected — this looks like the VPS."
-  echo "Run from your local machine (password-protected sudo). For genuine"
-  echo "on-server DR, re-run with BREAK_GLASS=1. See docs/disaster-recovery.md."
+  echo "For genuine DR run it here, on the server (the only place that reaches the"
+  echo "database), with BREAK_GLASS=1. See docs/disaster-recovery.md."
   exit 1
 fi
 echo "Authenticate as a human operator (sudo password required):"

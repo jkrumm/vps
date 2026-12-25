@@ -3,7 +3,7 @@
 # Read-only EXACT row counts per table — Postgres (all schemas) + MariaDB (fpp).
 #
 # Verification instrument, not an operation: prints stable-sorted
-# `schema|table|rows` lines that are safe to `diff` between two database states
+# lines (Postgres: scripts/pg-counts.sql) that are safe to `diff` between two database states
 # (e.g. local-after-sync vs local-after-S3-restore, to prove the data matches).
 #
 # Why not the summaries the sync/restore scripts already print? Those use
@@ -20,21 +20,6 @@
 # =============================================================================
 set -euo pipefail
 
-# Heredoc keeps the SQL literal so its single quotes / format() escapes don't
-# collide with the shell. query_to_xml runs a real COUNT(*) per table.
-COUNT_SQL=$(cat <<'SQL'
-SELECT n.nspname, c.relname,
-  (xpath('/row/c/text()',
-     query_to_xml(format('select count(*) c from %I.%I', n.nspname, c.relname),
-                  false, true, '')))[1]::text::bigint
-FROM pg_class c
-JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE c.relkind = 'r'
-  AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-ORDER BY 1, 2;
-SQL
-)
-
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ "${ENV:-dev}" == "prod" ]]; then
   # prod: the infra container
@@ -42,7 +27,8 @@ if [[ "${ENV:-dev}" == "prod" ]]; then
     echo "# postgres"
     PGU=$(docker exec postgres printenv POSTGRES_USER)
     PGD=$(docker exec postgres printenv POSTGRES_DB)
-    docker exec -i postgres psql -U "${PGU}" -d "${PGD}" -At -F'|' <<<"${COUNT_SQL}" | sort
+    docker exec -i postgres psql -U "${PGU}" -d "${PGD}" -At -F'|' -v ON_ERROR_STOP=1 \
+      < "${HERE}/pg-counts.sql" | LC_ALL=C sort -t'|' -k1,1
   else
     echo "# postgres: container not running — skipped"
   fi
@@ -52,14 +38,16 @@ else
   source "${HERE}/lib-pg-dev.sh"
   if pg_select_target >/dev/null 2>&1; then
     echo "# postgres"
-    pg_exec_i psql -d "${POSTGRES_DB:-postgres}" -At -F'|' -v ON_ERROR_STOP=1 <<<"${COUNT_SQL}" | sort
+    pg_exec_i psql -d "${POSTGRES_DB:-postgres}" -At -F'|' -v ON_ERROR_STOP=1 \
+      < "${HERE}/pg-counts.sql" | LC_ALL=C sort -t'|' -k1,1
   else
     echo "# postgres: no server on ${PG_BARE_SOCKDIR}:${PG_BARE_PORT} — skipped"
   fi
 fi
 
 echo
-if docker inspect -f '{{.State.Status}}' mariadb >/dev/null 2>&1; then
+state=$(docker ps -a --filter 'name=^mariadb$' --format '{{.State}}')
+if [[ "${state}" == "running" ]]; then
   echo "# mariadb"
   MDB=$(docker exec mariadb printenv MARIADB_DATABASE)
   MPW=$(docker exec mariadb printenv MARIADB_ROOT_PASSWORD)
@@ -73,5 +61,5 @@ if docker inspect -f '{{.State.Status}}' mariadb >/dev/null 2>&1; then
     echo "${MDB}|${t}|${c}"
   done | sort
 else
-  echo "# mariadb: container not running — skipped"
+  echo "# mariadb: container not running (${state:-absent}) — skipped"
 fi

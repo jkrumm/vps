@@ -57,8 +57,7 @@ else
   log "Resolving latest backup in s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/ ..."
   FILE=$(aws s3 ls "s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/" \
       --endpoint-url "${AWS_S3_ENDPOINT}" \
-    | awk '{print $4}' \
-    | grep -E "^postgres_${POSTGRES_DB}_[0-9]+_[0-9]+\.dump$" \
+    | awk -v re="^postgres_${POSTGRES_DB}_[0-9]+_[0-9]+[.]dump$" '$4 ~ re {print $4}' \
     | sort -r | head -1)
   [[ -z "${FILE}" ]] && { echo "ERROR: no matching backup found."; exit 1; }
 fi

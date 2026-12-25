@@ -33,8 +33,9 @@ log() { echo "[$(date +%H:%M:%S)] $*"; }
 #
 # So: report accurately and name both routes. Do not "fix" this by caching the
 # prod ref.
-if ! docker inspect -f '{{.State.Status}}' mariadb >/dev/null 2>&1; then
-  log "  · mariadb container not running — skipping its check"
+state=$(docker ps -a --filter 'name=^mariadb$' --format '{{.State}}')
+if [[ "${state}" != "running" ]]; then
+  log "  · mariadb container not running (${state:-absent}) — skipping its check"
   exit 0
 fi
 

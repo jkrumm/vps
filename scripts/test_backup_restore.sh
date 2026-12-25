@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves the backup and restore scripts with stub aws, curl, docker, sqlite3 and sudo: the mail
-# backup with and without each store, the Kuma push, and a MariaDB restore that drops nothing
-# for a missing object or a cut dump.
+# backup with and without each store, the Kuma push, and MariaDB and Postgres restores that drop
+# nothing for a missing object or a cut dump.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
@@ -30,7 +30,7 @@ done
 [[ -z "${CURL_FAIL:-}" ]] || { echo "curl: (7) no route" >&2; exit 7; }
 STUB
 # "run": the container's script runs here, /data and /out being the mounted folders.
-# The script is the last argument. "exec": records the call and what was piped in.
+# The script is the last argument. A mounted /backup.dump is the host file. "exec": records the call and what was piped in.
 cat > "$bin/docker" <<'STUB'
 #!/usr/bin/env bash
 if [[ $1 == run ]]; then
@@ -38,10 +38,13 @@ if [[ $1 == run ]]; then
     case "$a" in
       *:/data) from=${a%:/data} ;;
       *:/out) to=${a%:/out} ;;
+      *:/backup.dump:ro) dump=${a%:/backup.dump:ro} ;;
       HOST_UID=* | HOST_GID=*) export "${a?}" ;;
     esac
   done
-  script=$a; script=${script//\/data/$from}
+  script=$a
+  if [[ -n ${dump:-} ]]; then exec sh -c "${script//\/backup.dump/$dump}"; fi
+  script=${script//\/data/$from}
   exec sh -euc "${script//\/out/$to}"
 fi
 echo "$*" >> "$ROOT/docker"
@@ -55,6 +58,13 @@ case "$2" in
 esac
 STUB
 printf '#!/usr/bin/env bash\nexit 0\n' > "$bin/apk"
+# A dump is whole when it ends in "end"; dropdb and createdb record that they ran.
+cat > "$bin/pg_restore" <<'STUB'
+#!/usr/bin/env bash
+grep -qx end "${!#}"
+STUB
+printf '#!/usr/bin/env bash\necho dropdb >> "$ROOT/docker"\n' > "$bin/dropdb"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$bin/createdb"
 # No passwordless sudo, and the password prompt succeeds.
 printf '#!/usr/bin/env bash\n[[ $1 != -n ]]\n' > "$bin/sudo"
 chmod +x "$bin"/*
@@ -104,11 +114,13 @@ check test ! -e "$root/docker"
 
 printf 'CREATE TABLE t (id int);\n' | gzip > "$s3/dump.sql.gz"
 refuse restore                                   # whole stream, dump cut short
+check grep -q 'nothing was changed' "$root/out"
 check test ! -e "$root/docker"
 
 printf 'CREATE TABLE t (id int);\n-- Dump completed on 2026-01-01\n' | gzip > "$root/good.gz"
 head -c 30 "$root/good.gz" > "$s3/dump.sql.gz"
 refuse restore                                   # stream cut short
+check grep -q 'nothing was changed' "$root/out"
 check test ! -e "$root/docker"
 
 cp "$root/good.gz" "$s3/dump.sql.gz"
@@ -116,6 +128,19 @@ check restore
 check grep -q 'DROP DATABASE' "$root/docker"
 check grep -q 'CREATE TABLE t' "$root/docker"
 refuse grep -q s3cret "$root/docker"
+
+restore_pg() {
+  rm -f "$root/docker"
+  printf 'app\n' | POSTGRES_DB=app POSTGRES_USER=app POSTGRES_PASSWORD=s3cret BACKUP_FILE=pg.dump \
+    bash "$here/restore-pg.sh" >"$root/out" 2>&1
+}
+printf 'cut\n' > "$s3/pg.dump"
+refuse restore_pg                                # damaged dump
+check grep -q 'nothing was changed' "$root/out"
+check test ! -e "$root/docker"
+printf 'end\n' > "$s3/pg.dump"
+check restore_pg
+check grep -qx dropdb "$root/docker"
 
 # The failed checks print last: the hygiene probe keeps only the tail of a red run.
 [[ $fail -eq 0 ]] || { cat "$root/out" >&2; printf '%s' "$failed" >&2; exit 1; }

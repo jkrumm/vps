@@ -34,9 +34,9 @@ unless every gate passes:
 3. **Type the exact database name.** A final typed confirmation. On the VPS this is
    the only interactive gate.
 
-Because of gate 1, the normal path is blocked on the VPS. For a genuine
-on-server recovery (the prod DB physically lives on the VPS), set
-`BREAK_GLASS=1` to bypass gate 1. Gates 2 and 3 still run: on the VPS gate 2 passes
+The prod databases are reachable only on the VPS, so a recovery runs there, with
+`BREAK_GLASS=1` to bypass gate 1. Both scripts read the whole dump before they
+drop anything. Gates 2 and 3 still run: on the VPS gate 2 passes
 silently and gate 3 is the typed confirmation.
 
 ## Recovery procedure
@@ -65,7 +65,7 @@ make db-counts                                                      # exact COUN
 ```
 
 A MariaDB dump: `BACKUP_FILE=mariadb_<db>_YYYYMMDD_HHMMSS.sql.gz make fpp-restore-local` (MacBook).
-The restore script itself downloads the dump and checks it is whole before it drops anything.
+The two prod restore scripts download the dump and check it is whole before they drop anything; the local restores do not.
 
 ### 2. Restore prod (on the VPS, deliberate)
 

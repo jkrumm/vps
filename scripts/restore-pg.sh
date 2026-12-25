@@ -6,8 +6,8 @@
 # target for it. It is heavily gated (see guard below). For the full procedure
 # read docs/disaster-recovery.md FIRST.
 #
-# Usage (human, deliberate):
-#   op run --env-file=.env.tpl -- env BACKUP_FILE=<file> ./scripts/restore-pg.sh
+# Usage (human, deliberate), on the server: the database is reachable only there.
+#   BREAK_GLASS=1 BACKUP_FILE=<file> op run --env-file=.env.tpl -- ./scripts/restore-pg.sh
 #
 # Required env vars (from 1Password via .env.tpl):
 #   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
@@ -41,8 +41,8 @@ echo "##############################################################"
 sudo -k 2>/dev/null || true
 if [[ "${BREAK_GLASS:-}" != "1" ]] && sudo -n true 2>/dev/null; then
   echo "REFUSED: passwordless sudo detected — this looks like the VPS."
-  echo "Run from your local machine (password-protected sudo). For genuine"
-  echo "on-server DR, re-run with BREAK_GLASS=1. See docs/disaster-recovery.md."
+  echo "For genuine DR run it here, on the server (the only place that reaches the"
+  echo "database), with BREAK_GLASS=1. See docs/disaster-recovery.md."
   exit 1
 fi
 echo "Authenticate as a human operator (sudo password required):"
@@ -72,6 +72,8 @@ PGPASSWORD="${POSTGRES_PASSWORD}" docker run --rm \
   -v "${TMPFILE}:/backup.dump:ro" \
   postgres:18 \
   sh -c "
+    pg_restore --file=/dev/null /backup.dump ||
+      { echo 'Dump damaged or incomplete: nothing was changed'; exit 1; }
     dropdb --force --host=postgres --username=${POSTGRES_USER} --if-exists ${POSTGRES_DB} &&
     createdb --host=postgres --username=${POSTGRES_USER} ${POSTGRES_DB} &&
     pg_restore --host=postgres --username=${POSTGRES_USER} --dbname=${POSTGRES_DB} --no-privileges /backup.dump

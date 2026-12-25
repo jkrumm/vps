@@ -662,7 +662,7 @@ pg-sync-schema: require-dev
 
 ## UFW status + rules — prod-only (the dev box has its own firewall).
 firewall: require-prod
-	./scripts/firewall.sh
+	sudo ./scripts/firewall.sh
 
 ## Interactive psql shell. Dev: the mini's Postgres (socket /tmp:5432, OS user, database `postgres`;
 ## DB=<name> for another). Prod: the infra container.
@@ -721,7 +721,7 @@ KNOWN_APPS := basalt-ui-draw basalt-ui-marketing email-gateway fpp imgproxy phot
 # `make cron-env-seed` and does not map.
 # Recursive (=) on purpose: `git diff` runs only when deploy actually needs it.
 DEPLOY_AFFECTED = $(shell old=$$(cat .deploy-sha 2>/dev/null) || exit 0; [ -n "$$old" ] || exit 0; \
-	git diff --name-only "$$old" HEAD 2>/dev/null | \
+	git diff --name-only "$$old" HEAD -- | \
 	awk -f scripts/deploy-affected.awk | \
 	awk '!seen[$$0]++')
 
@@ -731,12 +731,9 @@ DEPLOY_AFFECTED = $(shell old=$$(cat .deploy-sha 2>/dev/null) || exit 0; [ -n "$
 APP_SERVICE_basalt-ui-draw      := basalt-ui-draw
 APP_SERVICE_basalt-ui-marketing := basalt-ui-marketing
 APP_SERVICE_email-gateway       := email-gateway
-APP_SERVICE_fpp                 := fpp-server fpp-analytics
+APP_SERVICE_fpp                 := fpp-server fpp-api fpp-analytics
 # Present while v1's writes are frozen (apps/fpp/scripts/v1-freeze.sh writes it).
 V1_FROZEN_MARKER := apps/fpp/.v1-frozen
-# Checked only while a container exists (the beta host has no image until v9-next-deploy);
-# once it runs, move it into APP_SERVICE_fpp.
-APP_SERVICE_OPTIONAL_fpp        := fpp-api
 APP_SERVICE_imgproxy            := imgproxy
 APP_SERVICE_photo-gallery       := photo-gallery
 APP_SERVICE_shutterflow         := shutterflow-share
@@ -789,6 +786,7 @@ _check-backup:
 
 _check-deploy:
 	@bash scripts/test_deploy_affected.sh
+	@bash scripts/test_deploy_verify.sh
 	@bash scripts/test_traefik_sync.sh
 	@bash scripts/test_exp_sweep.sh
 	@bash scripts/test_key_broker_deploy.sh
@@ -848,6 +846,11 @@ ifeq ($(ON_VPS),)
 	@# every <app>-up is require-prod, and .deploy-sha/.deploy-apps live on the VPS checkout.
 	@ssh vps "cd ~/vps && git pull --ff-only -q && ENV=prod make --no-print-directory deploy$(if $(APP), APP=$(APP))"
 else
+ifeq ($(APP),)
+	@# A baseline git cannot diff against reads as "nothing changed": fail before it can move.
+	@[ ! -f .deploy-sha ] || git diff --name-only "$$(cat .deploy-sha)" HEAD -- >/dev/null \
+	  || { echo "ERROR: cannot diff the recorded deploy commit '$$(cat .deploy-sha)' against HEAD — nothing deployed, baseline kept. Deploy with APP=<name>, or remove .deploy-sha to re-seed it from HEAD."; exit 1; }
+endif
 	@# First: an app recreated below may name a middleware the same pull added.
 	@$(MAKE) --no-print-directory traefik-sync
 ifeq ($(APP),)
@@ -921,8 +924,8 @@ _deploy-affected:
 	done
 
 ## Probe production health: make verify [APP=<name>]. With no APP, verifies every
-## app recorded in .deploy-apps by the last `make deploy`; infra stacks (which
-## have no app health check) are skipped. Exits non-zero if any app is unhealthy.
+## app recorded in .deploy-apps by the last `make deploy`, or every known app when
+## it recorded none (infra stacks have no app health check). Exits non-zero if any app is unhealthy.
 verify:
 ifeq ($(ON_VPS),)
 	@# Off the VPS (the mini runs plain `make verify`): pull there and run it there —
@@ -930,15 +933,14 @@ ifeq ($(ON_VPS),)
 	@ssh vps "cd ~/vps && git pull --ff-only -q && ENV=prod make --no-print-directory verify$(if $(APP), APP=$(APP))"
 else
 ifeq ($(APP),)
-	@apps="$$(cat .deploy-apps 2>/dev/null)"; \
-	if [ -z "$$apps" ]; then apps="$(KNOWN_APPS)"; echo "→ no recorded deploy — verifying the live state of every known app"; \
-	else echo "→ verifying last deployed: $$apps"; fi; \
+	@apps=""; \
+	for a in $$(cat .deploy-apps 2>/dev/null); do \
+	  case " $(KNOWN_APPS) " in *" $$a "*) apps="$$apps $$a" ;; *) echo "  · skip $$a (no app health check)" ;; esac; \
+	done; \
+	if [ -z "$$apps" ]; then apps="$(KNOWN_APPS)"; echo "→ the last deploy recorded no app — verifying every known app: $$apps"; \
+	else echo "→ verifying last deployed:$$apps"; fi; \
 	failed=0; \
 	for a in $$apps; do \
-	  case "$$a" in \
-	    networking|infra|monitoring|traefik-dynamic|traefik-conf|clickstack-conf|host-agent-conf|cron|fail2ban|hyperdx) echo "  · skip $$a (infra target — no app health check)"; continue ;; \
-	  esac; \
-	  case " $(KNOWN_APPS) " in *" $$a "*) ;; *) echo "  · skip $$a (no longer in this repo)"; continue ;; esac; \
 	  $(MAKE) --no-print-directory verify APP=$$a || failed=1; \
 	done; \
 	exit $$failed
@@ -961,13 +963,6 @@ else
 			  echo "  · $$s: no image yet (awaiting RollHook's first deploy, skipped)"; continue; \
 			fi; \
 			[ -n "$$id" ] || { echo "✗ $(APP): no running container for service $$s"; exit 1; }; \
-			st=$$(docker inspect -f '{{.State.Health.Status}}' $$id); \
-			[ "$$st" = "healthy" ] || { echo "✗ $(APP): $$s is $$st"; exit 1; }; \
-			echo "✓ $$s: healthy"; \
-		done; \
-		for s in $(APP_SERVICE_OPTIONAL_$(APP)); do \
-			id=$$(docker ps -q --filter label=com.docker.compose.service=$$s | head -1); \
-			[ -n "$$id" ] || { echo "  · $$s: no container (optional, skipped)"; continue; }; \
 			st=$$(docker inspect -f '{{.State.Health.Status}}' $$id); \
 			[ "$$st" = "healthy" ] || { echo "✗ $(APP): $$s is $$st"; exit 1; }; \
 			echo "✓ $$s: healthy"; \
