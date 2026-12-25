@@ -4,6 +4,8 @@ prio: 20
 paths:
   - "scripts/gh-actions-telemetry.py"
   - "scripts/test_gh_actions_telemetry.py"
+issue: 10884
+outcome: done
 facts:
   why: |-
     Three faults of the poller that writes every CI job into ClickStack, 11 to 24 December. A job that no runner ever took is booked as up to 24 h of work (2,120 h, 83 jobs of a full day) and as no wait. A run tried again books the jobs it did not repeat a second time (503 extra jobs, 40 h). A try that is repeated within a minute is never seen: 75 of 212 earlier tries are missing, mostly red ones. Job hours, the 95th percentile and the share of red runs are wrong by that much.
