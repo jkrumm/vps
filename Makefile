@@ -805,6 +805,7 @@ _check-registry:
 
 _check-backup:
 	@bash scripts/test_backup_restore.sh
+	@bash scripts/test_backup_key_broker_state.sh
 
 _check-deploy:
 	@bash scripts/test_deploy_affected.sh

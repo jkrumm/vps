@@ -341,7 +341,7 @@ graceful SIGTERM, …): `AGENTS.md` → RollHook.
 
 ## Backups
 
-Four daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. Retention (14-day hide → delete) enforced by a B2 lifecycle rule on the `backups/vps/` prefix — append-only key, no client-side pruning.
+Five daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. Retention (14-day hide → delete) enforced by a B2 lifecycle rule on the `backups/vps/` prefix — append-only key, no client-side pruning.
 
 | Cron | Time | Script | S3 path | Kuma var |
 |-|-|-|-|-|
@@ -349,13 +349,14 @@ Four daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. 
 | `/etc/cron.d/fpp-mariadb-backup` | 03:30 | `apps/fpp/scripts/backup-mariadb.sh` | `backups/vps/mariadb/` | `UPTIME_KUMA_FPP_BACKUP_PUSH_URL` |
 | `/etc/cron.d/email-gateway-backup` | 03:45 | `scripts/backup-email-gateway.sh` (SQLite `.backup` of `mail.sqlite`, and of the old `email-gateway.sqlite` while it exists) | `backups/vps/email-gateway/` | `UPTIME_KUMA_EMAIL_GATEWAY_BACKUP_PUSH_URL` |
 | `/etc/cron.d/draw-objects-backup` | 03:50 | `scripts/backup-draw-objects.sh` (server-side copy of `draw/prod/`, same bucket) | `backups/vps/draw-objects/` | `UPTIME_KUMA_DRAW_OBJECTS_BACKUP_PUSH_URL` |
+| `/etc/cron.d/key-broker-state-backup` | 03:55 | `scripts/backup-key-broker-state.sh` (tar of the `shutterflow-key-broker-state` volume: the broker's purge ledger) | `backups/vps/key-broker-state/` | `UPTIME_KUMA_KEY_BROKER_STATE_BACKUP_PUSH_URL` (unset: the run is not monitored) |
 | `/etc/cron.d/pg-health` | every minute | `scripts/health-pg.sh` | n/a (liveness) | `UPTIME_KUMA_POSTGRES_PUSH_URL` |
 | `/etc/cron.d/docker-prune` | daily 04:30 / 04:35 / 04:40 / 04:45 / 05:00, plus every 15 min | `scripts/prune-images.sh --older-than 48` (unused images, RollHook's kept) + `builder prune -af --max-used-space 3GB` (prod, never volumes); the runners' daemon pruned with a 3 GB cache cap; `scripts/gh-runner-clean.sh`; `scripts/exp-sweep.sh`; `scripts/disk_budget.py`; `scripts/disk-pressure.sh` (acts only at ≥ 82 % disk use) — budget table in `docs/disk.md` | n/a (hygiene) | — |
 | `/etc/cron.d/disk-watch` | every 15 min | `scripts/disk-watch.sh` — ntfy `alerts` at >= 80 % of `/` bytes or inodes (env `/etc/vps/disk-watch.env`, `make cron-env-seed`) | n/a (alert) | — |
 
 Manual triggers: `make backup` (Postgres), `make fpp-backup` (MariaDB). Pg and MariaDB dumps are verified before the Kuma ping. A push is tried three times (`scripts/lib-backup.sh`); restore steps: `docs/disaster-recovery.md`.
 
-**Not backed up:** `shutterflow-key-broker-state` (only `purges.json`: closed accounts + grace periods; not rebuildable, a known gap) and `rollhook-data` (deploy history, rebuilt by re-running CI). Postgres roles/globals come from `make pg-apply` (`config/postgres/cluster.yaml`).
+**Not backed up:** `rollhook-data` (deploy history, rebuilt by re-running CI). Postgres roles/globals come from `make pg-apply` (`config/postgres/cluster.yaml`).
 Restoring PROD from S3 has **no make target by design** — gated, human-only DR
 tools only (`scripts/restore-pg.sh`, `apps/fpp/scripts/restore-mariadb.sh`),
 full procedure in `docs/disaster-recovery.md`. Dev seeding/DR-drill targets

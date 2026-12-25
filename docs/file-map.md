@@ -33,6 +33,7 @@ scripts/pg-ro-grants.sql      SELECT for the <schema>_ro roles on existing table
 scripts/pg-fresh-build.sh     Scratch cluster from that declaration + newest dump must plan in sync (make pg-fresh-build, mini)
 scripts/backup-pg.sh          pg_dump → S3 (verified before the Kuma push ping)
 scripts/backup-email-gateway.sh  SQLite `.backup` snapshots of mail.sqlite (required) + email-gateway.sqlite (old store, while it exists) → tar.gz → S3 `backups/vps/email-gateway/`
+scripts/backup-key-broker-state.sh   tar of the shutterflow-key-broker-state volume (the broker's purge ledger, read-only through a one-shot alpine container) → S3 `backups/vps/key-broker-state/`
 scripts/backup-draw-objects.sh   Server-side copy of `draw/prod/` into `backups/vps/draw-objects/` (same bucket), fails when the copy holds fewer keys than the source
 scripts/lib-backup.sh         Sourced by the backup scripts and restore-mariadb.sh: the Kuma push (three tries), the whole-SQL-dump check; test: scripts/test_backup_restore.sh
 scripts/health-pg.sh          SELECT 1 → Uptime Kuma push ping (per-minute liveness)
@@ -77,6 +78,7 @@ cron/pg-health.env.tpl        op template for the seeded pg-health cron env (mat
 cron/fpp-mariadb-backup       MariaDB backup, daily 03:30
 cron/email-gateway-backup     email-gateway SQLite backup, daily 03:45
 cron/draw-objects-backup      Draw object copy, daily 03:50
+cron/key-broker-state-backup  Key broker purge-ledger backup, daily 03:55
 cron/fpp-cert-sync            MariaDB TLS cert sync, every 6h
 cron/docker-prune             Daily prune: 04:30 prod daemon (images >48h unused except RollHook's, build cache capped 3 GB, never volumes), 04:35 gh-runner rootless daemon (images, volumes without the vps.prune.keep label, cache capped 3 GB — `--filter until=` matches nothing on this engine), 04:40 scripts/gh-runner-clean.sh, 04:45 scripts/exp-sweep.sh, 05:00 scripts/disk_budget.py; every 15 min scripts/disk-pressure.sh (acts only at >=82 %) (make prune-cron-install; budget table: docs/disk.md)
 cron/disk-watch               Root-disk alert every 15 min: ntfy `alerts` at >= 80 % of bytes or inodes (scripts/disk-watch.sh, env seeded from cron/disk-watch.env.tpl)
