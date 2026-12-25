@@ -19,6 +19,7 @@ facts:
     - An alert on server error spans of software-factory, 5 in an hour, shaped like imgproxy-5xx-3-15m.json.
     - The note that fpp-site sends nothing yet is outdated (observability/services.yaml:65): correct it and seed a budget.
     - argo-api p95 3 s waits for two windows (observability/alerts/argo-api-p95-3s-15m.json:14), as the edge alerts do; the 10 s stall alert stays at one.
+    - home-hub is registered with standard: basalt-server, so it gets the error, lag and silence alerts, with its door routes set to home. The default of 3 errors in 15 minutes would have fired 4 times in 14 days; 68 of its 71 errors go away with sw-home-deploy. Of software-factory's 452 error spans 306 are internal (loops, processes) and stay outside the new server-span alert: say so in the alert's text.
   acceptance: |-
     - Fixture tests, run by `make check`, for the lint finding and for a runner unit in state failed (one push).
     - `make gh-runner-reapply` ran on the server: make deploy does not install the watchdog.

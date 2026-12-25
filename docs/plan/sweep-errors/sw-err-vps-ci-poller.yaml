@@ -1,0 +1,19 @@
+title: "The CI record counts work that ran, once, and does not lose a red first try"
+kind: bug
+prio: 20
+paths:
+  - "scripts/gh-actions-telemetry.py"
+  - "scripts/test_gh_actions_telemetry.py"
+facts:
+  why: |-
+    Three faults of the poller that writes every CI job into ClickStack, 11 to 24 December. A job that no runner ever took is booked as up to 24 h of work (2,120 h, 83 jobs of a full day) and as no wait. A run tried again books the jobs it did not repeat a second time (503 extra jobs, 40 h). A try that is repeated within a minute is never seen: 75 of 212 earlier tries are missing, mostly red ones. Job hours, the 95th percentile and the share of red runs are wrong by that much.
+  what: |-
+    Record, second reader's verdict and what must be respected: ~/.local/state/plan/sweep/out/errors/groups/ci-poller.json (local to the mini). Re-check every line before acting and leave out what no longer holds. Entries 0 to 2. scripts/gh-actions-telemetry.py:179 (drops only skipped jobs), run_spans, tick() :363-367; scripts/test_gh_actions_telemetry.py:135-140.
+  change: |-
+    A cancelled job without a runner gets no job span; its queue span runs from created_at to completed_at. In a repeated try skip a job that completed before that try began. When a listed run is at try 2 or later and an earlier try is not in the state's emitted list, fetch that try and send it the same way. Ship the last two together: alone, the fetch would add more doubles.
+  acceptance: |-
+    Tests from the shapes GitHub really sends (out/ci/raw/jobs on the mini holds 1,156 real answers): a cancelled job without a runner, a carried-over job, a missed first try. Queries a day after: job spans with an empty cicd.worker.name (1,015 in 14 days today) and jobs that stand in two traces (987 spans) are 0. The ship says that the figures before this day keep the fault. make check passes.
+  decided: |-
+    The scope and each default here are the sweep's (production record of 10 to 24 December 2026), never the owner's. One revert undoes the row.
+  not: |-
+    Repairing old spans. More requests than one per missed try: the GitHub budget is shared.
