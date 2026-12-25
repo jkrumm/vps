@@ -226,11 +226,15 @@ services:
       - "traefik.http.routers.clickstack.middlewares=security-headers@file"
       - "traefik.http.services.clickstack.loadbalancer.server.port=8080"
       # OTel HTTP — public (browser SDKs, session replay, external instrumentation)
+      # The door stays routed while ClickStack restarts and answers 502, which OTLP senders retry; a 404 or 500 makes
+      # them drop the batch. The two labels below only work together: with a port label instead of the url, Traefik keeps
+      # an empty server address for a stopped container and answers 500 (traefik/traefik#13261).
+      - "traefik.docker.allownonrunning=true"
       - "traefik.http.routers.clickstack-otel.rule=Host(`otel.${DOMAIN}`)"
       - "traefik.http.routers.clickstack-otel.entrypoints=websecure"
       - "traefik.http.routers.clickstack-otel.tls.certresolver=letsencrypt"
       - "traefik.http.routers.clickstack-otel.service=clickstack-otel"
-      - "traefik.http.services.clickstack-otel.loadbalancer.server.port=4318"
+      - "traefik.http.services.clickstack-otel.loadbalancer.server.url=http://clickstack:4318"
       - "traefik.http.routers.clickstack-otel.middlewares=rate-limit@file,security-headers@file"
       # No spans for telemetry ingest: it is most of the edge's requests. The edge samples every request (traefik.yml).
       - "traefik.http.routers.clickstack-otel.observability.tracing=false"
