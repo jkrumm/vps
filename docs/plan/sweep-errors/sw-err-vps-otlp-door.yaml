@@ -10,9 +10,9 @@ facts:
   what: |-
     Record, second reader's verdict and what must be respected: ~/.local/state/plan/sweep/out/errors/groups/launchd.json (local to the mini). Re-check every line before acting and leave out what no longer holds. Entry 0. compose.monitoring.yml: the route of the door exists only as labels of the clickstack container. The provider of Traefik v3.7 leaves out a container that is not running or not healthy, and its route with it. The exporter: dotfiles agent/config.yaml.
   change: |-
-    One label on the clickstack service: traefik.docker.allownonrunning=true. Route and service then stay with an empty list of servers and answer 503, which the collectors and the browser SDKs send again.
+    Two label changes on the clickstack service: add traefik.docker.allownonrunning=true, and on the service clickstack-otel replace loadbalancer.server.port=4318 by loadbalancer.server.url=http://clickstack:4318 (Traefik refuses both together). Never the first alone: with a port label, v3.7 keeps a server with an empty address for a stopped or unhealthy container and answers 500 (traefik issue 13261, fix not merged), which senders drop. With the url the route stays and answers 502 (or 503), which the collectors and the browser SDKs send again. The HyperDX service stays as it is. This wins over the detail file.
   acceptance: |-
-    Check on the pinned Traefik version that a stopped and a starting container both answer 503 on the door. At the next restart of ClickStack: grep -c "Dropping data" ~/Library/Logs/host-agent.err on the mini (316 since 11 December) does not rise, and system.memory.utilization of mini and homelab has no gap afterwards.
+    Check on the deployed Traefik version (a throwaway stack with the same labels will do) that a stopped and a starting container answer 502 or 503 on the door, never 404 or 500, and that a running one still takes a POST. At the next restart of ClickStack: grep -c "Dropping data" ~/Library/Logs/host-agent.err on the mini (316 since 11 December) does not rise, and system.memory.utilization of mini and homelab has no gap afterwards.
   decided: |-
     The scope and each default here are the sweep's (production record of 10 to 24 December 2026), never the owner's. One revert undoes the row.
   not: |-

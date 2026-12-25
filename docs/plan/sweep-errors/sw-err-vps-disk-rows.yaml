@@ -5,15 +5,16 @@ after: [sw-vps-check-gaps]
 paths:
   - "scripts/disk_budget.py"
   - "scripts/test_disk_budget.py"
+  - "observability/services.yaml"
 facts:
   why: |-
     The server's disk went from about 50 % (16 December) to 76 % (22 December), 44 GiB, and no record outside the host says what grew. The factory trims and ends step boxes at 75 %. The nightly report knows the size per row, but writes it to a file on the host and sends only a push.
   what: |-
     Record, second reader's verdict and what must be respected: ~/.local/state/plan/sweep/out/errors/groups/sf-remote.json (local to the mini). Re-check every line before acting and leave out what no longer holds. Entry 2. scripts/disk_budget.py, scripts/test_disk_budget.py, cron/docker-prune. The rows land in /var/tmp/disk-budget.json on the host.
   change: |-
-    After each run send one log record per row to the collector on the same host: row name, GiB, cap, over or under. A run that cannot send still exits as before and says so in its file.
+    After each run send one log record per row to the collector on the same host: row name, GiB, cap, over or under. A run that cannot send still exits as before and says so in its file; --dry and --table send nothing. The records carry service.name, service.namespace, service.version and deployment.environment.name=prod, and that name gets its entry in observability/services.yaml (signals logs, expected none, untraced_logs 1), or the telemetry lint files a finding.
   acceptance: |-
-    A test with a stand-in collector. The morning after the deploy ClickStack holds the rows of the night (0 today), and the ship names the three that grew most since 16 December, from docs/disk.md and the first records.
+    A test with a stand-in collector. The morning after the deploy ClickStack holds the rows of the night (0 today), and the ship names the three that grew most since 16 December, from the nightly measure lines in /var/log/disk-budget.log on the server (docs/disk.md has no per-row figures for that day) and the first records.
   decided: |-
     The scope and each default here are the sweep's (production record of 10 to 24 December 2026), never the owner's. One revert undoes the row.
   not: |-
