@@ -13,7 +13,7 @@ facts:
     observability/alerts, observability/dashboards/infra-hosts.json, observability/dashboards/apps-errors.json, observability/services.yaml, scripts/telemetry-lint.py, scripts/test_telemetry_lint.py, scripts/gh-runner-watchdog.sh, scripts/setup-gh-runner.sh, docs/observability.md, docs/gh-runner.md.
   change: |-
     - A 10-minute silence tile and alert on container.cpu.utilization for this host, beside the existing one.
-    - telemetry-lint reports each alert that carries executionErrors.
+    - telemetry-lint reports each alert whose delivery or query failed in the last 7 days, one finding per alert with the error type and the count, never the message (it can name a host). Read the history, not the field: every evaluation overwrites executionErrors, so it is empty again once the alert is OK, and the lint runs weekly. The rows are in the store's collection alerthistories (state ERROR, errors[].type, kept 30 days), read through the lint's ssh door as scripts/hyperdx-agent-setup.sh:54 does (`docker exec clickstack mongo --quiet hyperdx --eval`, read only).
     - The watchdog also reports an enabled runner unit that is failed or inactive: a push to the ntfy topic `alerts` like scripts/disk-watch.sh (DOMAIN and NTFY_TOKEN from EnvironmentFile=-/etc/vps/disk-watch.env, read only when a push is due: the setup calls `busy` without them; token off the command line, at most every 6 h per unit, state written after a delivered push). Unlike disk-watch this runs as root: its state lives in a root-only StateDirectory, never in /var/tmp, where a CI job can write. Check before the early exit on an empty active list; the restart loop still runs for the other units, and only the end of the run exits non-zero. Its restart rules stay.
     - Register the two services; delete the four retired entries without metrics, keep the five that emitted metrics.
     - An alert on server error spans of software-factory, 5 in an hour, shaped like imgproxy-5xx-3-15m.json.
@@ -21,7 +21,7 @@ facts:
     - argo-api p95 3 s waits for two windows (observability/alerts/argo-api-p95-3s-15m.json:14), as the edge alerts do; the 10 s stall alert stays at one.
     - Register home-hub with standard: basalt-server and `ignore: {route-name: ...}` (its unmatched 401 and 303 answers are spans named by the method alone, about 680 in 14 days; usage-tracker gets no standard:), so it gets the error, lag and silence alerts, with its door routes set to home. The default of 3 errors in 15 minutes would have fired 4 times in 14 days; 68 of its 71 errors go away with sw-home-deploy. Of software-factory's 452 error spans 306 are internal (loops, processes) and stay outside the new server-span alert: say so in the alert's text.
   acceptance: |-
-    - Fixture tests, run by `make check`, for the lint finding and for a runner unit in state failed (one push).
+    - Fixture tests, run by `make check`, for the lint finding (a failed delivery in the history of an alert that is OK again) and for a runner unit in state failed (one push).
     - `make gh-runner-reapply` ran on the server: make deploy does not install the watchdog.
     - All five new alerts (probe silence, software-factory server spans, three of home-hub) are live after `make hyperdx-apply ENV=prod` and each has its door route; a route this seat cannot set is named in a follow-up Issue.
     - `make check` passes; the lint runs once against production without a new false finding.
