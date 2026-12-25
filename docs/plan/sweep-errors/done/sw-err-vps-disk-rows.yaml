@@ -1,11 +1,13 @@
 title: "The nightly disk report of the server reaches ClickStack, one record a row"
 kind: bug
 prio: 10
-after: [sw-vps-check-gaps]
+after: [ sw-vps-check-gaps ]
 paths:
   - "scripts/disk_budget.py"
   - "scripts/test_disk_budget.py"
   - "observability/services.yaml"
+issue: 11616
+outcome: done
 facts:
   why: |-
     The server's disk went from about 50 % (16 December) to 76 % (22 December), 44 GiB, and no record outside the host says what grew. The factory trims and ends step boxes at 75 %. The nightly report knows the size per row, but writes it to a file on the host and sends only a push.
