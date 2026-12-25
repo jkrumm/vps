@@ -22,7 +22,12 @@ esac
 STUB
 cat > "$bin/curl" <<'STUB'
 #!/usr/bin/env bash
-echo "${@: -1}" >> "$ROOT/pushes"
+echo "$*" >> "$ROOT/argv"
+# The push URL arrives as a curl config (-K file): record the URL it names.
+while [[ $# -gt 0 ]]; do
+  [[ $1 != -K ]] || sed -n 's/^url = "\(.*\)"$/\1/p' "$2" >> "$ROOT/pushes"
+  shift
+done
 STUB
 # docker volume inspect: the volume must exist. docker run: a named volume is mounted from $VOLS
 # (created empty when missing, as the real daemon does), a host path as is; the script runs here.
