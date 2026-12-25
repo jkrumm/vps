@@ -1,0 +1,25 @@
+title: "A deploy no longer sends a visitor to the container that has just stopped"
+kind: bug
+prio: 10
+after: [sw-vps-edge-telemetry, dotfiles-private:sw-sec-contact-limit, sw-vps-check-gaps]
+paths:
+  - "traefik/dynamic/middlewares.yml"
+  - "traefik/traefik.yml"
+  - "apps/basalt-ui-marketing/compose.yml"
+  - "apps/basalt-ui-draw/compose.yml"
+  - "apps/email-gateway/compose.yml"
+  - "apps/fpp/compose.yml"
+  - "apps/imgproxy/compose.yml"
+facts:
+  why: |-
+    Five deploys of basalt-ui.com in 14 days answered seven requests with a 502 at once or a 504 after 30 s: Traefik still listed the old container's address. The same moment exists for every rolling deploy, so it will count when the new planning poker carries people. On img.jkrumm.com every robot asking for favicon.ico or robots.txt becomes a paid storage lookup and an error span (438 in 14 days, 221 of 226 error spans); three real pictures failed because the storage took over 5 s.
+  what: |-
+    Record, second reader's verdict and what must be respected: ~/.local/state/plan/sweep/out/errors/groups/edge-images.json (local to the mini). Re-check every line before acting and leave out what no longer holds. Entries 0, 2 and 3. traefik/dynamic/middlewares.yml, traefik/traefik.yml, the compose files of basalt-ui-marketing, basalt-ui-draw, email-gateway and fpp; apps/imgproxy/compose.yml. Traefik is v3.7 here.
+  change: |-
+    A retry middleware (3 attempts, 100 ms, only for a connection that failed before anything was sent; no retry by status, none for a POST that reached the backend) on the routers of the services RollHook swaps, and a dial timeout of 3 s. In imgproxy: leave /favicon.ico, /robots.txt and /.well-known/ out of the catch-all route; download timeout 15 s, total 20 s.
+  acceptance: |-
+    Traefik server spans with 502 or 504 on basalt-ui.com: 7 in 14 days today; none at the next five deploys, though each has the same moment in the client spans. imgproxy error spans a week: 110 today, under 10 after. make check passes.
+  decided: |-
+    The scope and each default here are the sweep's (production record of 10 to 24 December 2026), never the owner's. One revert undoes the row.
+  not: |-
+    The order of RollHook's drain (sw-rollhook-safe-drain). shutterflow's image service.
