@@ -12,6 +12,7 @@ facts:
     docs/deployment-order.md, docs/provisioning.md, docs/disaster-recovery.md, docs/edge-cache.md, docs/image-cdn.md, docs/object-storage.md, docs/deploy.md, docs/mini-postgres.md, scripts/setup.sh, README.md, .claude/skills/audit/SKILL.md, .claude/skills/docs/SKILL.md.
   change: |-
     - Move the tag, the setting and what else is unique into deployment-order.md; delete provisioning.md; README.md:134 points there. Keep the tunnel ingress step: the shutterflow repo cites it at docs/engineering/deploy.md:49 and :58 (name both lines in the Issue).
+    - Step 1 of deployment-order.md says only to note the server's tailnet address. Write instead: store the output of `tailscale ip -4` in the VPS_TAILSCALE_IP field of this repo's and of HomeLab's 1Password config item before networking-up. Since d79186256 a stale address binds without an error, so the tailnet ports would listen where nobody can reach them.
     - Delete the registry login. Install every cron file by the loop make cron-install uses. The printed list becomes a pointer, once the sshd restart and its second-session check are in the document; setup.sh still prints the op.env commands (step 2 of the checklist relies on them).
     - Add the move-aside step and the version pins to the upgrade note.
     - Correct these; leave compose and cron files alone (a change there deploys):
