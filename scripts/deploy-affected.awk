@@ -4,6 +4,7 @@ BEGIN { FS = "/" }
 /^apps\/fpp\/fail2ban\// { print "fail2ban"; next }
 /^apps\// { print $2; next }
 /^compose\.networking\.yml$/ { print "networking"; next }
+/^traefik\/dynamic\// { print "traefik-dynamic"; next }
 /^traefik\/traefik\.yml$/ { print "traefik-conf"; next }
 /^compose\.infra\.yml$/ { print "infra"; next }
 /^compose\.monitoring\.yml$/ { print "monitoring"; next }

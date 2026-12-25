@@ -15,12 +15,13 @@ target, and records the new `HEAD` plus the app list in `.deploy-sha` /
 | `apps/<name>/**` | app | `deploy APP=<name>` |
 | `apps/fpp/fail2ban/**` | `fail2ban` | `make fail2ban-install` (install filter + jail, reload) |
 | `compose.networking.yml` / `compose.infra.yml` / `compose.monitoring.yml` | stack | `networking-up` / `infra-up` / `monitoring-up` |
+| `traefik/dynamic/**` | `traefik-dynamic` | `make traefik-sync` (run first by every `make deploy`; hot reload, no restart) |
 | `traefik/traefik.yml` | `traefik-conf` | `make traefik-recreate` (bind-mounted, `up -d` would keep the old config) |
 | `clickstack/**` | `clickstack-conf` | `make clickstack-recreate` |
 | `cron/*` (not `*.env.tpl`) | `cron` | `make cron-install` (to `/etc/cron.d`) |
 | `observability/**` | `hyperdx` | hint only: run `make hyperdx-apply ENV=prod` — deploy never applies dashboards/alerts |
 
-`traefik/dynamic/` is hot-reloaded (no token); `cron/*.env.tpl` needs `make cron-env-seed`. Infra tokens are skipped by `make verify`.
+Traefik watches `traefik/live/` (gitignored), never the checkout: a `git pull` alone changes no routing. `traefik-sync` replaces each file by rename, because git unlinks before it writes and Traefik would reload without the file's middlewares. `cron/*.env.tpl` needs `make cron-env-seed`. Infra tokens are skipped by `make verify`.
 
 ## make verify and make version
 

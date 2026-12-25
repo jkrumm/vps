@@ -59,6 +59,7 @@ make clickstack-mounts-check   # dev — assert the config bind mounts are files
 make clickstack-restart        # dev — restart clickstack (fixes a dead local ClickHouse process)
 make clickstack-rehearse-restore SNAPSHOT=<dir>  # dev — save the dev volumes, restore a prod snapshot into them (docs/clickstack-upgrade.md)
 make clickstack-snapshot       # prod — stop ClickStack, tar both volumes to ~/clickstack-snapshots/, start; keeps one
+make traefik-sync        # prod — publish traefik/dynamic to the watched traefik/live (atomic; also run by deploy and networking-up)
 make traefik-recreate / clickstack-recreate   # prod — force-recreate one service after a bind-mounted config change (what `make deploy` runs; clickstack waits for healthy)
 make cron-install / fail2ban-install          # prod — reinstall cron/* into /etc/cron.d, the MariaDB fail2ban filter + jail (what `make deploy` runs)
 

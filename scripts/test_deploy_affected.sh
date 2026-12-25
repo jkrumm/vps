@@ -12,7 +12,7 @@ check() { # path expected-output ("" for none)
 check apps/fpp/compose.yml fpp
 check apps/fpp/fail2ban/x fail2ban
 check traefik/traefik.yml traefik-conf
-check traefik/dynamic/x ""
+check traefik/dynamic/x traefik-dynamic
 check clickstack/x clickstack-conf
 check observability/x hyperdx
 check agent/config/host.yaml host-agent-conf

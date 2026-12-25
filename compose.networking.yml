@@ -104,7 +104,14 @@ services:
       OTEL_RESOURCE_ATTRIBUTES: service.namespace=vps,deployment.environment.name=prod
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
-      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      # traefik/live is what `make traefik-sync` publishes from traefik/dynamic (atomic renames): a watched
+      # git checkout drops middlewares during a pull. No path created here: an empty mount has no middlewares.
+      - type: bind
+        source: ./traefik/live
+        target: /etc/traefik/dynamic
+        read_only: true
+        bind:
+          create_host_path: false
       - ./traefik/acme.json:/etc/traefik/acme.json
     networks:
       - proxy

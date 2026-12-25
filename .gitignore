@@ -1,6 +1,9 @@
 # TLS certificates — never commit
 traefik/acme.json
 
+# What Traefik watches, published from traefik/dynamic by `make traefik-sync`
+traefik/live/
+
 # Local env overrides / materialized secrets — never commit.
 # Broad match with an explicit allow for the op:// templates, which are safe.
 .env

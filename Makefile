@@ -79,7 +79,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade clickstack-snapshot clickstack-rehearse-restore host-agent-recreate \
         check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
-        traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
+        traefik-sync traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
 ## Show this help (default). Adapts to ENV — dims targets not available in the current env.
 help:
@@ -157,7 +157,7 @@ else
 endif
 
 ## Individual prod stacks — targeted restarts
-networking-up:   require-prod ; $(OP_RUN) docker compose -f compose.networking.yml up -d
+networking-up:   require-prod traefik-sync ; $(OP_RUN) docker compose -f compose.networking.yml up -d
 networking-down: require-prod ; $(OP_RUN) docker compose -f compose.networking.yml down
 infra-up:        require-prod ; $(OP_RUN) docker compose -f compose.infra.yml up -d
 infra-down:      require-prod ; $(OP_RUN) docker compose -f compose.infra.yml down
@@ -737,8 +737,9 @@ KNOWN_APPS := basalt-ui-draw basalt-ui-marketing email-gateway fpp imgproxy phot
 # own target so a change restarts one stack, not every app. Bind-mounted content that `up -d`
 # would not pick up maps to a scoped force-recreate (traefik-conf, clickstack-conf), host files
 # to an install step (cron, fail2ban), and dashboards/alerts to a hint (hyperdx: needs
-# `make hyperdx-apply`, which this target never runs). traefik/dynamic/ is hot-reloaded
-# (file provider watch), cron/*.env.tpl is seeded by `make cron-env-seed`: neither maps.
+# `make hyperdx-apply`, which this target never runs). traefik/dynamic/ is published by
+# traefik-sync at the start of every deploy (traefik-dynamic). cron/*.env.tpl is seeded by
+# `make cron-env-seed` and does not map.
 # Recursive (=) on purpose: `git diff` runs only when deploy actually needs it.
 DEPLOY_AFFECTED = $(shell old=$$(cat .deploy-sha 2>/dev/null) || exit 0; [ -n "$$old" ] || exit 0; \
 	git diff --name-only "$$old" HEAD 2>/dev/null | \
@@ -809,6 +810,7 @@ _check-backup:
 
 _check-deploy:
 	@bash scripts/test_deploy_affected.sh
+	@bash scripts/test_traefik_sync.sh
 	@bash scripts/test_exp_sweep.sh
 	@bash scripts/test_key_broker_deploy.sh
 
@@ -868,6 +870,8 @@ ifeq ($(ON_VPS),)
 	@# every <app>-up is require-prod, and .deploy-sha/.deploy-apps live on the VPS checkout.
 	@ssh vps "cd ~/vps && git pull --ff-only -q && ENV=prod make --no-print-directory deploy$(if $(APP), APP=$(APP))"
 else
+	@# First: an app recreated below may name a middleware the same pull added.
+	@$(MAKE) --no-print-directory traefik-sync
 ifeq ($(APP),)
 	@if [ ! -f .deploy-sha ]; then echo "  no .deploy-sha — recording HEAD as the deploy baseline, deploying nothing"; \
 	elif [ -z "$(DEPLOY_AFFECTED)" ]; then echo "nothing to deploy (no app or stack file changed)"; \
@@ -880,9 +884,13 @@ else
 endif
 endif
 
+## Publish traefik/dynamic to the directory Traefik watches (traefik/live); it reloads without a restart.
+traefik-sync: require-prod
+	@./scripts/traefik-sync.sh
+
 ## Recreate only traefik / clickstack: their config is bind-mounted, so a plain `up -d` keeps the
 ## old container (and old config) running. Scoped (--no-deps) — nothing else in the stack churns.
-traefik-recreate: require-prod
+traefik-recreate: require-prod traefik-sync
 	$(OP_RUN) docker compose -f compose.networking.yml up -d --force-recreate --no-deps traefik
 clickstack-recreate: require-prod
 	$(OP_RUN) docker compose -f compose.monitoring.yml up -d --force-recreate --no-deps --wait --wait-timeout 300 clickstack
@@ -922,6 +930,7 @@ _deploy-affected:
 	@for a in $(APPS); do \
 	  case "$$a" in \
 	    networking|infra|monitoring) $(MAKE) --no-print-directory $$a-up || exit 1 ;; \
+	    traefik-dynamic) echo "  · traefik/dynamic published above (hot reload)" ;; \
 	    traefik-conf) $(MAKE) --no-print-directory traefik-recreate || exit 1 ;; \
 	    clickstack-conf) $(MAKE) --no-print-directory clickstack-recreate || exit 1 ;; \
 	    host-agent-conf) $(MAKE) --no-print-directory host-agent-recreate || exit 1 ;; \
@@ -949,7 +958,7 @@ ifeq ($(APP),)
 	failed=0; \
 	for a in $$apps; do \
 	  case "$$a" in \
-	    networking|infra|monitoring|traefik-conf|clickstack-conf|host-agent-conf|cron|fail2ban|hyperdx) echo "  · skip $$a (infra target — no app health check)"; continue ;; \
+	    networking|infra|monitoring|traefik-dynamic|traefik-conf|clickstack-conf|host-agent-conf|cron|fail2ban|hyperdx) echo "  · skip $$a (infra target — no app health check)"; continue ;; \
 	  esac; \
 	  case " $(KNOWN_APPS) " in *" $$a "*) ;; *) echo "  · skip $$a (no longer in this repo)"; continue ;; esac; \
 	  $(MAKE) --no-print-directory verify APP=$$a || failed=1; \
