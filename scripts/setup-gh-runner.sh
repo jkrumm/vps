@@ -23,6 +23,8 @@
 # against its own ROOTLESS Docker daemon (user namespace, ~gh-runner/.local/share/docker), so a
 # job can neither reach the prod daemon (root-equivalent: every container, every env secret) nor
 # read /home/<deploy-user> (0750, re-asserted below) where the op-injected apps/*/.env live.
+# Its processes run in the host's network, so an nftables table refuses them prod's containers and
+# the host's own addresses except loopback (ensure_runner_net).
 # All of this host's runners share that user and daemon: the repos have one owner, the boundary
 # that matters is runner ↔ prod.
 # =============================================================================
@@ -162,6 +164,57 @@ ensure_ci_slice() {
   echo "  ✓ ghrunner.slice CPUWeight=${CI_CPU_WEIGHT} (system.slice 100)"
 }
 
+# The network half of runner ↔ prod: no connection from a job to a prod container or to an address of
+# the host other than loopback (the tailnet one, a bridge's gateway). Matched by user id, since a job
+# is a process in the host's network; its subordinate ids count too, rootlesskit can start one there.
+# - The table is this script's own, in its own unit. Never nftables.service: its stock config flushes
+#   the ruleset, Docker's and UFW's with it.
+# - Priority mangle, before Docker's address translation in the output hook (-100): after it a published
+#   tailnet port already carries the container's address and still leaves by lo.
+# - Loopback is allowed by address, not by interface: every address of the host leaves by lo.
+# - No address or bridge is named, so a recreated network or a late tailscale0 needs no reload.
+# A job that needs one of these addresses gets its own accept line here: that address, one port.
+# The unit has no ExecStop: a restart replaces the table in one transaction, with no open moment.
+ensure_runner_net() {
+  local rules=/etc/gh-runner-net.nft unit=/etc/systemd/system/gh-runner-net.service uid staged unit_body
+  uid="$(id -u "${RUNNER_USER}")"
+  staged="$(mktemp)"
+  cat >"${staged}" <<EOF
+# Written by scripts/setup-gh-runner.sh (vps repo), loaded by gh-runner-net.service.
+table inet gh_runner
+delete table inet gh_runner
+table inet gh_runner {
+  chain output {
+    type filter hook output priority mangle; policy accept;
+    meta skuid { ${uid}, ${SUBID_RANGE} } jump job
+  }
+  chain job {
+    ip daddr 127.0.0.0/8 accept
+    ip6 daddr ::1 accept
+    meta oifkind "bridge" goto refuse
+    fib daddr type local goto refuse
+  }
+  chain refuse {
+    meta l4proto tcp counter reject with tcp reset
+    counter reject with icmpx type admin-prohibited
+  }
+}
+EOF
+  nft -c -f "${staged}" || die "nft refuses the runner network rules (${staged})"
+  install -o root -g root -m 0644 "${staged}" "${rules}"
+  rm -f "${staged}"
+  # Before systemd-user-sessions: the user's systemd instance (rootless Docker) and the runners, which
+  # wait for it, start after the rule. Ordering only: with Requires= a restart here would kill jobs.
+  unit_body="$(printf '[Unit]\nDescription=Refuse GitHub Actions jobs the production containers\nBefore=systemd-user-sessions.service\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/sbin/nft -f %s\n\n[Install]\nWantedBy=multi-user.target' "${rules}")"
+  if [[ "$(cat "${unit}" 2>/dev/null)" != "${unit_body}" ]]; then
+    printf '%s\n' "${unit_body}" >"${unit}"
+    systemctl daemon-reload
+  fi
+  systemctl enable --quiet gh-runner-net.service
+  systemctl restart gh-runner-net.service
+  echo "  ✓ gh-runner-net.service: jobs reach loopback and the internet, not prod"
+}
+
 # Auto-recovery from the listener's multi-hour reconnect back-off (scripts/gh-runner-watchdog.sh).
 # Root runs a root-owned copy, never the deploy user's checkout.
 ensure_watchdog() {
@@ -203,7 +256,7 @@ ensure_user_and_docker() {
   # Docker provider and Watchtower all go blind — 2026-10-14). Install only what is missing,
   # rootless-extras pinned to the docker-ce version already running.
   # libatomic1: the prebuilt Node that tools fetch for themselves (pyright-python, setup-node) links against it.
-  local pkgs=(--no-upgrade uidmap slirp4netns libatomic1)
+  local pkgs=(--no-upgrade uidmap slirp4netns libatomic1 nftables)
   if ! grep -q 'install ok installed' <<<"$(dpkg-query -W -f '${Status}' docker-ce-rootless-extras 2>/dev/null)"; then
     pkgs+=("docker-ce-rootless-extras=$(dpkg-query -W -f '${Version}' docker-ce)")
   fi
@@ -312,6 +365,7 @@ setup() {
     assert_private
   fi
   ensure_user_and_docker
+  ensure_runner_net
   ensure_browser_libs
   ensure_postgres_server
   ensure_watchdog

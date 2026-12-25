@@ -35,7 +35,7 @@ containers on its own network. They run in Docker's `isolated` gateway mode, whi
 | email-gateway sends from VPS apps (fpp-api, fpp-analytics, shutterflow-share) | app → `http://email-gateway:3010` (shared `proxy` / `monitoring-net`), bypasses Traefik |
 | email-gateway mail UI (`/app`, `/api`, `/mcp`) | DNS-only A (`mail.DOMAIN`) → Tailscale IP → Traefik → email-gateway, `MAIL_HOST` gate (public host 404s these paths) |
 | OTel from browsers | Cloudflare → Traefik → clickstack:4318 (public, otel.DOMAIN) |
-| Postgres / Valkey | Internal Docker networks only — zero exposure |
+| Postgres / Valkey | Internal Docker networks, no published port. A process on the host can still reach a bridge address; CI jobs are refused it (`docs/gh-runner.md` → Security model) |
 
 **Key gotchas:**
 

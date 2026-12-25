@@ -21,6 +21,7 @@ One runner shared by all repos would need the repos in a GitHub organization.
 | Job `HOME` | `<install>/home`, one per runner: its own `~/.bun/bin`, shared tool caches (Job HOME below) |
 | `/tmp` | private per runner service (`PrivateTmp=yes`, below) |
 | Docker | one rootless daemon in `gh-runner`'s user systemd (`systemctl --user` + linger) |
+| Network | `gh-runner-net.service`: loopback and the internet, no prod container and no other host address (Security model) |
 | PostgreSQL | 16 server binaries in `/usr/lib/postgresql/16/bin`, no cluster and no server on the host |
 | Code | `scripts/setup-gh-runner.sh`, `scripts/gh-runner-sync.sh`, `scripts/gh-runner-watchdog.sh`, `make gh-runner-{setup,remove,sync}` |
 | Disk hygiene | `cron/docker-prune` (daily 04:35: unused images and job volumes of the rootless daemon; a job keeps a cache volume with `docker volume create --label vps.prune.keep=true <name>` before first use, all such together held to 6 GiB, build cache capped at 3 GB; `scripts/gh-runner-clean.sh` 04:40: runner self-update leftovers, the build caches of a superseded toolchain, `_diag` logs older than 7 days and, with no job running, bun cache entries unchanged for 14 days; at 82 % disk use `scripts/disk-pressure.sh` also removes containers older than 24 h). Per-directory bounds: `docs/disk.md` |
@@ -85,6 +86,14 @@ week) fits in the headroom next to prod.
   setup script removes any `docker` or `sudo` membership on every run.
 - **No Docker API through a socket proxy.** The four socket-proxy networks have no address on the
   host; a proxy answers only the containers on its own network (`docs/networks.md`).
+- **No connection to prod.** A job is a process in the host's network, so `gh-runner-net.service`
+  loads an nftables table of its own (`ensure_runner_net` in `scripts/setup-gh-runner.sh`) that
+  refuses `gh-runner` and its subordinate ids every container on the prod daemon's networks and every
+  address of the host except loopback, the tailnet one included. Loopback and the internet stay open,
+  so a job reaches a prod app the way everyone does, through its public URL. The job's own rootless
+  containers talk to each other as before; toward the host they are held to the same rule. A job that
+  needs one of the refused addresses gets its own accept line in that function: one address, one port.
+  Off in an emergency, until the next boot, setup or unit restart: `sudo nft delete table inet gh_runner`.
 - **No prod secrets.** The deploy user's home is `0750` and not world-traversable (re-asserted by
   the script), so the op-injected `apps/*/.env` files are unreadable; `/etc/vps/*.env` are root
   `0600`. A job holds only what its workflow gives it (e.g. the GitHub OIDC token RollHook
@@ -184,7 +193,7 @@ ssh vps "cd ~/vps && git pull --ff-only && make gh-runner-reapply ENV=prod"
 ```
 
 Setup is idempotent: on a registered runner it re-asserts the user, rootless Docker, `.env`,
-CPU slice, drop-in and service, ignores the token, and only restarts the service when something it reads
+network rule, CPU slice, drop-in and service, ignores the token, and only restarts the service when something it reads
 changed. To re-register (e.g. after the runner was deleted
 in GitHub's UI), run `make gh-runner-remove` first — `config.sh --replace` then takes over the
 name.
@@ -206,6 +215,9 @@ gone:
 
 ```bash
 sudo loginctl disable-linger gh-runner
+sudo systemctl disable --now gh-runner-net.service   # its rule matches a user id the host may reuse
+sudo rm /etc/systemd/system/gh-runner-net.service /etc/gh-runner-net.nft
+sudo nft delete table inet gh_runner
 sudo userdel -r gh-runner      # also drops ~/.local/share/docker (build cache, images)
 sudo sed -i '/^gh-runner:/d' /etc/subuid /etc/subgid
 ```
