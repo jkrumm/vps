@@ -1,9 +1,11 @@
 title: "Telemetry that meets a restarting ClickStack is sent again instead of thrown away"
 kind: bug
 prio: 20
-after: [dotfiles-private:sw-sec-vps-proxy-nets]
+after: [ dotfiles-private:sw-sec-vps-proxy-nets ]
 paths:
   - "compose.monitoring.yml"
+issue: 10959
+outcome: done
 facts:
   why: |-
     While ClickStack restarts, Traefik drops its route and the public telemetry door answers 404. Collectors take a 404 as final: the mini's agent threw away 10,488 items in 14 days (316 "Dropping data", all of them 404), the homelab's too, and on 23 December the backlog of an outage it had kept so well. The server's own agent, which tries again, lost nothing. Those are the minutes in which one wants to see something.
