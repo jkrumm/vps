@@ -1,6 +1,8 @@
 title: "The proxy stops storing 1.6 million unread metric rows and 49,000 self-made spans a day"
 kind: chore
 prio: 10
+issue: 10804
+outcome: done
 facts:
   why: |-
     - The proxy's metric export has no reader left: no dashboard, alert or script uses it (traefik/traefik.yml:74). It is about three quarters of all metric rows, kept 400 days (record of 2026-12-15).
