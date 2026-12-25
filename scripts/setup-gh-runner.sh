@@ -23,8 +23,8 @@
 # against its own ROOTLESS Docker daemon (user namespace, ~gh-runner/.local/share/docker), so a
 # job can neither reach the prod daemon (root-equivalent: every container, every env secret) nor
 # read /home/<deploy-user> (0750, re-asserted below) where the op-injected apps/*/.env live.
-# Its processes run in the host's network, so an nftables table refuses them prod's containers and
-# the host's own addresses except loopback (ensure_runner_net).
+# Its processes run in the host's network, so an nftables table refuses them prod's containers, the
+# host's own addresses except loopback, and ClickStack's unauthed OTLP port there (ensure_runner_net).
 # All of this host's runners share that user and daemon: the repos have one owner, the boundary
 # that matters is runner ↔ prod.
 # =============================================================================
@@ -171,8 +171,9 @@ ensure_ci_slice() {
 #   the ruleset, Docker's and UFW's with it.
 # - Priority mangle, before Docker's address translation in the output hook (-100): after it a published
 #   tailnet port already carries the container's address and still leaves by lo.
-# - Loopback is allowed by address, not by interface: every address of the host leaves by lo. Ports the
-#   host publishes on loopback (ClickStack's OTLP tier) therefore stay open to a job.
+# - Loopback is allowed by address, not by interface: every address of the host leaves by lo. One port
+#   on it is refused first: 4319, where compose.monitoring.yml publishes ClickStack's OTLP tier without
+#   a key for host-agent, so a job cannot write telemetry into prod. Another such port needs its own line.
 # - No address or bridge is named, so a recreated network or a late tailscale0 needs no reload.
 # A job that needs one of these addresses gets its own accept line here: that address, one port.
 # The unit has no ExecStop: a restart replaces the table in one transaction, with no open moment.
@@ -190,6 +191,7 @@ table inet gh_runner {
     meta skuid { ${uid}, ${SUBID_RANGE} } jump job
   }
   chain job {
+    ip daddr 127.0.0.0/8 tcp dport 4319 goto refuse
     ip daddr 127.0.0.0/8 accept
     ip6 daddr ::1 accept
     meta oifkind "bridge" goto refuse
@@ -213,7 +215,7 @@ EOF
   fi
   systemctl enable --quiet gh-runner-net.service
   systemctl restart gh-runner-net.service
-  echo "  ✓ gh-runner-net.service: jobs reach loopback and the internet, not prod's networks"
+  echo "  ✓ gh-runner-net.service: jobs reach loopback (not :4319) and the internet, not prod's networks"
 }
 
 # Auto-recovery from the listener's multi-hour reconnect back-off (scripts/gh-runner-watchdog.sh).

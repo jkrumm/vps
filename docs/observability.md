@@ -35,11 +35,12 @@ MongoDB) at `clickstack`, exposed publicly only via Traefik on `hyperdx.${DOMAIN
 | Tier | Port | Auth | Trust boundary | Used by |
 |-|-|-|-|-|
 | Public | `:4318` (http) / `:4317` (grpc) | `bearertokenauth` | Public ingress via Traefik + ingestion key | Browser SDKs (any frontend), the Mac mini's services (argo-api, iris-server, agent-workflows, opencode) via `otel.<domain>` |
-| Internal | `:4319` (http) | none | docker `monitoring-net` membership | Traefik, imgproxy, fpp-server, fpp-analytics, email-gateway, shutterflow-*, rollhook |
+| Internal | `:4319` (http) | none | docker `monitoring-net` membership, or a host process on loopback (not CI jobs) | Traefik, imgproxy, fpp-server, fpp-analytics, email-gateway, shutterflow-*, rollhook, host-agent |
 
-The `:4319` port has no host binding and no Traefik label — it's reachable only
-from other containers on `monitoring-net`. The trust boundary is the docker
-network.
+The `:4319` port has no Traefik label. Containers reach it on `monitoring-net`; its one
+host binding is `127.0.0.1:4319`, for `host-agent` in the host network namespace
+("Why two containers"). The trust boundary is the docker network plus the host's loopback,
+where `gh-runner-net.service` refuses the port to CI jobs (`docs/gh-runner.md` → Security model).
 
 ## Why the two tiers exist — the bugs that forced it
 
