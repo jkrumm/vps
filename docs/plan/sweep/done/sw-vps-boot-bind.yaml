@@ -1,6 +1,8 @@
 title: "After a reboot the proxy and the telemetry store start even when the private network is late"
 kind: chore
 prio: 20
+issue: 10803
+outcome: done
 facts:
   why: |-
     compose.networking.yml:90 and compose.monitoring.yml:204 publish ports on the private network's address. If Docker starts first, the bind fails and unless-stopped does not retry, so the proxy and with it every site stay down until someone starts them. The second reader calls this plausible, not seen.
