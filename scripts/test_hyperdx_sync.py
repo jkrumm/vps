@@ -18,25 +18,32 @@ def tile(tile_id, name):
 
 class Fake(http.server.BaseHTTPRequestHandler):
     dashboards, alerts, webhooks, puts, posts, deletes = [], [], [], [], [], []
-    refused = set()  # "METHOD name" answered with 400, "GET kind" with 500
+    refused = set()  # "METHOD name" or "GET kind" answered with 400
+    throttled = set()  # "METHOD name" answered with 429 once
 
     def log_message(self, *args):
         pass
 
     def reply(self, body, status=200):
         self.send_response(status)
+        if status == 429:
+            self.send_header("Retry-After", "1")
         self.end_headers()
         self.wfile.write(json.dumps(body).encode())
 
     def do_GET(self):
         kind = self.path.rsplit("/", 1)[-1]
         data = {"dashboards": self.dashboards, "alerts": self.alerts, "webhooks": self.webhooks}
-        self.reply({"data": data.get(kind, [])}, 500 if f"GET {kind}" in self.refused else 200)
+        self.reply({"data": data.get(kind, [])}, 400 if f"GET {kind}" in self.refused else 200)
 
     def write(self, method, seen, answer):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         seen.append(body)
-        self.reply(answer, 400 if f"{method} {body.get('name')}" in self.refused else 200)
+        key = f"{method} {body.get('name')}"
+        if key in self.throttled:
+            self.throttled.remove(key)
+            return self.reply({}, 429)
+        self.reply(answer, 400 if key in self.refused else 200)
 
     def do_POST(self):
         if self.path.endswith("/validate"):
@@ -65,7 +72,7 @@ class Sync(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.base = f"http://127.0.0.1:{server.server_port}"
         Fake.dashboards, Fake.alerts, Fake.webhooks, Fake.puts, Fake.deletes = [], [], [], [], []
-        Fake.posts, Fake.refused = [], set()
+        Fake.posts, Fake.refused, Fake.throttled = [], set(), set()
 
     def alert_files(self, *names):
         folder = os.path.join(self.root, "observability", "alerts")
@@ -108,6 +115,15 @@ class Sync(unittest.TestCase):
         self.assertIn("✗ c: create failed", done.stdout)
         self.assertNotIn("✓ updated a ", done.stdout)
         self.assertNotIn("✓ created c ", done.stdout)
+
+    def test_a_rate_limited_write_is_sent_again(self):
+        self.alert_files("a", "b")
+        Fake.alerts = [{"id": "1", "name": "a"}]
+        Fake.throttled = {"PUT a", "POST b"}
+        done = self.sync("apply", "prod")
+        self.assertEqual([p["name"] for p in Fake.puts], ["a", "a"])
+        self.assertEqual([p["name"] for p in Fake.posts], ["b", "b"])
+        self.assertNotIn("✗", done.stdout)
 
     def test_a_list_that_fails_to_load_sends_nothing(self):
         self.alert_files("a")

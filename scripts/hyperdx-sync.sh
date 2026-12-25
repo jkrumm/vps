@@ -63,6 +63,9 @@ OWNED_ELSEWHERE_TAGS="agw"
 # overwrites them, and `apply` keeps the tile ids HyperDX assigned (a PUT with unknown ids drops the tiles' alerts).
 GENERATED_TAG="generated"
 
+# `apply` sends more requests than the API allows in a minute (100): curl waits the Retry-After of a 429 and sends again.
+RETRY=(--retry 3)
+
 usage() {
   echo "Usage: $0 export <dev|prod>" >&2
   echo "       $0 apply  <dev|prod> [file ...]" >&2
@@ -323,9 +326,9 @@ cmd_apply() {
     echo "no dashboard files to apply"
   else
     local existing source_resp connection_resp
-    existing=$(curl -fsS "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}")
-    source_resp=$(curl -fsS "${BASE}/api/api/v2/sources" -H "Authorization: Bearer ${KEY}")
-    connection_resp=$(curl -fsS "${BASE}/api/api/v2/connections" -H "Authorization: Bearer ${KEY}")
+    existing=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}")
+    source_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/sources" -H "Authorization: Bearer ${KEY}")
+    connection_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/connections" -H "Authorization: Bearer ${KEY}")
 
     for file in "${files[@]}"; do
       echo "--> ${file}"
@@ -405,7 +408,7 @@ for f in d.get('filters', []):
 print(json.dumps(d))" <<<"$body")
 
       local validate_resp valid
-      validate_resp=$(curl -fsS -X POST "${BASE}/api/api/v2/dashboards/validate" \
+      validate_resp=$(curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/dashboards/validate" \
         -H "Authorization: Bearer ${KEY}" \
         -H "Content-Type: application/json" \
         --data-binary "$validate_body")
@@ -442,13 +445,13 @@ if os.environ['HDX_GENERATED_TAG'] in (d.get('tags') or []):
     for t in d['tiles']:
         t['id'] = ids.get(t.get('name'), t['id'])
 print(json.dumps(d))" <<<"$body")
-        curl -fsS -X PUT "${BASE}/api/api/v2/dashboards/${existing_id}" \
+        curl -fsS "${RETRY[@]}" -X PUT "${BASE}/api/api/v2/dashboards/${existing_id}" \
           -H "Authorization: Bearer ${KEY}" \
           -H "Content-Type: application/json" \
           --data-binary "$body" >/dev/null
         echo "  ✓ updated ${name} (${existing_id})"
       else
-        curl -fsS -X POST "${BASE}/api/api/v2/dashboards" \
+        curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/dashboards" \
           -H "Authorization: Bearer ${KEY}" \
           -H "Content-Type: application/json" \
           --data-binary "$body" >/dev/null
@@ -480,10 +483,10 @@ apply_alerts() {
   fi
 
   local dash_resp search_resp webhook_resp alert_resp
-  dash_resp=$(curl -fsS "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}") || return 1
-  search_resp=$(curl -fsS "${BASE}/api/api/v2/saved-searches" -H "Authorization: Bearer ${KEY}") || return 1
-  webhook_resp=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}") || return 1
-  alert_resp=$(curl -fsS "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}") || return 1
+  dash_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}") || return 1
+  search_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/saved-searches" -H "Authorization: Bearer ${KEY}") || return 1
+  webhook_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}") || return 1
+  alert_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}") || return 1
 
   # The caller's `||` turns set -e off in here: every call that can fail is checked by hand.
   local failed=0
@@ -572,7 +575,7 @@ print(match['id'] if match else '')
     }
 
     if [[ -n "$existing_id" ]]; then
-      curl -fsS -X PUT "${BASE}/api/api/v2/alerts/${existing_id}" \
+      curl -fsS "${RETRY[@]}" -X PUT "${BASE}/api/api/v2/alerts/${existing_id}" \
         -H "Authorization: Bearer ${KEY}" \
         -H "Content-Type: application/json" \
         --data-binary "$body" >/dev/null || {
@@ -583,7 +586,7 @@ print(match['id'] if match else '')
       echo "  ✓ updated ${name} (${existing_id})"
     else
       local resp new_id
-      resp=$(curl -fsS -X POST "${BASE}/api/api/v2/alerts" \
+      resp=$(curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/alerts" \
         -H "Authorization: Bearer ${KEY}" \
         -H "Content-Type: application/json" \
         --data-binary "$body") &&
