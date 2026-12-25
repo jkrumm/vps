@@ -9,15 +9,15 @@
   "displayName": "Infra \u2014 Hosts - Filesystem utilisation: mini (%)",
   "interval": "5m",
   "message": null,
-  "name": "Infra mini filesystem >= 93% (15m)",
+  "name": "Infra mini filesystem >= 90% (30m)",
   "note": null,
-  "numConsecutiveWindows": 3,
+  "numConsecutiveWindows": 6,
   "renotifyIntervalMinutes": null,
   "source": "tile",
   "tags": [
     "agent"
   ],
-  "threshold": 0.93,
+  "threshold": 0.9,
   "thresholdType": "above",
   "tile": "Filesystem utilisation: mini (%)"
 }
