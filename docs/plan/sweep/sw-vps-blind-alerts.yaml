@@ -10,11 +10,11 @@ facts:
     - home-hub and usage-tracker send spans without a registry entry; four retired entries are past their retention (observability/services.yaml:99). (second reader: confirmed)
     - The factory answers a read that times out with 503 and a warning; the alert counts error logs (observability/alerts/software-factory-error-logs-20-15m.json), so 74 such reads in 7 days reached nobody (from the factory's sweep).
   what: |-
-    observability/alerts, observability/dashboards/infra-hosts.json, observability/services.yaml, scripts/telemetry-lint.py, scripts/test_telemetry_lint.py, scripts/gh-runner-watchdog.sh, scripts/setup-gh-runner.sh, docs/observability.md, docs/gh-runner.md.
+    observability/alerts, observability/dashboards/infra-hosts.json, observability/dashboards/apps-errors.json, observability/services.yaml, scripts/telemetry-lint.py, scripts/test_telemetry_lint.py, scripts/gh-runner-watchdog.sh, scripts/setup-gh-runner.sh, docs/observability.md, docs/gh-runner.md.
   change: |-
     - A 10-minute silence tile and alert on container.cpu.utilization for this host, beside the existing one.
     - telemetry-lint reports each alert that carries executionErrors.
-    - The watchdog also reports an enabled runner unit that is failed or inactive: a push to the ntfy topic `alerts` like scripts/disk-watch.sh (DOMAIN and NTFY_TOKEN from /etc/vps/disk-watch.env as the unit's EnvironmentFile, token off the command line, at most every 6 h per unit, state written after a delivered push), then a non-zero exit. A failed unit on this host reaches nobody by itself. Check before the early exit on an empty active list. Its restart rules stay.
+    - The watchdog also reports an enabled runner unit that is failed or inactive: a push to the ntfy topic `alerts` like scripts/disk-watch.sh (DOMAIN and NTFY_TOKEN from EnvironmentFile=-/etc/vps/disk-watch.env, read only when a push is due: the setup calls `busy` without them; token off the command line, at most every 6 h per unit, state written after a delivered push). Unlike disk-watch this runs as root: its state lives in a root-only StateDirectory, never in /var/tmp, where a CI job can write. Check before the early exit on an empty active list; the restart loop still runs for the other units, and only the end of the run exits non-zero. Its restart rules stay.
     - Register the two services; delete the four retired entries without metrics, keep the five that emitted metrics.
     - An alert on server error spans of software-factory, 5 in an hour, shaped like imgproxy-5xx-3-15m.json.
     - The note that fpp-site sends nothing yet is outdated (observability/services.yaml:65): correct it and seed a budget.
@@ -23,7 +23,7 @@ facts:
   acceptance: |-
     - Fixture tests, run by `make check`, for the lint finding and for a runner unit in state failed (one push).
     - `make gh-runner-reapply` ran on the server: make deploy does not install the watchdog.
-    - The new alert is live and its door route exists; if this seat cannot set the route, a follow-up Issue names it.
+    - All five new alerts (probe silence, software-factory server spans, three of home-hub) are live after `make hyperdx-apply ENV=prod` and each has its door route; a route this seat cannot set is named in a follow-up Issue.
     - `make check` passes; the lint runs once against production without a new false finding.
   decided: |-
     - The error-log alert keeps its threshold as a storm guard: the sweep's.
