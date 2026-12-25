@@ -34,6 +34,23 @@ http:
         sourceCriterion:
           requestHeaderName: Cf-Connecting-Ip
 
+    # One bucket over all callers of the contact route, listed after the per-client one: an IPv6 client
+    # owns a /64 and takes a new address for every few posts. Keyed on a header Traefik sets itself,
+    # not requestHost: that keys on the raw Host, so another case or a port opens a fresh bucket.
+    contact-rate-limit-key:
+      headers:
+        customRequestHeaders:
+          X-Contact-Bucket: all
+    # A full bucket returns after 1 + period/average = 1201 s idle, so a script that paces itself gets
+    # burst posts per 20 min: 30 an hour. average 30 would read the same and admit 300 an hour.
+    contact-rate-limit-total:
+      rateLimit:
+        average: 3
+        period: 1h
+        burst: 10
+        sourceCriterion:
+          requestHeaderName: X-Contact-Bucket
+
     # The entrypoint's set: only what no router may differ on.
     security-headers-base:
       headers:

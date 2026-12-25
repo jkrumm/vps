@@ -76,14 +76,14 @@ services:
       - "traefik.http.services.email-gateway.loadbalancer.server.port=3010"
       - "traefik.http.routers.email-gateway.middlewares=rate-limit@file,security-headers@file"
       - "traefik.http.routers.email-gateway.service=email-gateway"
-      # The contact route under its own limit; it outranks the router above, which still takes the
+      # The contact route under its own limits, per client and then over all callers; it outranks the router above, which still takes the
       # CORS preflight (it costs nothing and would halve the burst).
       - "traefik.http.routers.email-gateway-contact.rule=Host(`email-gateway.${DOMAIN}`) && Path(`/jkrumm-contact`) && !Method(`OPTIONS`)"
       - "traefik.http.routers.email-gateway-contact.priority=1000"
       - "traefik.http.routers.email-gateway-contact.entrypoints=websecure"
       - "traefik.http.routers.email-gateway-contact.tls.certresolver=letsencrypt"
       - "traefik.http.routers.email-gateway-contact.service=email-gateway"
-      - "traefik.http.routers.email-gateway-contact.middlewares=contact-rate-limit@file,security-headers@file"
+      - "traefik.http.routers.email-gateway-contact.middlewares=contact-rate-limit@file,contact-rate-limit-key@file,contact-rate-limit-total@file,security-headers@file"
       # Mail surface on the tailnet-only host (DNS-only A record, docs/networks.md).
       - "traefik.http.routers.email-gateway-mail.rule=Host(`mail.${DOMAIN}`)"
       - "traefik.http.routers.email-gateway-mail.entrypoints=websecure"

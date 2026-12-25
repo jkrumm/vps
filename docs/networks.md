@@ -31,7 +31,7 @@ containers on its own network. They run in Docker's `isolated` gateway mode, whi
 | Traefik dashboard | DNS-only A → Tailscale IP → Traefik (CGNAT unreachable from internet) |
 | OTel data from apps | app → clickstack:4319, unauthed (via monitoring-net) |
 | HyperDX UI | DNS-only A → Tailscale IP → Traefik → clickstack:8080 (CGNAT unreachable from internet) |
-| email-gateway public paths (`email-gateway.DOMAIN`) | Cloudflare → cloudflared → Traefik → email-gateway; only the paths in its router rule, every other path is Traefik's 404. `/jkrumm-contact` has its own router and per-client limit (`contact-rate-limit`) |
+| email-gateway public paths (`email-gateway.DOMAIN`) | Cloudflare → cloudflared → Traefik → email-gateway; only the paths in its router rule, every other path is Traefik's 404. `/jkrumm-contact` has its own router, a per-client limit (`contact-rate-limit`) and one over all callers (`contact-rate-limit-total`) |
 | email-gateway sends from VPS apps (fpp-api, fpp-analytics, shutterflow-share) | app → `http://email-gateway:3010` (shared `proxy` / `monitoring-net`), bypasses Traefik |
 | email-gateway mail UI (`/app`, `/api`, `/mcp`) | DNS-only A (`mail.DOMAIN`) → Tailscale IP → Traefik → email-gateway, `MAIL_HOST` gate (public host 404s these paths) |
 | OTel from browsers | Cloudflare → Traefik → clickstack:4318 (public, otel.DOMAIN) |
