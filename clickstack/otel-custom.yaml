@@ -29,7 +29,8 @@
 #      to it (a container-ID-looking value moves to container.id). On the authed
 #      tier a container-ID-looking host.name moves to container.id and host.name
 #      is dropped; the collector's own metrics (otelcol-hyperdx, clickhouse)
-#      are on this VPS and get host.name=vps.
+#      are on this VPS and get host.name=vps. A browser SDK (telemetry.sdk.language webjs) leaves
+#      host.name unset; the host agent that relays its spans stamps its own name, so it is dropped.
 #
 # How the merge treats pipelines (verified on the live collector, 0.155):
 #   - The base config declares `processors:` lists for traces, metrics,
@@ -92,12 +93,21 @@ processors:
         statements:
           - set(resource.attributes["container.id"], resource.attributes["host.name"]) where resource.attributes["container.id"] == nil and IsMatch(resource.attributes["host.name"], "^[0-9a-f]{12,64}$")
           - delete_key(resource.attributes, "host.name") where IsMatch(resource.attributes["host.name"], "^[0-9a-f]{12,64}$")
+          - delete_key(resource.attributes, "host.name") where resource.attributes["telemetry.sdk.language"] == "webjs"
           - set(resource.attributes["host.name"], "${env:TELEMETRY_HOST_NAME:-vps}") where resource.attributes["service.name"] == "otelcol-hyperdx" or resource.attributes["service.name"] == "clickhouse"
           - set(resource.attributes["service.namespace"], "vps") where resource.attributes["service.namespace"] == nil and (resource.attributes["service.name"] == "otelcol-hyperdx" or resource.attributes["service.name"] == "clickhouse")
           - set(resource.attributes["deployment.environment.name"], "${env:TELEMETRY_ENVIRONMENT:-prod}") where resource.attributes["deployment.environment.name"] == nil and (resource.attributes["service.name"] == "otelcol-hyperdx" or resource.attributes["service.name"] == "clickhouse")
           - set(resource.attributes["service.version"], "${env:TELEMETRY_VERSION:-unknown}") where resource.attributes["service.version"] == nil and resource.attributes["service.name"] == "clickhouse"
     metric_statements: *authed_statements
     log_statements: *authed_statements
+
+  # Traefik's Docker provider polls the socket proxy, and each poll is traced as a parentless
+  # client span (345,331 of 691,313 client spans, 2026-12-17 to 12-24). Drop them unless they failed.
+  filter/polling:
+    error_mode: ignore
+    traces:
+      span:
+        - 'resource.attributes["service.name"] == "traefik" and attributes["server.address"] == "socket-proxy" and status.code != STATUS_CODE_ERROR'
 
   # Internal tier only: no client address is stored. imgproxy writes it into every
   # request log body (client_ip="..."); the span attributes are removed so a later
@@ -131,7 +141,7 @@ service:
     # fan into the same clickhouse exporter / routing connector.
     traces/internal:
       receivers: [otlp/internal]
-      processors: [memory_limiter, transform/env, transform/internal, transform/scrub, batch]
+      processors: [memory_limiter, transform/env, transform/internal, filter/polling, transform/scrub, batch]
       exporters: [clickhouse]
     logs/in-internal:
       receivers: [otlp/internal]

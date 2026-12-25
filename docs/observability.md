@@ -302,7 +302,7 @@ docker exec clickstack cat /etc/otel/supervisor-data/effective.yaml | grep -A 6 
 
 ## Gateway normalisation
 
-`clickstack/otel-custom.yaml` runs four `transform` processors (three are OTTL on the resource,
+`clickstack/otel-custom.yaml` runs four `transform` processors and a `filter` (`filter/polling`) (three are OTTL on the resource,
 so one statement list serves traces, metrics and logs; `transform/scrub` edits spans and log bodies). `transform` is beta upstream for all three
 signals; the schema processor is alpha and not used. The bundled collector (0.155) ships
 `transform`, `resource`, `attributes` and `filter`; check with
@@ -312,8 +312,9 @@ signals; the schema processor is alpha and not used. The bundled collector (0.15
 |-|-|-|
 | `transform/env` | every pipeline | `production`→`prod`, any other value besides `prod`/`dev`→`dev` on `deployment.environment` and `deployment.environment.name`; copies the old key into `.name` when `.name` is missing |
 | `transform/internal` | `:4319` pipelines (`*/internal`) | container-ID-looking `host.name` (12–64 hex) → `container.id`; `host.name` = `${TELEMETRY_HOST_NAME:-vps}` (everything on the docker bridge runs on this VPS; the dev stack sets `mini`) |
-| `transform/authed` | the base `traces`, `metrics`, `logs/in` pipelines | container-ID-looking `host.name` → `container.id`, `host.name` dropped; for `otelcol-hyperdx` and `clickhouse` (nothing else sets their resource) `host.name`, `service.namespace=vps`, `deployment.environment.name` are stamped, and `clickhouse` also gets `service.version=${TELEMETRY_VERSION}` (the ClickStack tag, set beside the image in `compose.monitoring.yml`) |
+| `transform/authed` | the base `traces`, `metrics`, `logs/in` pipelines | container-ID-looking `host.name` → `container.id`, `host.name` dropped; for `otelcol-hyperdx` and `clickhouse` (nothing else sets their resource) `host.name`, `service.namespace=vps`, `deployment.environment.name` are stamped, and `clickhouse` also gets `service.version=${TELEMETRY_VERSION}` (the ClickStack tag, set beside the image in `compose.monitoring.yml`) | A `webjs` (browser SDK) resource loses `host.name`: the host agent that relays it stamps its own name.
 | `transform/scrub` | `traces/internal`, `logs/in-internal` | deletes the span attributes `http.client_ip` and `net.sock.peer.addr`; a log body's `client_ip="..."` → `client_ip="redacted"` (not a hash: an IPv4 hash is reversible by enumeration). Only those names, and only a string body: a map body passes through. `error_mode: propagate`: a failing statement drops the batch instead of storing it unredacted |
+| `filter/polling` | `traces/internal` | drops Traefik's own Docker-provider polls of `socket-proxy` (client spans with no parent, `server.address` socket-proxy) unless the status is Error; the bundled collector (v0.165.0) ships `filter` |
 
 `logs/in` runs before the routing connector, so session replay (`hyperdx_sessions`) is
 normalised too. `session.id` handling of the base pipelines (`transform/session_id`) is kept in
@@ -334,18 +335,11 @@ tracing:
     http:
       endpoint: http://clickstack:4319    # unauthed internal port
   serviceName: traefik
-
-metrics:
-  otlp:
-    addEntryPointsLabels: false         # router and entrypoint families: nothing reads them
-    addServicesLabels: true             # traefik_service_*: a per-backend count that needs no traces
-    http:
-      endpoint: http://clickstack:4319
 ```
 
 Traefik must be on `monitoring-net` (already wired). One trace per inbound
-request hitting any router: no `sampleRate` (default 1.0), because the sampler is parent-based and backends that honour it would drop the same requests. A router that must not be traced opts out with the label `traefik.http.routers.<name>.observability.tracing=false`: the OTLP ingest router does (`compose.monitoring.yml`, most of the edge's requests), as do shutterflow's `shutterflow-links` and `shutterflow-custom` routers (`apps/shutterflow/compose.yml`). Per-service request metrics (`traefik_service_*`)
-land in `default.otel_metrics_*` tables for HyperDX.
+request hitting any router: no `sampleRate` (default 1.0), because the sampler is parent-based and backends that honour it would drop the same requests. A router that must not be traced opts out with the label `traefik.http.routers.<name>.observability.tracing=false`: the OTLP ingest router does (`compose.monitoring.yml`, most of the edge's requests), as do shutterflow's `shutterflow-links` and `shutterflow-custom` routers (`apps/shutterflow/compose.yml`).
+Traefik exports no metrics: nothing read them, so its per-backend request counts (`traefik_service_*`) are not stored. A router with tracing off therefore has no stored request count at all. Its Docker-provider polls of `socket-proxy` are traced as parentless client spans; `filter/polling` (below) drops them unless they failed.
 
 ### Backend services (email-gateway as canonical example)
 
@@ -879,7 +873,7 @@ Four tiers; ClickStack's default is 30 days for everything.
 |-|-|-|
 | `otel_logs`, `otel_traces` (and their `*_rollup_*` tables) | 30 days | debugging window |
 | `hyperdx_sessions` | 14 days | session replay is the largest table (2.6 of 6.1 GiB on 2026-11-17) and is only useful while a bug is fresh |
-| `otel_metrics_gauge/sum/histogram/summary/exponential_histogram` | 400 days | host and line-quality history must outlive 30 days; all metrics tables together stay under 2 GiB per 30 days (measured 2026-11-17; traefik is ~75 % of the rows) |
+| `otel_metrics_gauge/sum/histogram/summary/exponential_histogram` | 400 days | host and line-quality history must outlive 30 days; all metrics tables together stay under 2 GiB per 30 days (measured 2026-11-17, when traefik was ~75 % of the rows; traefik has exported no metrics since the 2026-12-25 edge deploy) |
 
 Two places have to agree. `compose.monitoring.yml` sets `HYPERDX_OTEL_EXPORTER_{LOGS,TRACES,SESSIONS,METRICS}_TTL`
 (`30d`, `30d`, `14d`, `400d`), which ClickStack's schema migration applies **when it creates a
