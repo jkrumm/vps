@@ -83,7 +83,7 @@ api_call() {
     *) break ;;
     esac
     (( ++tries > 8 )) && break
-    echo "  ${code:-no answer} from the API: waiting ${API_WAIT} s" >&2
+    echo "  API call throttled or failed: waiting ${API_WAIT} s" >&2
     sleep "$API_WAIT"
   done
   if [[ "$code" != 2* ]]; then
