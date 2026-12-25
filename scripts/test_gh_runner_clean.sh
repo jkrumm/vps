@@ -55,7 +55,8 @@ chmod +x "$tmp/fake/Runner.Worker"
 sleep 1
 DOCKER="$tmp/docker" RUNNERS_DIR="$tmp/runners" TMP_DIR="$tmp/scratch" SKIP_APT_CLEAN=1 bash "$here/gh-runner-clean.sh" >/dev/null
 for p in "${old_entries[@]}" "$bun/.tmp/stale"; do [[ -e "$p" ]] || fail "removed while a job runs: $p"; done
-pkill -P "$worker" || true; kill "$worker"; wait "$worker" 2>/dev/null || true
+# The stand-in exits by itself once its sleep is gone, so it may be gone before the kill.
+pkill -P "$worker" || true; kill "$worker" 2>/dev/null || true; wait "$worker" 2>/dev/null || true
 rm "$tmp/removed"
 
 # A pattern nothing matches: CI runs this test inside a real job.
