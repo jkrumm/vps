@@ -12,7 +12,8 @@
 #    `restore_drill_<ts>_<n>` with pg_restore --exit-on-error.
 # 4. Compares the restored table set, exact row counts and relation-kind counts
 #    to counts.tsv, which the backup took from the SOURCE inside the very
-#    snapshot the dump read — so the comparison is plain equality.
+#    snapshot the dump read — so the comparison is plain equality. A standalone
+#    run also opens one factory file of the copy by its name in the restored data.
 # 5. Drops the scratch databases it created and exits non-zero on any mismatch
 #    or error.
 #
@@ -123,6 +124,30 @@ for dump in "${STAGE}"/*.dump; do
 done
 
 [[ ${N} -gt 0 ]] || fail "backup ${NAME} contains no database dumps"
+
+# A restored row is only worth its file: open the newest revision's blob in the copy
+# (backup-factory-files.sh) by the name the restored database holds. Skipped in the
+# backup's own verify step, which runs before the files are copied.
+if [[ -z "${LOCAL}" ]]; then
+  blob_row=""
+  for i in "${!SCRATCH[@]}"; do
+    [[ -f "${STAGE}/shared.dump" ]] || break
+    blob_row=$(pg_exec psql -d "${SCRATCH[$i]}" -At -c \
+      "SELECT blob || ' ' || sha256 FROM factory.artifact_revisions ORDER BY created_at DESC LIMIT 1" 2>/dev/null) && break
+  done
+  # The name goes into a remote command line: only the factory's own shape of it may.
+  if [[ ! "${blob_row}" =~ ^[0-9a-f]{2}/[0-9a-f]{64}\ [0-9a-f]{64}$ ]]; then
+    fail "no usable factory.artifact_revisions row in the restored databases (got '${blob_row}')"
+  else
+    blob=${blob_row%% *}
+    got=$("${SSH[@]}" "${DEST_HOST}" "cat '${DEST_PATH}/factory-files/blobs/${blob}'" | shasum -a 256 | cut -d' ' -f1) || got="unreadable"
+    if [[ "${got}" == "${blob_row##* }" ]]; then
+      log "  ✓ factory file ${blob} opens from the copy"
+    else
+      fail "factory file ${blob}: missing from the copy or not the content the database names"
+    fi
+  fi
+fi
 
 if [[ ${FAILED} -ne 0 ]]; then
   echo "DRILL FAIL: backup ${NAME}" >&2

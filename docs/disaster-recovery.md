@@ -114,6 +114,23 @@ If a table shows the wrong owner (a restore taken with the old
 `ALTER TABLE <app>.<t> OWNER TO <app>`, then `make pg-apply` (from the mini).
 Schemas stay superuser-owned; do not transfer them to the app role.
 
+## The mini: its Postgres and the factory's files
+
+Not production: the dev host's backups on the HomeLab (`PG_DEV_BACKUP_DEST`, default
+`homelab:/mnt/hdd/backups/vps-mini-postgres`), described in `docs/mini-postgres.md` → Backup. Check
+them first with `make dev-pg-restore-drill`. After a lost disk, with the factory's server not running:
+
+1. Restore the roles and databases from the newest `<UTC timestamp>/` (`globals.sql`, `<db>.dump`
+   with `pg_restore`).
+2. Copy the factory's files back. The database holds only their names, so without this step every
+   Spec, Report, Concept and Decision opens empty:
+
+```bash
+rsync -rt homelab:/mnt/hdd/backups/vps-mini-postgres/factory-files/ ~/.software-factory/data/
+```
+
+3. Start the factory and open one Report.
+
 ## Postgres major-version upgrade
 
 Same restore mechanism: `make backup`, bump the image tag in

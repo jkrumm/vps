@@ -75,11 +75,19 @@ database mid-migration produced an archive with a valid checksum and a broken `C
 (`pg_dump`'s `pg_get_*def` calls ignore the dump snapshot, so concurrent DDL can corrupt a
 definition); only the restore showed it. A failed verify fails the job, which `jobs-grade` reports.
 
+The last step of a run, after upload, drill and retention, copies the software factory's files
+(`scripts/backup-factory-files.sh`): `blobs/` and `marks/` of its data directory
+(`PG_DEV_BACKUP_FILES_SRC`, default `~/.software-factory/data`) into `factory-files/` beside the dated
+directories (mode 700, new and changed files only, never pruned). It reads the names in
+`factory.artifact_revisions` first and fails the run, naming the count, if one is not in the copy. The
+standalone drill opens one of those files; the backup's own verify step skips that, as it runs before
+the copy. Restoring: `docs/disaster-recovery.md`.
+
 No credential is involved: Homebrew's `pg_dump` runs over the server's unix socket as the OS user and
 the upload is keyless Tailscale SSH, tried up to five times (2 min apart) from the staged copy, so a HomeLab that drops off the tailnet for a few minutes costs a transfer, not the night's dump.
 Scratch databases of a drill running at the same moment (`restore_drill_<ts>_<n>`) are never dumped. A database a test suite drops after the run listed it (`finances_test_<hex>`) is skipped with a log line, not a failure: its snapshot holder finds no database to connect to.
 
-On a fully green run (upload, drill and retention) the script ends with an Uptime Kuma push (`up`, backup
+On a fully green run (upload, drill, retention and factory files) the script ends with an Uptime Kuma push (`up`, backup
 name + database count) via `dotfiles/scripts/lib/kuma-push.sh`. The push URL is read from the chmod-600
 file `~/.config/uptime-kuma/pg-backup-push-url`, deliberately not from the secrets cache (same rule as
 the devhost and drift heartbeats). Without the file the script logs one line and skips the push; a

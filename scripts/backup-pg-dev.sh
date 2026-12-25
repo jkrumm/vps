@@ -18,6 +18,8 @@
 #                      dump exactly and the restore drill compares equality, no
 #                      matter what writes concurrently.
 #   SHA256SUMS         verified on the HomeLab after upload
+# Beside these directories lies factory-files/, the software factory's blobs and
+# marks, grown by the last step (backup-factory-files.sh) and never pruned.
 # Uploaded to <name>.incomplete and renamed only after the checksum passes, so
 # "newest backup" can never be a half-written one.
 #
@@ -26,7 +28,7 @@
 # successful run. No client credential: the dump goes over the server's unix socket
 # (Homebrew's pg_dump) and the upload is keyless Tailscale SSH.
 #
-# On a fully green run it pushes an Uptime Kuma heartbeat (URL from the chmod-600 file
+# On a fully green run (factory files included) it pushes an Uptime Kuma heartbeat (URL from the chmod-600 file
 # ~/.config/uptime-kuma/pg-backup-push-url; absent = logged and skipped, never a failure).
 #
 # Env (all optional):
@@ -189,6 +191,10 @@ fi
   && ls -1d [0-9]*T*Z 2>/dev/null | grep -E '^[0-9]{8}T[0-9]{6}Z\$' | sort | head -n -${KEEP} | xargs -r rm -rf -- \
   && find . -maxdepth 1 -name '*.incomplete' -mmin +1440 -exec rm -rf -- {} +"
 log "retention: newest ${KEEP} kept"
+
+# The factory's files, whose names the database holds. Last, so that a failure here
+# stops none of the above; set -e still keeps the heartbeat from being pushed.
+PG_DEV_BACKUP_DEST="${DEST}" "${HERE}/backup-factory-files.sh"
 log "Backup ${NAME} complete."
 
 # Success heartbeat — only reached when the whole run is green (set -e: a failed upload, drill or

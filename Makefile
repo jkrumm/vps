@@ -813,6 +813,7 @@ _check-disk:
 	@bash scripts/test_disk_pressure.sh
 	@bash scripts/test_gh_runner_clean.sh
 	@bash scripts/test_clickstack_snapshot.sh
+	@bash scripts/test_backup_factory_files.sh
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
 	@python3 -I scripts/disk_budget.py --table
 
