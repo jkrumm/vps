@@ -12,11 +12,11 @@ facts:
   change: |-
     - `|| return 1` on the four list calls; a failed PUT or POST prints a cross, marks the run failed and goes on with the next file.
     - The key goes to curl on stdin (-H @-), and errors are built from the exit code and stderr, never from the exception's text.
-    - The mongo script and the invite address go in on stdin.
+    - The mongo script goes in on stdin (docker exec -i). Read that way the mongo shell adds a `bye` line: drop it before the null test and the JSON read, or a new user is never invited. The invite address goes to curl as a --config from a process substitution (stdin holds the body).
   acceptance: |-
-    - Fake-server tests: 400 on PUT and on POST exit non-zero; a failed alert list sends no POST.
+    - Fake-server tests, `apply` without file arguments: a 400 on an alert's PUT and on its POST exits non-zero and the next file is still sent; a failed alert list sends no POST.
     - A failing fake curl: the key is not in the output.
-    - `make check` passes; one hyperdx-apply against production reports no change.
+    - `make check` passes; one `make hyperdx-apply ENV=prod` exits 0 and prints only updated lines, none created; after the deploy `make hyperdx-agent-setup` on the server prints user ok and accessKey ok.
   decided: |-
     - An alert that fails does not stop the others: the sweep's.
   not: |-

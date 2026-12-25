@@ -12,15 +12,15 @@ facts:
   what: |-
     scripts/lint-compose.py, scripts/test_lint_compose.py, scripts/test_gen_standard_observability.py, scripts/disk_budget.py, Makefile, .env.tpl, .env.dev.tpl, apps/fpp/.env.tpl, apps/email-gateway/.env.tpl, apps/email-gateway/compose.yml, .github/workflows/ci.yml, cron/docker-prune, README.md, docs/make-targets.md, docs/disk.md, docs/mini-postgres.md, docs/gh-runner.md, docs/file-map.md, docs/postgres-schema-model.md.
   change: |-
-    - One test: no unescaped % in a cron command line, no op reference in a comment of an injected template. lint-compose loads every file in traefik/dynamic.
-    - Delete the subset test and the second table run; fix the docstring.
+    - One test: no unescaped % in a cron command line, no op reference in a comment of a template that op inject reads (apps/*/.env.tpl, apps/shutterflow/key-broker.env.tpl, cron/*.env.tpl; the root templates keep theirs). lint-compose loads every file in traefik/dynamic.
+    - Delete test_committed_files_match_the_shipped_registry (gen-standard-check does the same) and the `disk_budget.py --table` line of _check-disk (test_disk_budget.py checks the sum); fix the docstring.
     - Delete the unread variables, the README rows, and the targets db-shared, dev-pg-container-remove and prune-cron-install; docs point at make cron-install.
-    - Correct the sentence on the schema sync that no longer runs.
-    - The two DSN lines go from apps/fpp/.env.tpl:20 too; the mail gateway loses a shared model key it never reads (apps/email-gateway/.env.tpl:32, compose.yml:49).
+    - docs/postgres-schema-model.md:80 says argo's `bun db:sync` calls pg-sync-schema; it no longer does (argo's Makefile copies from the mini). Correct that sentence.
+    - The two DSN lines go from apps/fpp/.env.tpl:20 too; the mail gateway loses the shared OpenRouter key, unread while DECISION_PROVIDER is ue; the template comment then says the openrouter route needs both lines back (apps/email-gateway/.env.tpl:32, compose.yml:49).
     - CI pins its two actions by commit and PyYAML by version, as the sibling repos do. bash -n and shellcheck also read agent/*.sh.
   acceptance: |-
     - The new test fails on the two old commits' content and passes today. CI time stays near its 21 s median.
-    - `make check` passes; each deleted name has no hit left in the repo.
+    - `make check` passes; each deleted target and DSN name has no hit left outside docs/plan. HYPERDX_API_KEY goes only from .env.tpl, the .env.dev.tpl comment and its README row: launchd/gh-actions-telemetry.env.tpl, scripts/gh-actions-telemetry.py and docs/observability.md keep it (the CI poller sends with it).
   decided: |-
     - The 1Password items stay, and so do the v1 poker service's other settings until its cutover; the two DSN variables go now, nothing reads them: the sweep's.
   not: |-
