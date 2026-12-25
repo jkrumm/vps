@@ -30,9 +30,7 @@ EMAIL_GATEWAY_LLM_BASE_URL=op://common/anthropic/OPENAI_BASE_URL
 EMAIL_GATEWAY_LLM_API_KEY=op://common/anthropic/API_KEY
 
 # Decision lane (Jev shadow verdicts). Default route is IU's unified endpoint
-# (pplx-decider-v1-27b on the systemone API, reuses the LLM creds above, see DECISION_PROVIDER in compose.yml);
-# this OpenRouter key is the alternative route (DECISION_PROVIDER=openrouter).
-EMAIL_GATEWAY_OPENROUTER_API_KEY=op://common/openrouter/API_KEY
+# (pplx-decider-v1-27b on the systemone API, reuses the LLM creds above).
 
 # /admin UI — basic auth password (user "admin"); /admin 404s when unset.
 EMAIL_GATEWAY_ADMIN_PASSWORD=op://vps/email-gateway/ADMIN_PASSWORD
