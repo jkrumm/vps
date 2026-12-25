@@ -1,7 +1,9 @@
 title: "Two silent backups report their result, and every store has a restore that was tried"
 kind: chore
 prio: 20
-after: [homelab:sw-homelab-monitors, dotfiles-private:sw-sec-vps-argv]
+after: [ homelab:sw-homelab-monitors, dotfiles-private:sw-sec-vps-argv ]
+issue: 11197
+outcome: done
 facts:
   why: |-
     - The mail-gateway backup pushes only when a variable is set that no template sets (scripts/backup-email-gateway.sh:32); the drawing copy pushes nothing (scripts/backup-draw-objects.sh:36). Copies expire after 14 days, so two quiet weeks leave none.
