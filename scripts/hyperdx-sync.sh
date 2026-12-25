@@ -119,7 +119,7 @@ cmd_export() {
   source_resp=$(curl -fsS "${BASE}/api/api/v2/sources" -H "Authorization: Bearer ${KEY}")
   connection_resp=$(curl -fsS "${BASE}/api/api/v2/connections" -H "Authorization: Bearer ${KEY}")
 
-  HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_RESP="$dash_resp" HDX_SOURCE="$source_resp" HDX_CONNECTION="$connection_resp" HDX_DIR="$DASH_DIR" python3 <<'PY'
+  HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_RESP_FILE=<(printf '%s' "$dash_resp") HDX_SOURCE_FILE=<(printf '%s' "$source_resp") HDX_CONNECTION_FILE=<(printf '%s' "$connection_resp") HDX_DIR="$DASH_DIR" python3 <<'PY'
 import json
 import os
 import re
@@ -193,10 +193,10 @@ def resolve_connection_refs(obj, connection_name_by_id, dash_name):
     return obj
 
 
-resp = json.loads(os.environ["HDX_RESP"])
-sources = json.loads(os.environ["HDX_SOURCE"]).get("data", [])
+resp = json.load(open(os.environ["HDX_RESP_FILE"]))
+sources = json.load(open(os.environ["HDX_SOURCE_FILE"])).get("data", [])
 source_name_by_id = {s["id"]: s.get("name") for s in sources}
-connections = json.loads(os.environ["HDX_CONNECTION"]).get("data", [])
+connections = json.load(open(os.environ["HDX_CONNECTION_FILE"])).get("data", [])
 connection_name_by_id = {c["id"]: c.get("name") for c in connections}
 out_dir = os.environ["HDX_DIR"]
 dashboards = resp.get("data", [])
@@ -223,8 +223,8 @@ PY
   webhook_resp=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}")
   alert_resp=$(curl -fsS "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}")
 
-  HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_DASH="$dash_resp" HDX_SEARCH="$search_resp" HDX_WEBHOOK="$webhook_resp" \
-    HDX_ALERT="$alert_resp" HDX_DIR="$ALERT_DIR" python3 <<'PY'
+  HDX_GENERATED_TAG="$GENERATED_TAG" HDX_OWNED_TAGS="$OWNED_ELSEWHERE_TAGS" HDX_DASH_FILE=<(printf '%s' "$dash_resp") HDX_SEARCH_FILE=<(printf '%s' "$search_resp") HDX_WEBHOOK_FILE=<(printf '%s' "$webhook_resp") \
+    HDX_ALERT_FILE=<(printf '%s' "$alert_resp") HDX_DIR="$ALERT_DIR" python3 <<'PY'
 import json
 import os
 import re
@@ -241,10 +241,10 @@ def slugify(name):
     return s or "alert"
 
 
-dashboards = json.loads(os.environ["HDX_DASH"]).get("data", [])
-searches = json.loads(os.environ["HDX_SEARCH"]).get("data", [])
-webhooks = json.loads(os.environ["HDX_WEBHOOK"]).get("data", [])
-alerts = json.loads(os.environ["HDX_ALERT"]).get("data", [])
+dashboards = json.load(open(os.environ["HDX_DASH_FILE"])).get("data", [])
+searches = json.load(open(os.environ["HDX_SEARCH_FILE"])).get("data", [])
+webhooks = json.load(open(os.environ["HDX_WEBHOOK_FILE"])).get("data", [])
+alerts = json.load(open(os.environ["HDX_ALERT_FILE"])).get("data", [])
 out_dir = os.environ["HDX_DIR"]
 
 dash_by_id = {d["id"]: d for d in dashboards}
@@ -308,6 +308,8 @@ print(f"exported {count} alert(s) to {out_dir}")
 PY
 }
 
+# API responses reach python as files (`<(printf ...)`), never as env values: Linux refuses a single one
+# above 128 KiB, and the dashboard list outgrew that.
 cmd_apply() {
   local env="$1"
   shift
@@ -334,14 +336,14 @@ cmd_apply() {
       echo "--> ${file}"
 
       local body
-      if ! body=$(HDX_SOURCE="$source_resp" HDX_CONNECTION="$connection_resp" HDX_FILE="$file" python3 <<'PY'
+      if ! body=$(HDX_SOURCE_FILE=<(printf '%s' "$source_resp") HDX_CONNECTION_FILE=<(printf '%s' "$connection_resp") HDX_FILE="$file" python3 <<'PY'
 import json
 import os
 import sys
 
-sources = json.loads(os.environ["HDX_SOURCE"]).get("data", [])
+sources = json.load(open(os.environ["HDX_SOURCE_FILE"])).get("data", [])
 source_id_by_name = {s.get("name"): s["id"] for s in sources}
-connections = json.loads(os.environ["HDX_CONNECTION"]).get("data", [])
+connections = json.load(open(os.environ["HDX_CONNECTION_FILE"])).get("data", [])
 connection_id_by_name = {c.get("name"): c["id"] for c in connections}
 
 with open(os.environ["HDX_FILE"]) as f:
@@ -436,11 +438,11 @@ print(match['id'] if match else '')
 " <<<"$existing")
 
       if [[ -n "$existing_id" ]]; then
-        body=$(HDX_ID="$existing_id" HDX_EXISTING="$existing" HDX_GENERATED_TAG="$GENERATED_TAG" python3 -c "
+        body=$(HDX_ID="$existing_id" HDX_EXISTING_FILE=<(printf '%s' "$existing") HDX_GENERATED_TAG="$GENERATED_TAG" python3 -c "
 import json, os, sys
 d = json.load(sys.stdin)
 if os.environ['HDX_GENERATED_TAG'] in (d.get('tags') or []):
-    live = next(x for x in json.loads(os.environ['HDX_EXISTING'])['data'] if x['id'] == os.environ['HDX_ID'])
+    live = next(x for x in json.load(open(os.environ['HDX_EXISTING_FILE']))['data'] if x['id'] == os.environ['HDX_ID'])
     ids = {t.get('name'): t['id'] for t in live.get('tiles', [])}
     for t in d['tiles']:
         t['id'] = ids.get(t.get('name'), t['id'])
@@ -494,14 +496,14 @@ apply_alerts() {
     echo "--> ${file}"
 
     local body
-    if ! body=$(HDX_DASH="$dash_resp" HDX_SEARCH="$search_resp" HDX_WEBHOOK="$webhook_resp" HDX_FILE="$file" python3 <<'PY'
+    if ! body=$(HDX_DASH_FILE=<(printf '%s' "$dash_resp") HDX_SEARCH_FILE=<(printf '%s' "$search_resp") HDX_WEBHOOK_FILE=<(printf '%s' "$webhook_resp") HDX_FILE="$file" python3 <<'PY'
 import json
 import os
 import sys
 
-dashboards = json.loads(os.environ["HDX_DASH"]).get("data", [])
-searches = json.loads(os.environ["HDX_SEARCH"]).get("data", [])
-webhooks = json.loads(os.environ["HDX_WEBHOOK"]).get("data", [])
+dashboards = json.load(open(os.environ["HDX_DASH_FILE"])).get("data", [])
+searches = json.load(open(os.environ["HDX_SEARCH_FILE"])).get("data", [])
+webhooks = json.load(open(os.environ["HDX_WEBHOOK_FILE"])).get("data", [])
 
 dash_by_name = {d.get("name"): d for d in dashboards}
 search_id_by_name = {s.get("name"): s.get("id") for s in searches}

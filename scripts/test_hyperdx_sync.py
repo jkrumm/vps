@@ -133,6 +133,22 @@ class Sync(unittest.TestCase):
             self.assertNotEqual(done.returncode, 0, kind)
             self.assertEqual((Fake.puts, Fake.posts), ([], []), kind)
 
+    def test_responses_larger_than_one_env_value_still_apply_and_export(self):
+        # above macOS's whole argument space as well as Linux's 128 KiB a value
+        padding = "x" * 2_000_000
+        Fake.dashboards = [{"id": "d1", "name": "made", "tags": ["generated"], "tiles": [tile("live-1", "errors")],
+                            "savedQuery": padding}]
+        self.alert_files("a")
+        Fake.alerts = [{"id": "1", "name": "a", "note": padding}]
+        path = os.path.join(self.root, "made.json")
+        with open(path, "w") as f:
+            json.dump({"name": "made", "tags": ["generated"], "tiles": [tile("file-1", "errors")]}, f)
+        self.sync("apply", "prod", path)
+        self.sync("apply", "prod")
+        self.sync("export", "prod")
+        self.assertEqual([t["id"] for t in Fake.puts[0]["tiles"]], ["live-1"])
+        self.assertEqual(Fake.puts[-1]["name"], "a")
+
     def test_delete_removes_the_one_object_with_that_exact_name(self):
         Fake.alerts = [{"id": "a1", "name": "errors >= 5 (15m)"}, {"id": "a2", "name": "errors >= 5 (15m) more"}]
         done = self.sync("delete", "prod", "alert", "errors >= 5 (15m)")
