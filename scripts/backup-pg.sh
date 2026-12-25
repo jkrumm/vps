@@ -48,9 +48,10 @@ log "Starting backup: ${BACKUP_FILENAME}"
 # (no delete), so a truncated object could never be removed and would sit there as the
 # "newest backup". pipefail + set -e abort on a failed dump; pg_restore --list proves the
 # archive is complete and readable. Uses the same postgres:18 image as the running database.
-docker run --rm \
+# -e NAME without a value: docker reads it from its own environment, so it is not in the process list.
+PGPASSWORD="${POSTGRES_PASSWORD}" docker run --rm \
   --network postgres-net \
-  -e PGPASSWORD="${POSTGRES_PASSWORD}" \
+  -e PGPASSWORD \
   postgres:18 \
   pg_dump \
     --host=postgres \

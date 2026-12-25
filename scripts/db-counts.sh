@@ -63,12 +63,12 @@ if docker inspect -f '{{.State.Status}}' mariadb >/dev/null 2>&1; then
   echo "# mariadb"
   MDB=$(docker exec mariadb printenv MARIADB_DATABASE)
   MPW=$(docker exec mariadb printenv MARIADB_ROOT_PASSWORD)
-  TABLES=$(docker exec -e MYSQL_PWD="${MPW}" mariadb \
+  TABLES=$(MYSQL_PWD="${MPW}" docker exec -e MYSQL_PWD mariadb \
     mariadb -u root -N -B -e \
     "SELECT table_name FROM information_schema.tables
       WHERE table_schema='${MDB}' AND table_type='BASE TABLE'")
   for t in ${TABLES}; do
-    c=$(docker exec -e MYSQL_PWD="${MPW}" mariadb \
+    c=$(MYSQL_PWD="${MPW}" docker exec -e MYSQL_PWD mariadb \
       mariadb -u root -N -B -e "SELECT COUNT(*) FROM \`${MDB}\`.\`${t}\`")
     echo "${MDB}|${t}|${c}"
   done | sort

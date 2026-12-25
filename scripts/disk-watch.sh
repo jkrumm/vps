@@ -43,13 +43,14 @@ alert() {
   fi
   # --max-time: an unreachable ntfy must not pile up overlapping cron runs. The state is written
   # only after a delivered push, so a failed one is retried at the next run.
+  # -H @-: the token comes over stdin, not the command line every user of the host can list.
   curl -fsS --max-time 15 \
-    -H "Authorization: Bearer ${NTFY_TOKEN}" \
+    -H @- \
     -H "Title: $title" \
     -H "Priority: high" \
     -H "Tags: floppy_disk,warning" \
     -d "$msg" \
-    "https://ntfy.${DOMAIN}/alerts" >/dev/null || return 1
+    "https://ntfy.${DOMAIN}/alerts" >/dev/null <<<"Authorization: Bearer ${NTFY_TOKEN}" || return 1
   echo "$now" > "$state"
 }
 

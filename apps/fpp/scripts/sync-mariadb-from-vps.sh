@@ -63,7 +63,7 @@ log "Streaming mariadb-dump from VPS over SSH (TLS skipped on internal docker ne
 # (*.free-planning-poker.com) doesn't match the internal hostname `mariadb`, but encryption
 # still applies via --require-secure-transport=ON.
 ssh vps 'cd ~/vps && op run --env-file=.env.tpl -- bash -c "
-  docker exec -e MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\" mariadb mariadb-dump \
+  MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\" docker exec -e MYSQL_PWD mariadb mariadb-dump \
     --user=root \
     --ssl-verify-server-cert=0 \
     --single-transaction \

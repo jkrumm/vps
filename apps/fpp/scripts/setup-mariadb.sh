@@ -8,8 +8,8 @@ set -euo pipefail
 
 # shellcheck disable=SC2120 # "$@" is optional passthrough
 mariadb_root() {
-  docker exec -i \
-    -e MYSQL_PWD="${MARIADB_ROOT_PASSWORD}" \
+  MYSQL_PWD="${MARIADB_ROOT_PASSWORD}" docker exec -i \
+    -e MYSQL_PWD \
     mariadb mariadb -u root "$@"
 }
 

@@ -74,8 +74,8 @@ if grep -q '^mariadb$' <<<"$(docker ps --format '{{.Names}}')"; then
   # On failure remove cert.pem: the next run sees "changed" and retries, instead of
   # reporting "unchanged" while MariaDB keeps serving the old cert. Exit non-zero
   # so the cron log shows it.
-  if ! docker exec -i \
-    -e MYSQL_PWD="${MARIADB_ROOT_PASSWORD:-}" \
+  if ! MYSQL_PWD="${MARIADB_ROOT_PASSWORD:-}" docker exec -i \
+    -e MYSQL_PWD \
     mariadb mariadb -u root -e 'FLUSH SSL;'; then
     rm -f "${CERTS_DIR}/cert.pem"
     echo "ERROR: FLUSH SSL failed — removed cert.pem so the next run retries." >&2

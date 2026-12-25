@@ -66,9 +66,9 @@ aws s3 cp "s3://${AWS_S3_BUCKET}/${BACKUP_PREFIX}/${BACKUP_FILE}" "${TMPFILE}" \
 # (docs/disaster-recovery.md). --no-privileges: GRANTs are not taken from the dump;
 # `make pg-apply` (config/postgres/cluster.yaml) sets them afterwards.
 echo "Restoring into ${POSTGRES_DB}..."
-docker run --rm \
+PGPASSWORD="${POSTGRES_PASSWORD}" docker run --rm \
   --network postgres-net \
-  -e PGPASSWORD="${POSTGRES_PASSWORD}" \
+  -e PGPASSWORD \
   -v "${TMPFILE}:/backup.dump:ro" \
   postgres:18 \
   sh -c "

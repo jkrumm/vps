@@ -54,6 +54,12 @@ mongo_eval() {
   docker exec clickstack mongo --quiet hyperdx --eval "$1"
 }
 
+# For a script that holds the invite token or the access key: stdin, not argv. The exit code and
+# output of a shell fed this way prove nothing, so read the result back with mongo_eval.
+mongo_stdin() {
+  docker exec -i clickstack mongo --quiet hyperdx >/dev/null <<<"$1"
+}
+
 # ---------------------------------------------------------------------------
 # 1. Ensure the user exists. There is no admin endpoint that creates a second
 #    user directly — go through the same invite + team-setup-token flow the
@@ -70,13 +76,14 @@ if [[ "$EXISTING" == "null" ]]; then
   TEAM_ID=$(python3 -c "import json,sys; print(json.load(sys.stdin)['_id']['\$oid'])" <<<"$TEAM_JSON")
 
   TOKEN=$(openssl rand -hex 16)
-  mongo_eval "db.teaminvites.insertOne({teamId: ObjectId('${TEAM_ID}'), email: '${AGENT_EMAIL}', token: '${TOKEN}', createdAt: new Date()})" >/dev/null
+  mongo_stdin "db.teaminvites.insertOne({teamId: ObjectId('${TEAM_ID}'), email: '${AGENT_EMAIL}', token: '${TOKEN}', createdAt: new Date()})"
 
   # Password goes through an env var (not argv, not a bash-interpolated JSON
   # literal) and the request body through a heredoc (not a curl argv) so it
-  # never appears in `ps`.
+  # never appears in `ps`. The URL holds the invite token: a curl config from a descriptor.
   BODY=$(AGENT_PW="$AGENT_PASSWORD" python3 -c "import json,os,sys; sys.stdout.write(json.dumps({'password': os.environ['AGENT_PW']}))")
-  HTTP_CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${BASE}/api/team/setup/${TOKEN}" \
+  HTTP_CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+    -K <(printf 'url = "%s"\n' "${BASE}/api/team/setup/${TOKEN}") \
     -H "Content-Type: application/json" \
     --data-binary @- <<EOF
 $BODY
@@ -99,7 +106,7 @@ echo "user ok"
 # 2. Force accessKey to the 1Password value. Idempotent — safe to re-run
 #    even when it already matches.
 # ---------------------------------------------------------------------------
-mongo_eval "db.users.updateOne({email:'${AGENT_EMAIL}'},{\$set:{accessKey:'${AGENT_ACCESS_KEY}'}})" >/dev/null
+mongo_stdin "db.users.updateOne({email:'${AGENT_EMAIL}'},{\$set:{accessKey:'${AGENT_ACCESS_KEY}'}})"
 CURRENT=$(mongo_eval "print(JSON.stringify(db.users.findOne({email:'${AGENT_EMAIL}'},{accessKey:1,_id:0})))")
 if [[ "$CURRENT" != *"\"accessKey\":\"${AGENT_ACCESS_KEY}\""* ]]; then
   echo "ERROR: accessKey update did not take effect" >&2
@@ -111,7 +118,7 @@ echo "accessKey ok"
 # 3. Smoke test — MCP initialize.
 # ---------------------------------------------------------------------------
 RESP=$(curl -fsS -X POST "${BASE}/api/mcp" \
-  -H "Authorization: Bearer ${AGENT_ACCESS_KEY}" \
+  -H @<(printf 'Authorization: Bearer %s\n' "${AGENT_ACCESS_KEY}") \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"vps-agent-setup","version":"1.0.0"}}}')

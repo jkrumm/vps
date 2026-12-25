@@ -62,7 +62,10 @@ print(json.dumps({
 }))
 ")
 
-EXISTING=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}")
+# Key and body (it holds the ntfy token) reach curl over file descriptors, never its command line.
+auth_header() { printf 'Authorization: Bearer %s\n' "$KEY"; }
+
+EXISTING=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H @<(auth_header))
 EXISTING_ID=$(WEBHOOK_NAME="$WEBHOOK_NAME" python3 -c "
 import json, os, sys
 name = os.environ['WEBHOOK_NAME']
@@ -73,15 +76,15 @@ print(match['id'] if match else '')
 
 if [[ -n "$EXISTING_ID" ]]; then
   curl -fsS -X PUT "${BASE}/api/api/v2/webhooks/${EXISTING_ID}" \
-    -H "Authorization: Bearer ${KEY}" \
+    -H @<(auth_header) \
     -H "Content-Type: application/json" \
-    --data-binary "$BODY" >/dev/null
+    --data-binary @- >/dev/null <<<"$BODY"
   echo "webhook ok (${EXISTING_ID})"
 else
   RESP=$(curl -fsS -X POST "${BASE}/api/api/v2/webhooks" \
-    -H "Authorization: Bearer ${KEY}" \
+    -H @<(auth_header) \
     -H "Content-Type: application/json" \
-    --data-binary "$BODY")
+    --data-binary @- <<<"$BODY")
   NEW_ID=$(python3 -c "import json,sys; print(json.load(sys.stdin)['data']['id'])" <<<"$RESP")
   echo "webhook ok (${NEW_ID})"
 fi

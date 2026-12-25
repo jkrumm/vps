@@ -281,7 +281,7 @@ fpp-beta-refresh: require-prod
 	$(OP_RUN) env $$PINS ./apps/fpp/scripts/beta-refresh.sh
 ## Interactive mariadb shell — works in both envs (resolves the local mariadb container).
 fpp-shell:
-	$(OP_RUN_ENV) sh -c 'docker exec -it -e MYSQL_PWD="$$MARIADB_ROOT_PASSWORD" mariadb mariadb -u root "$$MARIADB_DB"'
+	$(OP_RUN_ENV) sh -c 'MYSQL_PWD="$$MARIADB_ROOT_PASSWORD" docker exec -it -e MYSQL_PWD mariadb mariadb -u root "$$MARIADB_DB"'
 
 ## email-gateway stack (Bun + Resend, RollHook-managed) — apps/email-gateway/compose.yml
 ## SQLite in /var/lib/email-gateway. RollHook deploys on push to jkrumm/email-gateway:master.

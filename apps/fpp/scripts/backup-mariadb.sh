@@ -50,9 +50,9 @@ log "Starting backup: ${BACKUP_FILENAME}"
 # --ssl-verify-server-cert=0: server cert is *.free-planning-poker.com, internal hostname is `mariadb`.
 #   Encryption still applies (require-secure-transport=ON), only hostname check is skipped —
 #   acceptable on the private mariadb-net Docker network.
-docker run --rm \
+MYSQL_PWD="${MARIADB_ROOT_PASSWORD}" docker run --rm \
   --network mariadb-net \
-  -e MYSQL_PWD="${MARIADB_ROOT_PASSWORD}" \
+  -e MYSQL_PWD \
   mariadb:11.4 \
   mariadb-dump \
     --host=mariadb \
