@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("telemetry_lint", os.path.join(HERE, "telemetry-lint.py"))
@@ -165,6 +166,25 @@ class Parse(unittest.TestCase):
 
     def test_owned_elsewhere_tags_come_from_hyperdx_sync(self):
         self.assertEqual(lint.owned_elsewhere_tags(), {"agw"})
+
+
+class HyperDXKey(unittest.TestCase):
+    def test_a_failing_curl_does_not_print_the_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = os.path.join(tmp, "curl")
+            with open(fake, "w") as f:
+                f.write('#!/bin/sh\ncat >"$0.stdin"\necho "$@" >"$0.argv"\necho "curl: (22) refused" >&2\nexit 22\n')
+            os.chmod(fake, 0o755)
+            env = {"PATH": tmp + os.pathsep + os.environ["PATH"], "HYPERDX_PROD_ACCESS_KEY": "s3cret-key",
+                   "HYPERDX_PROD_BASE_URL": "http://hyperdx.invalid"}
+            with mock.patch.dict(os.environ, env), self.assertRaises(lint.ProbeError) as caught:
+                lint.hyperdx_names()
+            with open(fake + ".stdin") as f:
+                self.assertEqual(f.read(), "Authorization: Bearer s3cret-key\n")
+            with open(fake + ".argv") as f:
+                self.assertNotIn("s3cret-key", f.read())
+        self.assertIn("exit 22: curl: (22) refused", str(caught.exception))
+        self.assertNotIn("s3cret-key", str(caught.exception))
 
 
 FIXTURE = """

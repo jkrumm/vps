@@ -480,11 +480,12 @@ apply_alerts() {
   fi
 
   local dash_resp search_resp webhook_resp alert_resp
-  dash_resp=$(curl -fsS "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}")
-  search_resp=$(curl -fsS "${BASE}/api/api/v2/saved-searches" -H "Authorization: Bearer ${KEY}")
-  webhook_resp=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}")
-  alert_resp=$(curl -fsS "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}")
+  dash_resp=$(curl -fsS "${BASE}/api/api/v2/dashboards" -H "Authorization: Bearer ${KEY}") || return 1
+  search_resp=$(curl -fsS "${BASE}/api/api/v2/saved-searches" -H "Authorization: Bearer ${KEY}") || return 1
+  webhook_resp=$(curl -fsS "${BASE}/api/api/v2/webhooks" -H "Authorization: Bearer ${KEY}") || return 1
+  alert_resp=$(curl -fsS "${BASE}/api/api/v2/alerts" -H "Authorization: Bearer ${KEY}") || return 1
 
+  # The caller's `||` turns set -e off in here: every call that can fail is checked by hand.
   local failed=0
   for file in "${files[@]}"; do
     echo "--> ${file}"
@@ -563,21 +564,34 @@ name = os.environ['HDX_NAME']
 data = json.loads(sys.stdin.read()).get('data', [])
 match = next((a for a in data if (a.get('name') or '') == name), None)
 print(match['id'] if match else '')
-" <<<"$alert_resp")
+" <<<"$alert_resp") || {
+      # an unreadable list must not read as "no such alert": that would create it again
+      echo "  ✗ ${name}: alert list unreadable"
+      failed=1
+      continue
+    }
 
     if [[ -n "$existing_id" ]]; then
       curl -fsS -X PUT "${BASE}/api/api/v2/alerts/${existing_id}" \
         -H "Authorization: Bearer ${KEY}" \
         -H "Content-Type: application/json" \
-        --data-binary "$body" >/dev/null
+        --data-binary "$body" >/dev/null || {
+        echo "  ✗ ${name}: update failed"
+        failed=1
+        continue
+      }
       echo "  ✓ updated ${name} (${existing_id})"
     else
       local resp new_id
       resp=$(curl -fsS -X POST "${BASE}/api/api/v2/alerts" \
         -H "Authorization: Bearer ${KEY}" \
         -H "Content-Type: application/json" \
-        --data-binary "$body")
-      new_id=$(python3 -c "import json,sys; print(json.load(sys.stdin)['data']['id'])" <<<"$resp")
+        --data-binary "$body") &&
+        new_id=$(python3 -c "import json,sys; print(json.load(sys.stdin)['data']['id'])" <<<"$resp") || {
+        echo "  ✗ ${name}: create failed"
+        failed=1
+        continue
+      }
       echo "  ✓ created ${name} (${new_id})"
     fi
   done

@@ -17,28 +17,35 @@ def tile(tile_id, name):
 
 
 class Fake(http.server.BaseHTTPRequestHandler):
-    dashboards, alerts, webhooks, puts, deletes = [], [], [], [], []
+    dashboards, alerts, webhooks, puts, posts, deletes = [], [], [], [], [], []
+    refused = set()  # "METHOD name" answered with 400, "GET kind" with 500
 
     def log_message(self, *args):
         pass
 
-    def reply(self, body):
-        self.send_response(200)
+    def reply(self, body, status=200):
+        self.send_response(status)
         self.end_headers()
         self.wfile.write(json.dumps(body).encode())
 
     def do_GET(self):
         kind = self.path.rsplit("/", 1)[-1]
         data = {"dashboards": self.dashboards, "alerts": self.alerts, "webhooks": self.webhooks}
-        self.reply({"data": data.get(kind, [])})
+        self.reply({"data": data.get(kind, [])}, 500 if f"GET {kind}" in self.refused else 200)
+
+    def write(self, method, seen, answer):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        seen.append(body)
+        self.reply(answer, 400 if f"{method} {body.get('name')}" in self.refused else 200)
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["Content-Length"]))
-        self.reply({"valid": True})
+        if self.path.endswith("/validate"):
+            self.write("VALIDATE", [], {"valid": True})
+        else:
+            self.write("POST", self.posts, {"data": {"id": "new"}})
 
     def do_PUT(self):
-        self.puts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-        self.reply({})
+        self.write("PUT", self.puts, {})
 
     def do_DELETE(self):
         self.deletes.append(self.path)
@@ -58,6 +65,14 @@ class Sync(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.base = f"http://127.0.0.1:{server.server_port}"
         Fake.dashboards, Fake.alerts, Fake.webhooks, Fake.puts, Fake.deletes = [], [], [], [], []
+        Fake.posts, Fake.refused = [], set()
+
+    def alert_files(self, *names):
+        folder = os.path.join(self.root, "observability", "alerts")
+        os.makedirs(folder)
+        for name in names:
+            with open(os.path.join(folder, f"{name}.json"), "w") as f:
+                json.dump({"name": name}, f)
 
     def sync(self, *args, check=True):
         env = dict(os.environ, HYPERDX_PROD_ACCESS_KEY="test", HYPERDX_PROD_BASE_URL=self.base, no_proxy="*")
@@ -80,6 +95,27 @@ class Sync(unittest.TestCase):
             json.dump({"name": "made", "tags": ["generated"], "tiles": [tile("file-1", "errors"), tile("file-2", "new")]}, f)
         self.sync("apply", "prod", path)
         self.assertEqual([t["id"] for t in Fake.puts[0]["tiles"]], ["live-1", "file-2"])
+
+    def test_a_refused_alert_fails_the_run_and_the_rest_is_still_sent(self):
+        self.alert_files("a", "b", "c", "d")
+        Fake.alerts = [{"id": "1", "name": "a"}, {"id": "2", "name": "b"}]
+        Fake.refused = {"PUT a", "POST c"}
+        done = self.sync("apply", "prod", check=False)
+        self.assertNotEqual(done.returncode, 0, done.stdout)
+        self.assertEqual([p["name"] for p in Fake.puts], ["a", "b"])
+        self.assertEqual([p["name"] for p in Fake.posts], ["c", "d"])
+        self.assertIn("✗ a: update failed", done.stdout)
+        self.assertIn("✗ c: create failed", done.stdout)
+        self.assertNotIn("✓ updated a ", done.stdout)
+        self.assertNotIn("✓ created c ", done.stdout)
+
+    def test_a_list_that_fails_to_load_sends_nothing(self):
+        self.alert_files("a")
+        for kind in ("dashboards", "saved-searches", "webhooks", "alerts"):
+            Fake.refused = {f"GET {kind}"}
+            done = self.sync("apply", "prod", check=False)
+            self.assertNotEqual(done.returncode, 0, kind)
+            self.assertEqual((Fake.puts, Fake.posts), ([], []), kind)
 
     def test_delete_removes_the_one_object_with_that_exact_name(self):
         Fake.alerts = [{"id": "a1", "name": "errors >= 5 (15m)"}, {"id": "a2", "name": "errors >= 5 (15m) more"}]

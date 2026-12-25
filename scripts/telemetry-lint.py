@@ -396,6 +396,17 @@ def scan_rates(rows, state_path, now):
         print(f"telemetry-lint: scan readings not saved: {exc}", file=sys.stderr)
 
 
+def command_failure(exc):
+    """Why a command failed, without the exception's text: that one quotes the whole command."""
+    if isinstance(exc, subprocess.CalledProcessError):
+        return f"exit {exc.returncode}: {(exc.stderr or '').strip()}"
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"timed out after {exc.timeout} s"
+    if isinstance(exc, OSError):
+        return exc.strerror or type(exc).__name__
+    return f"unexpected answer ({type(exc).__name__})"
+
+
 def hyperdx_names():
     """(dashboard names, alert names) in prod, minus those another repo owns."""
     key = os.environ.get("HYPERDX_PROD_ACCESS_KEY")
@@ -413,18 +424,18 @@ def hyperdx_names():
             ).stdout.strip()
             base = f"https://hyperdx.{domain}"
     except (OSError, subprocess.SubprocessError) as exc:
-        raise ProbeError(f"HyperDX key unavailable (set HYPERDX_PROD_ACCESS_KEY, or run where secrets-run exists): {exc}") from exc
+        raise ProbeError(f"HyperDX key unavailable (set HYPERDX_PROD_ACCESS_KEY, or run where secrets-run exists): {command_failure(exc)}") from exc
     owned = owned_elsewhere_tags()
     names = []
     for path in ("dashboards", "alerts"):
         try:
             proc = subprocess.run(
-                ["curl", "-fsS", "--max-time", "30", f"{base}/api/api/v2/{path}", "-H", f"Authorization: Bearer {key}"],
-                capture_output=True, text=True, timeout=45, check=True,
+                ["curl", "-fsS", "--max-time", "30", f"{base}/api/api/v2/{path}", "-H", "@-"],
+                input=f"Authorization: Bearer {key}\n", capture_output=True, text=True, timeout=45, check=True,
             )
             data = json.loads(proc.stdout)["data"]
         except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
-            raise ProbeError(f"HyperDX /{path} unreadable: {exc}") from exc
+            raise ProbeError(f"HyperDX /{path} unreadable: {command_failure(exc)}") from exc
         names.append({d["name"] for d in data if not owned & set(d.get("tags") or [])})
     return names[0], names[1]
 
