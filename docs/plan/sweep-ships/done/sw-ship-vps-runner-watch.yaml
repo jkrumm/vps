@@ -6,6 +6,8 @@ paths:
   - scripts/test_gh_runner_watchdog.sh
   - docs/gh-runner.md
   - observability/services.yaml
+issue: 11272
+outcome: done
 facts:
   why: |-
     Rests of cb1fa9167 (row sw-vps-blind-alerts) and of two rows whose alert side lies here.
