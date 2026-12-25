@@ -19,6 +19,7 @@ facts:
     - restore-pg.sh reads the whole dump (pg_restore to /dev/null) before dropdb. Both refusals name the real way: on the server with BREAK_GLASS=1. The gates stay.
     - "No matching backup" prints in both local restores; the local MariaDB restore uses the container's own password; a stopped MariaDB container reads as stopped.
     - db-counts.sh uses pg-counts.sql instead of its copy.
+    - apps/fpp/scripts/restore-mariadb.sh:55: the temp name ends in .sql.gz, so macOS mktemp uses it literally, and two checks at once, or one that was killed, turn make check red (since ecedc70c8). Take mktemp -d and a file dump.sql.gz in it, and remove the folder at the end. In scripts/test_backup_restore.sh the two refusals of a damaged dump also expect the line "nothing was changed".
   acceptance: |-
     - Tests with stubs: infrastructure-only deploy, missing fpp-api, unknown baseline commit, damaged dump leaves the database.
     - `make check` passes; make verify after the deploy lists the apps it probed.
