@@ -1,7 +1,7 @@
 title: "A deploy no longer sends a visitor to the container that has just stopped"
 kind: bug
 prio: 10
-after: [sw-vps-edge-telemetry, dotfiles-private:sw-sec-contact-limit, sw-vps-check-gaps]
+after: [ sw-vps-edge-telemetry, dotfiles-private:sw-sec-contact-limit, sw-vps-check-gaps ]
 paths:
   - "traefik/dynamic/middlewares.yml"
   - "traefik/traefik.yml"
@@ -10,6 +10,8 @@ paths:
   - "apps/email-gateway/compose.yml"
   - "apps/fpp/compose.yml"
   - "apps/imgproxy/compose.yml"
+issue: 11617
+outcome: done
 facts:
   why: |-
     Five deploys of basalt-ui.com in 14 days answered seven requests with a 502 at once or a 504 after 30 s: Traefik still listed the old container's address. The same moment exists for every rolling deploy, so it will count when the new planning poker carries people. On img.jkrumm.com every robot asking for favicon.ico or robots.txt becomes a paid storage lookup and an error span (438 in 14 days, 221 of 226 error spans); three real pictures failed because the storage took over 5 s.
