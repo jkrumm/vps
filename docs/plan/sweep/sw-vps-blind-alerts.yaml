@@ -18,6 +18,7 @@ facts:
     - Register the two services; delete the four retired entries without metrics, keep the five that emitted metrics.
     - An alert on server error spans of software-factory, 5 in an hour, shaped like imgproxy-5xx-3-15m.json.
     - The note that fpp-site sends nothing yet is outdated (observability/services.yaml:65): correct it and seed a budget.
+    - argo-api p95 3 s waits for two windows (observability/alerts/argo-api-p95-3s-15m.json:14), as the edge alerts do; the 10 s stall alert stays at one.
   acceptance: |-
     - Fixture tests, run by `make check`, for the lint finding and for a runner unit in state failed (one push).
     - `make gh-runner-reapply` ran on the server: make deploy does not install the watchdog.
