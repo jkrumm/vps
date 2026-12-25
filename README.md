@@ -359,7 +359,8 @@ delegate to these rather than re-implementing — e.g. `free-planning-poker`
 calls `make -C ../vps fpp-sync-from-prod`.
 
 **Verifying a restore/sync is faithful.** `make db-counts` prints stable-sorted
-`schema|table|rows` for both DBs — diff a `pg-sync-schema` capture against a
+`schema.table|rows` (Postgres, plus `~relkind.<k>|n` object counts) and
+`schema|table|rows` (MariaDB) — diff a `pg-sync-schema` capture against a
 `restore-local` capture: Postgres should match exactly, MariaDB only by a
 small positive delta on hot tables (live writes since the backup). Don't
 trust the sync/restore scripts' own summaries — only `db-counts` runs a real
