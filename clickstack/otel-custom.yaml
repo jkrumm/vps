@@ -79,6 +79,7 @@ processors:
         statements:
           - set(resource.attributes["container.id"], resource.attributes["host.name"]) where resource.attributes["container.id"] == nil and IsMatch(resource.attributes["host.name"], "^[0-9a-f]{12,64}$")
           - set(resource.attributes["host.name"], "${env:TELEMETRY_HOST_NAME:-vps}")
+          - delete_key(resource.attributes, "host.name") where resource.attributes["telemetry.sdk.language"] == "webjs"
     metric_statements: *internal_statements
     log_statements: *internal_statements
 
