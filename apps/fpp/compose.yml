@@ -135,11 +135,11 @@ services:
       - "${MINI_TAILNET_NAME:-mini.invalid}:${MINI_TAILSCALE_IP:-192.0.2.1}"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3003/health"]
-      # 5 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
+      # Every 1 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
       interval: 30s
       timeout: 5s
       start_period: 10s
-      start_interval: 5s
+      start_interval: 1s
       retries: 5
     labels:
       - "traefik.enable=true"
@@ -147,7 +147,7 @@ services:
       - "traefik.http.routers.fpp-server.entrypoints=websecure"
       - "traefik.http.routers.fpp-server.tls.certresolver=letsencrypt"
       - "traefik.http.services.fpp-server.loadbalancer.server.port=3003"
-      - "traefik.http.routers.fpp-server.middlewares=rate-limit@file,security-headers@file"
+      - "traefik.http.routers.fpp-server.middlewares=rate-limit@file,security-headers@file,retry@file"
       # Active health check — Traefik stops routing to the draining instance the
       # moment SIGTERM flips /health to 503 (see fpp-server src/index.ts).
       - "traefik.http.services.fpp-server.loadbalancer.healthcheck.path=/health"
@@ -198,6 +198,7 @@ services:
       interval: 10s
       timeout: 5s
       start_period: 10s
+      start_interval: 1s
       retries: 5
     labels:
       - "traefik.enable=true"
@@ -205,7 +206,7 @@ services:
       - "traefik.http.routers.fpp-analytics.entrypoints=websecure"
       - "traefik.http.routers.fpp-analytics.tls.certresolver=letsencrypt"
       - "traefik.http.services.fpp-analytics.loadbalancer.server.port=5100"
-      - "traefik.http.routers.fpp-analytics.middlewares=rate-limit@file,security-headers@file"
+      - "traefik.http.routers.fpp-analytics.middlewares=rate-limit@file,security-headers@file,retry@file"
       - "traefik.http.services.fpp-analytics.loadbalancer.healthcheck.path=/health"
       - "traefik.http.services.fpp-analytics.loadbalancer.healthcheck.interval=10s"
       - "com.centurylinklabs.watchtower.enable=false"
@@ -253,6 +254,7 @@ services:
       interval: 10s
       timeout: 3s
       start_period: 5s
+      start_interval: 1s
       retries: 3
     entrypoint: ["sh", "-c", "while true; do python update_readmodel.py; sleep 600; done"]
     environment:
@@ -342,11 +344,11 @@ services:
     healthcheck:
       # Same probe as the image's own HEALTHCHECK (alpine: wget, no curl). 503 while draining.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7740/api/health"]
-      # 5 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
+      # Every 1 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
       interval: 30s
       timeout: 5s
       start_period: 20s
-      start_interval: 5s
+      start_interval: 1s
       retries: 5
     labels:
       - "traefik.enable=true"
@@ -354,7 +356,7 @@ services:
       - "traefik.http.routers.fpp-api.entrypoints=websecure"
       - "traefik.http.routers.fpp-api.tls.certresolver=letsencrypt"
       - "traefik.http.services.fpp-api.loadbalancer.server.port=7740"
-      - "traefik.http.routers.fpp-api.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers@file"
+      - "traefik.http.routers.fpp-api.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers@file,retry@file"
       # Room pages (/room, /room/…): a room's address is its path, and a same-origin request carries it
       # as Referer. The app sends no-referrer, but a headers middleware replaces it, so these paths get
       # their own router with the strict set. It outranks fpp-api by rule length (Traefik's default
@@ -363,7 +365,7 @@ services:
       - "traefik.http.routers.fpp-api-room.entrypoints=websecure"
       - "traefik.http.routers.fpp-api-room.tls.certresolver=letsencrypt"
       - "traefik.http.routers.fpp-api-room.service=fpp-api"
-      - "traefik.http.routers.fpp-api-room.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers-strict@file"
+      - "traefik.http.routers.fpp-api-room.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers-strict@file,retry@file"
       # The apex, ready for the DNS switch (until then its DNS points at v1, so no public traffic
       # reaches these): only the API, the room and its assets, the marketing pages are not served here.
       # The API carries no noindex; the room keeps it, as neither app sets the header and rooms stay
@@ -372,12 +374,12 @@ services:
       - "traefik.http.routers.fpp-api-apex.entrypoints=websecure"
       - "traefik.http.routers.fpp-api-apex.tls.certresolver=letsencrypt"
       - "traefik.http.routers.fpp-api-apex.service=fpp-api"
-      - "traefik.http.routers.fpp-api-apex.middlewares=fpp-api-ratelimit,security-headers@file"
+      - "traefik.http.routers.fpp-api-apex.middlewares=fpp-api-ratelimit,security-headers@file,retry@file"
       - "traefik.http.routers.fpp-api-apex-room.rule=Host(`free-planning-poker.com`) && (Path(`/room`) || PathPrefix(`/room/`) || Path(`/_room`) || PathPrefix(`/_room/`))"
       - "traefik.http.routers.fpp-api-apex-room.entrypoints=websecure"
       - "traefik.http.routers.fpp-api-apex-room.tls.certresolver=letsencrypt"
       - "traefik.http.routers.fpp-api-apex-room.service=fpp-api"
-      - "traefik.http.routers.fpp-api-apex-room.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers-strict@file"
+      - "traefik.http.routers.fpp-api-apex-room.middlewares=fpp-api-ratelimit,fpp-api-noindex,security-headers-strict@file,retry@file"
       # www → apex, prepared: www's DNS still points at v1. A bare redirect, so no header set.
       - "traefik.http.routers.fpp-www.rule=Host(`www.free-planning-poker.com`)"
       - "traefik.http.routers.fpp-www.entrypoints=websecure"

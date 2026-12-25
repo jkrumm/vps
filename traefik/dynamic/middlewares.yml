@@ -51,6 +51,15 @@ http:
         sourceCriterion:
           requestHeaderName: X-Contact-Bucket
 
+    # For the routers of RollHook apps, listed last. A rollout stops the old container before Traefik
+    # drops its address: the dial is refused, or times out (serversTransport in traefik/traefik.yml),
+    # and the next attempt takes the other instance. With no `status` here, Traefik retries only while
+    # nothing has reached the backend, so a POST is safe. Keep it that way.
+    retry:
+      retry:
+        attempts: 3
+        initialInterval: 100ms
+
     # The entrypoint's set: only what no router may differ on.
     security-headers-base:
       headers:

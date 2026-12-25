@@ -40,6 +40,12 @@ certificatesResolvers:
           - "1.1.1.1:53"
           - "8.8.8.8:53"
 
+# Global to every backend, all of them on a docker network. The 30 s default held a request for a
+# container that a rollout had already removed (retry@file in traefik/dynamic/middlewares.yml).
+serversTransport:
+  forwardingTimeouts:
+    dialTimeout: 3s
+
 providers:
   docker:
     endpoint: "tcp://socket-proxy:2375"

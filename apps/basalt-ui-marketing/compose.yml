@@ -20,11 +20,11 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
-      # 5 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
+      # Every 1 s inside start_period until the first success, then 30 s (a slower boot waits for 30 s).
       interval: 30s
       timeout: 5s
       start_period: 5s
-      start_interval: 5s
+      start_interval: 1s
       retries: 3
     labels:
       - "traefik.enable=true"
@@ -36,8 +36,8 @@ services:
       - "traefik.http.routers.basalt-ui-marketing.tls.domains[0].main=basalt-ui.com"
       - "traefik.http.routers.basalt-ui-marketing.tls.domains[0].sans=www.basalt-ui.com"
       - "traefik.http.services.basalt-ui-marketing.loadbalancer.server.port=80"
-      - "traefik.http.routers.basalt-ui-marketing.middlewares=rate-limit@file,security-headers@file"
-      # Active health check — Traefik stops routing to draining instance immediately
+      - "traefik.http.routers.basalt-ui-marketing.middlewares=rate-limit@file,security-headers@file,retry@file"
+      # Active health check. nginx closes without failing it first: retry@file covers that moment.
       - "traefik.http.services.basalt-ui-marketing.loadbalancer.healthcheck.path=/"
       - "traefik.http.services.basalt-ui-marketing.loadbalancer.healthcheck.interval=5s"
       # Managed by RollHook — watchtower must not interfere with rolling deployments

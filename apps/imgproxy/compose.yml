@@ -40,6 +40,9 @@ services:
       # Workers default to CPU count (12 here) — each can hold a decoded image,
       # so cap it well below mem_limit rather than letting it scale with cores.
       IMGPROXY_WORKERS: "4"
+      # Seconds. B2 now and then takes over the 5 s default; a slow download holds a worker.
+      IMGPROXY_DOWNLOAD_TIMEOUT: "15"
+      IMGPROXY_TIMEOUT: "20"
 
       # --- S3 source (Backblaze B2, S3-compatible API) ---
       IMGPROXY_USE_S3: "true"
@@ -145,6 +148,8 @@ services:
 
       # --- Two routers, so both URL styles work ---
       #
+      # Robot paths are in no bucket: the catch-all leaves them out, and Traefik answers 404 itself.
+      #
       # 1. imgproxy-raw (priority 100) — paths that already carry a signature
       #    slot pass through untouched:  /_/rs:fit:800/plain/img://misc/x.jpg
       #
@@ -162,7 +167,7 @@ services:
       - "traefik.http.routers.imgproxy-raw.service=imgproxy"
       - "traefik.http.routers.imgproxy-raw.middlewares=rate-limit@file,security-headers@file"
 
-      - "traefik.http.routers.imgproxy.rule=Host(`img.${DOMAIN}`)"
+      - "traefik.http.routers.imgproxy.rule=Host(`img.${DOMAIN}`) && !Path(`/favicon.ico`) && !Path(`/robots.txt`) && !PathPrefix(`/.well-known/`)"
       - "traefik.http.routers.imgproxy.priority=1"
       - "traefik.http.routers.imgproxy.entrypoints=websecure"
       - "traefik.http.routers.imgproxy.tls.certresolver=letsencrypt"

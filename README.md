@@ -301,6 +301,7 @@ services:
       interval: 5s
       timeout: 5s
       start_period: 10s
+      start_interval: 1s # a rollout waits for the first probe
       retries: 5
     labels:
       - "traefik.enable=true"
@@ -308,7 +309,7 @@ services:
       - "traefik.http.routers.myapp.entrypoints=websecure"
       - "traefik.http.routers.myapp.tls.certresolver=letsencrypt"
       - "traefik.http.services.myapp.loadbalancer.server.port=3000"
-      - "traefik.http.routers.myapp.middlewares=rate-limit@file,security-headers@file"
+      - "traefik.http.routers.myapp.middlewares=rate-limit@file,security-headers@file,retry@file"
       # Active health check — Traefik stops routing to a draining instance immediately
       - "traefik.http.services.myapp.loadbalancer.healthcheck.path=/health"
       - "traefik.http.services.myapp.loadbalancer.healthcheck.interval=5s"

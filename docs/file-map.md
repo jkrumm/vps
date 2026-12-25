@@ -25,7 +25,7 @@ apps/fpp/scripts/cert-sync.sh        Extract *.free-planning-poker.com cert from
 apps/fpp/fail2ban/                   filter + jail configs installed by setup.sh
 apps/fpp/certs/                      gitignored — populated by cert-sync.sh, mounted RO into mariadb
 traefik/traefik.yml           Static config: entrypoints, ACME (DNS-01/Cloudflare)
-traefik/dynamic/middlewares.yml  rate-limit, security-headers (-base: entrypoint, -strict: share)
+traefik/dynamic/middlewares.yml  rate-limit, retry (RollHook routers), security-headers (-base: entrypoint, -strict: share)
 scripts/traefik-sync.sh          publishes traefik/dynamic to traefik/live, the watched directory
 traefik/acme.json             TLS certs — gitignored, chmod 600, auto-managed by Traefik
 scripts/setup.sh              Server provisioning (user, SSH, sysctl, UFW, Docker, networks, cron, fail2ban)
