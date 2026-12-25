@@ -63,11 +63,32 @@ OWNED_ELSEWHERE_TAGS="agw"
 # overwrites them, and `apply` keeps the tile ids HyperDX assigned (a PUT with unknown ids drops the tiles' alerts).
 GENERATED_TAG="generated"
 
-# `apply` sends more requests than the API allows in a minute (100): curl waits the Retry-After of a 429 and sends again.
-RETRY=(--retry 3)
+# A full apply sends about 110 requests, more than the API allows in a minute (100). Each apply request waits API_PACE
+# seconds, and a 429 waits API_WAIT seconds before it is sent again. The tests set both to 0.
+API_PACE="${HDX_API_PACE:-1}"
+API_WAIT="${HDX_API_WAIT:-15}"
 
 # The key reaches curl over a file descriptor, never its command line, which every user of the host can list.
 auth_header() { printf 'Authorization: Bearer %s\n' "$KEY"; }
+# One apply request, answered as `curl -fsS` would: the body on stdout, any other answer fails. A 429 is sent again
+# after API_WAIT seconds, up to 8 times. curl's own --retry does not do this: it obeys the short Retry-After of the 429
+# and sends the request again at once, each retry counted by the API.
+api_call() {
+  local answer code tries=0
+  while :; do
+    sleep "$API_PACE"
+    answer=$(curl -sS -w '\n%{http_code}' -H @<(auth_header) "$@") || return $?
+    code="${answer##*$'\n'}"
+    (( code != 429 || ++tries > 8 )) && break
+    echo "  429 from the API: waiting ${API_WAIT} s" >&2
+    sleep "$API_WAIT"
+  done
+  if [[ "$code" != 2* ]]; then
+    echo "  HTTP ${code} from the API" >&2
+    return 22
+  fi
+  printf '%s\n' "${answer%$'\n'*}"
+}
 
 usage() {
   echo "Usage: $0 export <dev|prod>" >&2
@@ -331,9 +352,9 @@ cmd_apply() {
     echo "no dashboard files to apply"
   else
     local existing source_resp connection_resp
-    existing=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H @<(auth_header))
-    source_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/sources" -H @<(auth_header))
-    connection_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/connections" -H @<(auth_header))
+    existing=$(api_call "${BASE}/api/api/v2/dashboards")
+    source_resp=$(api_call "${BASE}/api/api/v2/sources")
+    connection_resp=$(api_call "${BASE}/api/api/v2/connections")
 
     for file in "${files[@]}"; do
       echo "--> ${file}"
@@ -413,8 +434,7 @@ for f in d.get('filters', []):
 print(json.dumps(d))" <<<"$body")
 
       local validate_resp valid
-      validate_resp=$(curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/dashboards/validate" \
-        -H @<(auth_header) \
+      validate_resp=$(api_call -X POST "${BASE}/api/api/v2/dashboards/validate" \
         -H "Content-Type: application/json" \
         --data-binary "$validate_body")
       valid=$(python3 -c "import json,sys; print(json.load(sys.stdin)['valid'])" <<<"$validate_resp")
@@ -450,14 +470,12 @@ if os.environ['HDX_GENERATED_TAG'] in (d.get('tags') or []):
     for t in d['tiles']:
         t['id'] = ids.get(t.get('name'), t['id'])
 print(json.dumps(d))" <<<"$body")
-        curl -fsS "${RETRY[@]}" -X PUT "${BASE}/api/api/v2/dashboards/${existing_id}" \
-          -H @<(auth_header) \
+        api_call -X PUT "${BASE}/api/api/v2/dashboards/${existing_id}" \
           -H "Content-Type: application/json" \
           --data-binary "$body" >/dev/null
         echo "  ✓ updated ${name} (${existing_id})"
       else
-        curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/dashboards" \
-          -H @<(auth_header) \
+        api_call -X POST "${BASE}/api/api/v2/dashboards" \
           -H "Content-Type: application/json" \
           --data-binary "$body" >/dev/null
         echo "  ✓ created ${name}"
@@ -488,10 +506,10 @@ apply_alerts() {
   fi
 
   local dash_resp search_resp webhook_resp alert_resp
-  dash_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/dashboards" -H @<(auth_header)) || return 1
-  search_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/saved-searches" -H @<(auth_header)) || return 1
-  webhook_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/webhooks" -H @<(auth_header)) || return 1
-  alert_resp=$(curl -fsS "${RETRY[@]}" "${BASE}/api/api/v2/alerts" -H @<(auth_header)) || return 1
+  dash_resp=$(api_call "${BASE}/api/api/v2/dashboards") || return 1
+  search_resp=$(api_call "${BASE}/api/api/v2/saved-searches") || return 1
+  webhook_resp=$(api_call "${BASE}/api/api/v2/webhooks") || return 1
+  alert_resp=$(api_call "${BASE}/api/api/v2/alerts") || return 1
 
   # The caller's `||` turns set -e off in here: every call that can fail is checked by hand.
   local failed=0
@@ -580,8 +598,7 @@ print(match['id'] if match else '')
     }
 
     if [[ -n "$existing_id" ]]; then
-      curl -fsS "${RETRY[@]}" -X PUT "${BASE}/api/api/v2/alerts/${existing_id}" \
-        -H @<(auth_header) \
+      api_call -X PUT "${BASE}/api/api/v2/alerts/${existing_id}" \
         -H "Content-Type: application/json" \
         --data-binary "$body" >/dev/null || {
         echo "  ✗ ${name}: update failed"
@@ -591,8 +608,7 @@ print(match['id'] if match else '')
       echo "  ✓ updated ${name} (${existing_id})"
     else
       local resp new_id
-      resp=$(curl -fsS "${RETRY[@]}" -X POST "${BASE}/api/api/v2/alerts" \
-        -H @<(auth_header) \
+      resp=$(api_call -X POST "${BASE}/api/api/v2/alerts" \
         -H "Content-Type: application/json" \
         --data-binary "$body") &&
         new_id=$(python3 -c "import json,sys; print(json.load(sys.stdin)['data']['id'])" <<<"$resp") || {

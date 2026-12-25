@@ -92,7 +92,7 @@ class Sync(unittest.TestCase):
     path_prefix = ""
 
     def sync(self, *args, check=True, key="test"):
-        env = dict(os.environ, HYPERDX_PROD_ACCESS_KEY=key, HYPERDX_PROD_BASE_URL=self.base, no_proxy="*")
+        env = dict(os.environ, HYPERDX_PROD_ACCESS_KEY=key, HYPERDX_PROD_BASE_URL=self.base, no_proxy="*", HDX_API_PACE="0", HDX_API_WAIT="0")
         if self.path_prefix:
             env["PATH"] = self.path_prefix + os.pathsep + env["PATH"]
         script = os.path.join(self.root, "scripts", "hyperdx-sync.sh")
