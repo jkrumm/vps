@@ -28,9 +28,7 @@ MARIADB_FPP_PASSWORD=op://vps/mariadb/FPP_PASSWORD
 # Items to create in 1Password before first `make fpp-up`. Paths chosen to keep
 # fpp-* secrets co-located in op://vps/fpp/.
 FPP_SERVER_SECRET=op://vps/fpp/SERVER_SECRET
-FPP_SERVER_SENTRY_DSN=op://vps/fpp/SERVER_SENTRY_DSN
 FPP_ANALYTICS_SECRET_TOKEN=op://vps/fpp/ANALYTICS_SECRET_TOKEN
-FPP_ANALYTICS_SENTRY_DSN=op://vps/fpp/ANALYTICS_SENTRY_DSN
 FPP_EMAIL_GATEWAY_SECRET_KEY=op://vps/email-gateway/SECRET_KEY
 UPTIME_KUMA_FPP_ANALYTICS_UPDATER_PUSH_URL=op://vps/config/UPTIME_KUMA_FPP_ANALYTICS_UPDATER_PUSH_URL
 # In-app feedback → factory door on the mini (tailnet). The VPS has no MagicDNS, so
@@ -58,10 +56,6 @@ EXPRESS_SESSION_SECRET=op://vps/clickstack/EXPRESS_SESSION_SECRET
 # Read-only ClickHouse user for Argo's dashboards: ARGO_RO_PASSWORD is what Argo uses, the SHA256 of the same value
 # is what ClickHouse checks (clickstack/argo-ro-user.xml). Both written together, docs/observability.md → Dashboard read access.
 ARGO_RO_PASSWORD_SHA256=op://vps/clickstack/ARGO_RO_PASSWORD_SHA256
-# HyperDX ingestion key (public by design, same value browser bundles embed). Nothing
-# here sends it: Traefik and every VPS service use the unauthed :4319 receiver. Kept for
-# the cross-host / browser tier (op://vps/argo/HYPERDX_API_KEY_PROD, README → Secrets).
-HYPERDX_API_KEY=op://vps/argo/HYPERDX_API_KEY_PROD
 
 # --- imgproxy (apps/imgproxy/compose.yml — image CDN over the img/ prefix) ---
 # Shares the existing object-storage bucket with the backups below, so the key

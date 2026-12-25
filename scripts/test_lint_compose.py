@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import pathlib
 import unittest
 
@@ -68,6 +69,17 @@ class LintComposeTest(unittest.TestCase):
         self.assertEqual(errors({lint.INGEST_UNTRACED_LABEL: "false"}), [])
         self.assertEqual(len(errors({})), 1)
         self.assertEqual(len(errors({lint.INGEST_UNTRACED_LABEL: "true"})), 1)
+
+    def test_cron_and_injected_templates_hold_nothing_that_breaks_them(self):
+        # The lines of f147cf4 (five Sundays without a run) and cf394cd (a failed inject), before their fixes.
+        cron = """PATH=/usr/bin\n# 100% comment\n30 4 * * 0 jkrumm /bin/bash -c 'echo "=== $(date -u +%FT%TZ)"'\n"""
+        self.assertEqual(len(lint.lint_cron("cron/x", cron)), 1)
+        self.assertEqual(lint.lint_cron("cron/x", cron.replace("%", "\\%")), [])
+        template = "# the field to the item first, an op:// ref to a missing field fails the inject.\nX=op://vps/a/b\n"
+        self.assertEqual(len(lint.lint_template("apps/x/.env.tpl", template)), 1)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(pathlib.Path(__file__).parent.parent)
+        self.assertEqual(lint.lint_text_files(), [])
 
     def test_internal_pipelines_scrub_client_addresses(self):
         def config(logs_processors, error_mode="propagate"):

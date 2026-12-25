@@ -128,11 +128,41 @@ def lint_dev_tag(dev, monitoring):
     return []
 
 
+# Crontab turns an unescaped % into a newline: the command is cut there and the job does nothing.
+CRON_ASSIGNMENT = re.compile(r"^\s*[A-Za-z_]\w*\s*=")
+# `op inject` reads a reference wherever it stands, a comment included, and fails on one it cannot resolve.
+# The root templates are read by `op run` alone and keep theirs.
+INJECTED_TEMPLATES = ("apps/*/.env.tpl", "apps/shutterflow/key-broker.env.tpl", "cron/*.env.tpl")
+
+
+def lint_cron(path, text):
+    return [f"{path}:{number}: unescaped % ends the cron command here (write \\%)"
+            for number, line in enumerate(text.splitlines(), 1)
+            if not line.lstrip().startswith("#") and not CRON_ASSIGNMENT.match(line) and re.search(r"(?<!\\)%", line)]
+
+
+def lint_template(path, text):
+    return [f"{path}:{number}: comment holds an op reference, which `op inject` reads (drop the scheme)"
+            for number, line in enumerate(text.splitlines(), 1)
+            if line.lstrip().startswith("#") and "op://" in line]
+
+
+def lint_text_files():
+    cron = [p for p in glob.glob("cron/*") if not p.endswith(".env.tpl")]
+    templates = [p for pattern in INJECTED_TEMPLATES for p in glob.glob(pattern)]
+    errors = []
+    for paths, lint in ((cron, lint_cron), (templates, lint_template)):
+        for path in sorted(paths):
+            with open(path) as f:
+                errors += lint(path, f.read())
+    return errors
+
+
 def load_compose(path):
     with open(path) as f:
         config = yaml.safe_load(f)
     if not isinstance(config, dict):
-        raise RuntimeError(f"{path}: not a compose mapping")
+        raise RuntimeError(f"{path}: not a YAML mapping")
     return config
 
 
@@ -146,6 +176,10 @@ def main():
     errors += lint_collector(collector, load_compose(collector))
     traefik = "traefik/traefik.yml"
     errors += lint_traefik(traefik, load_compose(traefik))
+    # Traefik hot-reloads these and keeps the old config when one does not parse: a broken file is silent in prod.
+    for path in sorted(glob.glob("traefik/dynamic/*")):
+        load_compose(path)
+    errors += lint_text_files()
     # The dev stack mirrors prod and is not held to the prod invariants: syntax, and the ClickStack tag.
     errors += lint_dev_tag(load_compose("compose.dev.yml"), load_compose("compose.monitoring.yml"))
     for line in errors:

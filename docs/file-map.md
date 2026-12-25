@@ -82,7 +82,7 @@ cron/email-gateway-backup     email-gateway SQLite backup, daily 03:45
 cron/draw-objects-backup      Draw object copy, daily 03:50
 cron/key-broker-state-backup  Key broker purge-ledger backup, daily 03:55
 cron/fpp-cert-sync            MariaDB TLS cert sync, every 6h
-cron/docker-prune             Daily prune: 04:30 prod daemon (images >48h unused except RollHook's, build cache capped 3 GB, never volumes), 04:35 gh-runner rootless daemon (images, volumes without the vps.prune.keep label, cache capped 3 GB — `--filter until=` matches nothing on this engine), 04:40 scripts/gh-runner-clean.sh, 04:45 scripts/exp-sweep.sh, 05:00 scripts/disk_budget.py; every 15 min scripts/disk-pressure.sh (acts only at >=82 %) (make prune-cron-install; budget table: docs/disk.md)
+cron/docker-prune             Daily prune: 04:30 prod daemon (images >48h unused except RollHook's, build cache capped 3 GB, never volumes), 04:35 gh-runner rootless daemon (images, volumes without the vps.prune.keep label, cache capped 3 GB — `--filter until=` matches nothing on this engine), 04:40 scripts/gh-runner-clean.sh, 04:45 scripts/exp-sweep.sh, 05:00 scripts/disk_budget.py; every 15 min scripts/disk-pressure.sh (acts only at >=82 %) (make cron-install; budget table: docs/disk.md)
 cron/disk-watch               Root-disk alert every 15 min: ntfy `alerts` at >= 80 % of bytes or inodes (scripts/disk-watch.sh, env seeded from cron/disk-watch.env.tpl)
 config/journald-vps.conf      journald SystemMaxUse=1G (setup.sh, make journald-install)
 README.md → Secrets           All secret variable names with setup instructions (no values in repo)

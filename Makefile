@@ -76,7 +76,7 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
         edge-cache-status edge-cache-apply \
         basalt-ui-marketing-up basalt-ui-marketing-down \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-key-broker-image shutterflow-key-broker-deploy \
-        pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address db-shared dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove dev-pg-container-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune prune-cron-install \
+        pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade clickstack-snapshot clickstack-rehearse-restore host-agent-recreate \
         check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
         traefik-sync traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
@@ -467,10 +467,6 @@ pg-fresh-build:
 pg-address:
 	@docker inspect -f '{{(index .NetworkSettings.Networks "postgres-net").IPAddress}}' postgres
 
-## Retired (dev): the `shared` database and argo_agw_ro are declared in dotfiles config/postgres/cluster.yaml.
-db-shared:
-	@echo "db-shared is retired. Edit dotfiles config/postgres/cluster.yaml, then make -C ~/SourceRoot/dotfiles pg-apply"; exit 1
-
 ## Materialize /etc/vps/*.env for cron jobs from cron/*.env.tpl (via op inject).
 ## Re-run after rotating a referenced secret.
 cron-env-seed: require-prod
@@ -642,15 +638,6 @@ gh-actions-launchd-remove: require-dev
 gh-actions-telemetry-run: require-dev
 	@secrets-run run --env-file=launchd/gh-actions-telemetry.env.tpl -- python3 -I scripts/gh-actions-telemetry.py
 
-## Dev — remove the stale `postgres` container of the retired compose.dev.yml service (the mini's
-## Postgres is the Homebrew server). Removes the container only: the volume vps_postgres-dev-data
-## was removed 2026-11-21 (dotfiles issue 1163). Idempotent; only acts on a container that
-## carries the vps compose-project label, never on one that merely shares the name.
-dev-pg-container-remove: require-dev
-	@id=$$(docker ps -aq --filter name='^/postgres$$' --filter label=com.docker.compose.project=vps --filter label=com.docker.compose.service=postgres); \
-	if [ -z "$$id" ]; then echo "  ✓ no stale postgres container (nothing to remove)"; exit 0; fi; \
-	docker rm -f "$$id" >/dev/null && echo "  ✓ stale postgres container removed (container only; volume vps_postgres-dev-data was removed 2026-11-21)"
-
 ## Dev — DESTROY and re-initialize the local FPP MariaDB volume. Destructive.
 ## The only in-place way to change a root password whose volume predates the
 ## dev-only credentials: unlike Postgres, MariaDB root has no socket-trust path,
@@ -715,14 +702,6 @@ prune:
 	@echo ""
 	@echo "✓ Done. Volumes left intact — run 'docker volume prune' manually if you really mean it."
 
-## Install the daily image + build-cache prune cron (cron/docker-prune → /etc/cron.d).
-## Prod-only, idempotent; setup.sh installs the same file on a fresh server. Prints
-## what the next run would reclaim.
-prune-cron-install: require-prod
-	sudo install -o root -g root -m 644 cron/docker-prune /etc/cron.d/docker-prune
-	@echo "  ✓ /etc/cron.d/docker-prune installed (daily 04:30-05:00 — images, size-capped build cache, runner leftovers, exp scratch, disk budget; every 15 min the disk-pressure reclaim; never prod volumes)"
-	@docker system df | awk 'NR==1 || /^Images|^Build Cache/'
-
 # Repo contract — the four targets every repo with a runtime ships.
 # Spec: dotfiles docs/agents-md.md §Repo contract. check is local and
 # side-effect-free; deploy / verify / logs act on one app at a time via APP=<name>,
@@ -779,10 +758,10 @@ check:
 
 _check-shell:
 	@echo "→ bash -n over shell scripts"; \
-	for f in scripts/*.sh apps/*/scripts/*.sh clickstack/*.sh; do bash -n "$$f" || exit 1; done
+	for f in scripts/*.sh apps/*/scripts/*.sh clickstack/*.sh agent/*.sh; do bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		echo "→ shellcheck -S warning"; \
-		shellcheck -S warning scripts/*.sh apps/*/scripts/*.sh clickstack/*.sh || exit 1; \
+		shellcheck -S warning scripts/*.sh apps/*/scripts/*.sh clickstack/*.sh agent/*.sh || exit 1; \
 	else echo "WARN: shellcheck not installed — skipping (CI runs it)"; fi
 
 _check-compose:
@@ -823,7 +802,6 @@ _check-disk:
 	@bash scripts/test_clickstack_stop.sh
 	@bash scripts/test_backup_factory_files.sh
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
-	@python3 -I scripts/disk_budget.py --table
 
 ## Write the dashboard and three alerts of every registry entry marked `standard:` into observability/
 ## (docs/observability.md → Standard defaults). gen-standard-check fails when a committed file differs.

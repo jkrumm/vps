@@ -31,7 +31,7 @@ no row covers.
 
 ## The daily jobs
 
-All in `cron/docker-prune` (`make prune-cron-install`), each logs one line per step:
+All in `cron/docker-prune` (`make cron-install`), each logs one line per step:
 
 | Time | Job | Log |
 |-|-|-|

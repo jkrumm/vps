@@ -183,7 +183,6 @@ Single-tenant DB for Free Planning Poker, quarantined in `apps/fpp/` because it'
 | Variable | Value | How to get |
 |-|-|-|
 | `FPP_SERVER_SECRET`, `FPP_ANALYTICS_SECRET_TOKEN` | `<generated>` | `openssl rand -hex 32` — bearer tokens between Vercel and fpp-server/fpp-analytics |
-| `FPP_SERVER_SENTRY_DSN`, `FPP_ANALYTICS_SENTRY_DSN` | `https://...@sentry.io/...` | Per-service Sentry DSN |
 | `FPP_EMAIL_GATEWAY_SECRET_KEY` | `<secret>` | email-gateway bearer key for fpp-analytics (`op://vps/email-gateway/SECRET_KEY`); the URL is `http://email-gateway:3010` in compose |
 | `UPTIME_KUMA_FPP_ANALYTICS_UPDATER_PUSH_URL` | `https://...` | Heartbeat URL for the 10-min sync sidecar (separate Kuma monitor) |
 | `FPP_VISITOR_KEY` | `<generated>` | `openssl rand -hex 32` stored as `op://vps/fpp/VISITOR_KEY` — fpp-api's key for its visitor hash; the app refuses to start without it |
@@ -207,19 +206,14 @@ walkthrough + provisioning + verification: [docs/image-cdn.md](docs/image-cdn.md
 **shutterflow (share server + CDN)**
 
 All in `op://vps/shutterflow/*` via `apps/shutterflow/.env.tpl` (`make shutterflow-env`); only
-`SHUTTERFLOW_DB_PASSWORD` is also in the root `.env.tpl`. Both B2
-keys are name-prefix-restricted to `shutterflow/prod/derivatives/` — they cannot reach `img/`,
-`backups/` or the desktop's `shutterflow/prod/masters/`. No masters key ever lives here.
+`SHUTTERFLOW_DB_PASSWORD` is also in the root `.env.tpl`.
 
 | Variable | Value | How to get |
 |-|-|-|
 | `SHUTTERFLOW_DB_PASSWORD` | `<secret>` | `openssl rand -hex 32` |
 | `SHUTTERFLOW_BETTER_AUTH_SECRET` | `<secret>` | `openssl rand -base64 48` |
 | `SHUTTERFLOW_IMGPROXY_KEY` / `_SALT` | `<hex>` | `openssl rand -hex 32` each — shared by the share server (signs) and imgproxy (verifies) |
-| `SHUTTERFLOW_RESEND_API_KEY` | `<secret>` | Resend `sending_access` key restricted to the `shutterflow.app` domain |
 | `SHUTTERFLOW_GOOGLE_CLIENT_ID` / `_SECRET` | `<secret>` | Google Cloud OAuth client (redirect `https://shutterflow.app/api/auth/callback/google`) |
-| `SHUTTERFLOW_STORAGE_B2_KEY_ID` / `_APP_KEY` | `<key-id>` / `<secret>` | `b2 key create --bucket <bucket> --name-prefix shutterflow/prod/derivatives/ shutterflow-prod-derivatives-server listBuckets,listFiles,readFiles,writeFiles,deleteFiles` |
-| `SHUTTERFLOW_CDN_B2_KEY_ID` / `_APP_KEY` | `<key-id>` / `<secret>` | `b2 key create --bucket <bucket> --name-prefix shutterflow/prod/derivatives/ shutterflow-prod-derivatives-cdn listBuckets,listFiles,readFiles` |
 | `SHUTTERFLOW_B2_BUCKET` / `_ENDPOINT` / `_REGION` | | Reused from `op://common/backblaze-s3/*` |
 | `SHUTTERFLOW_TRUSTED_PROXIES` | `<cidr>` | Not a secret — `make shutterflow-env` reads the `proxy` network subnet from docker |
 
@@ -271,7 +265,6 @@ it after rotating any referenced secret.
 | `NTFY_TOKEN` | `tk_...` | `op read "op://common/ntfy/TOKEN" --account tkrumm` — one token for every ntfy publisher: Watchtower and RollHook (topic `updates`), the HyperDX webhook (topic `alerts`). |
 | `EXPRESS_SESSION_SECRET` | `<generated>` | Generate: `openssl rand -hex 32` — HyperDX session encryption |
 | `ARGO_RO_PASSWORD_SHA256` | `<sha256-hex>` | sha256 of the `ARGO_RO_PASSWORD` field next to it (what Argo connects with). ClickHouse read-only user `argo_ro`; both fields are written together, see `docs/observability.md` → Dashboard read access. |
-| `HYPERDX_API_KEY` | `<ingestion-key>` | HyperDX UI → Team Settings → API Keys → Ingestion API Key. No longer required by Traefik — browser SDKs still embed it (`op://vps/argo/HYPERDX_API_KEY_PROD`). See `docs/observability.md`. |
 
 **RollHook**
 

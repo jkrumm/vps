@@ -18,7 +18,7 @@
 # Stopped containers are left alone too: RollHook's rollout leaves none, and a stopped one is
 # evidence worth reading before it goes.
 # The log gets the totals only (the per-image `deleted:` lines were 57 KB of noise).
-# Install: make prune-cron-install   (copies to /etc/cron.d, or setup.sh section 12)
+# Install: make cron-install   (copies to /etc/cron.d, or setup.sh section 12)
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 

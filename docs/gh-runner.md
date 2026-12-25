@@ -250,5 +250,5 @@ crashes at every start never reaches systemd's start limit): a push to the ntfy 
 runner process that dies (OOM, crash) is restarted by systemd (`Restart=on-failure` in the
 setup's drop-in; the unit itself has none).
 
-A change to `cron/docker-prune` only takes effect after `make prune-cron-install ENV=prod` on
+A change to `cron/docker-prune` only takes effect after `make cron-install ENV=prod` on
 the VPS.

@@ -12,7 +12,7 @@ Signal sink: `factory signal file --repo <owner>` when the factory CLI is on PAT
 `alerts` topic (DOMAIN and NTFY_TOKEN from /etc/vps/disk-watch.env); else the log line says "no sink".
 
 Usage: disk_budget.py [--table] [--budget FILE] [--status FILE] [--state FILE] [--dry]
-  --table   only the sum check (what `make check` runs); measures nothing
+  --table   only the sum check; measures nothing
 """
 import argparse
 import fnmatch

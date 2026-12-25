@@ -76,8 +76,8 @@ superuser-owned; the app role that migrates owns the journal table it creates th
 `make pg-sync-schema SCHEMA=<app>` pulls just that schema from prod over SSH, using the
 app's own least-priv role. The convention is fixed: **role name == schema name**, and the
 password env var is **`UPPER(schema)_DB_PASSWORD`** (so `argo` → `ARGO_DB_PASSWORD`). App
-repos call `make -C ../vps pg-sync-schema SCHEMA=<app> ENV=dev` (argo's `bun db:sync` does
-exactly this). The local side is the mini's Homebrew Postgres (127.0.0.1:5432, as the schema's role). There is no
+repos call `make -C ../vps pg-sync-schema SCHEMA=<app> ENV=dev` (argo does not: its
+`bun db:sync` copies from the mini). The local side is the mini's Homebrew Postgres (127.0.0.1:5432, as the schema's role). There is no
 whole-DB sync: that server is a maintained instance (`agent_workflows` lives in it), so `sync-from-prod` was
 retired. `make restore-local` (MacBook-only S3 DR drill) drops and restores the dump's schemas inside `${POSTGRES_DB}`
 and leaves every other database alone.

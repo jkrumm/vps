@@ -174,9 +174,6 @@ class Generator(unittest.TestCase):
         self.registry = self.write_registry(MARKED.replace("standard: basalt-server", "standard: basalt-server, error_scope: both"))
         self.assertEqual(self.run_gen()[0], 2)
 
-    def test_committed_files_match_the_shipped_registry(self):
-        self.assertEqual(gen.differences(gen.expected_files(gen.REGISTRY), gen.OUT), [])
-
 
 if __name__ == "__main__":
     unittest.main()

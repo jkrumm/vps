@@ -17,9 +17,7 @@ MARIADB_ROOT_PASSWORD=op://vps/mariadb/ROOT_PASSWORD
 MARIADB_FPP_PASSWORD=op://vps/mariadb/FPP_PASSWORD
 
 FPP_SERVER_SECRET=op://vps/fpp/SERVER_SECRET
-FPP_SERVER_SENTRY_DSN=op://vps/fpp/SERVER_SENTRY_DSN
 FPP_ANALYTICS_SECRET_TOKEN=op://vps/fpp/ANALYTICS_SECRET_TOKEN
-FPP_ANALYTICS_SENTRY_DSN=op://vps/fpp/ANALYTICS_SENTRY_DSN
 FPP_EMAIL_GATEWAY_SECRET_KEY=op://vps/email-gateway/SECRET_KEY
 
 # Umami read access for fpp-api (statistics job): the common URL and a view-only user's key, as in the root .env.tpl.
