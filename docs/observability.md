@@ -140,9 +140,9 @@ ClickHouse actually received, and runs three standing queries. It is the factory
 |-|-|-|
 | `unregistered` | a `service.name` emitted in 7 days that is not in the registry (add it in the change that makes it emit) | 0 rows in 7 d |
 | `silent` | a signal the registry expects has no rows for more than 24 h (or none in 7 d) | newest row ≤ 24 h old |
-| `environment` | `deployment.environment.name` is missing, not `prod`/`dev`, or differs from the registry's `env` | 0 rows |
+| `environment` | `deployment.environment.name` is missing, not `prod`/`dev`, or differs from the registry's `env` | 0 rows; for `host: client`, share ≤ 1 % (a cached browser bundle outlives its fix) |
 | `namespace` | `service.namespace` is missing | 0 rows |
-| `version` | `service.version` is missing or `local`, `dev`, `unknown`, `latest`, `0.0.0`, on a `prod` service | 0 rows |
+| `version` | `service.version` is missing or `local`, `dev`, `unknown`, `latest`, `0.0.0`, on a `prod` service | 0 rows; for `host: client`, share ≤ 1 % |
 | `host` | `host.name` is missing or a 12–64 character hex string (a container ID); skipped for registry `host: client` | 0 rows |
 | `body-empty` | more than 1 % of a service's log records have an empty `Body` | share ≤ 1 % |
 | `untraced-logs` | the share of logs without a `TraceId` is above `budget.untraced_logs` | share ≤ ceiling |
