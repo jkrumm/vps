@@ -117,7 +117,7 @@ ssh vps "journalctl -p warning -n 100 --no-pager 2>/dev/null | grep -iE 'sudo|pa
 
 ### Phase 6: Backup Status
 
-Four daily backups, separate S3 prefixes:
+Five daily backups, separate S3 prefixes:
 
 ```bash
 ssh vps "cd ~/vps && op run --env-file=.env.tpl -- bash -c '
@@ -127,6 +127,8 @@ ssh vps "cd ~/vps && op run --env-file=.env.tpl -- bash -c '
   aws s3 ls \$AWS_S3_BUCKET/backups/vps/mariadb/ --endpoint-url \$AWS_S3_ENDPOINT | sort | tail -2
   echo \"--- email-gateway (cron 03:45):\"
   aws s3 ls \$AWS_S3_BUCKET/backups/vps/email-gateway/ --endpoint-url \$AWS_S3_ENDPOINT | sort | tail -2
+  echo \"--- key-broker-state (cron 03:55):\"
+  aws s3 ls \$AWS_S3_BUCKET/backups/vps/key-broker-state/ --endpoint-url \$AWS_S3_ENDPOINT | sort | tail -2
   echo \"--- draw-objects (cron 03:50, copy log):\"
   tail -2 /home/jkrumm/draw-objects-backup.log
 '"
@@ -142,7 +144,7 @@ The draw-objects copy only adds new drawings, so its object dates say nothing: t
 If a backup looks stale, also check cron logs:
 
 ```bash
-ssh vps "grep -E 'pg-backup|fpp-mariadb-backup|email-gateway-backup|draw-objects-backup|fpp-cert-sync' /var/log/syslog 2>/dev/null | tail -10 || journalctl -u cron -n 20 --no-pager"
+ssh vps "grep -E 'pg-backup|fpp-mariadb-backup|email-gateway-backup|draw-objects-backup|key-broker-state-backup|fpp-cert-sync' /var/log/syslog 2>/dev/null | tail -10 || journalctl -u cron -n 20 --no-pager"
 ```
 
 ### Phase 7: Pending Updates

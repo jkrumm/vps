@@ -4,6 +4,7 @@
 # Kuma URL is logged and pushes nothing.
 set -u
 shopt -s nullglob
+command -v jq >/dev/null || { echo "✗ the test needs jq on the host" >&2; exit 1; }
 here="$(cd "$(dirname "$0")" && pwd)"
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 bin="$root/bin"; vols="$root/vols"; s3="$root/s3"
@@ -51,6 +52,7 @@ script=${script//\/data/$from}
 script=${script//\/out/$to}
 exec sh -euc "$script"
 STUB
+printf '#!/usr/bin/env bash\nexit 0\n' > "$bin/apk"
 chmod +x "$bin"/*
 
 export ROOT="$root" S3="$s3" VOLS="$vols" PATH="$bin:$PATH"
@@ -76,6 +78,18 @@ check pushed 'push/x?status=up&msg=backup_ok'
 scratch="$root/restore"; mkdir "$scratch"
 check tar -xzf "${objects[0]}" -C "$scratch"
 check cmp "$scratch/purges.json" "$ledger/purges.json"
+
+# A ledger that is missing or not JSON is refused: nothing is uploaded and the run is pushed down.
+rm "$ledger/purges.json"
+refuse backup
+leftover=("$s3"/*)
+check test "${#leftover[@]}" = 0
+check pushed 'status=down&msg=backup_failed'
+printf 'not json' > "$ledger/purges.json"
+refuse backup
+leftover=("$s3"/*)
+check test "${#leftover[@]}" = 0
+printf '{"purges":[{"account":"a1","until":"2027-01-01"}]}\n' > "$ledger/purges.json"
 
 # A missing volume (a mistyped name) is refused before docker run creates an empty one.
 export KEY_BROKER_STATE_VOLUME=shutterflow_typo

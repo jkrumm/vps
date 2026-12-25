@@ -6,7 +6,8 @@
 # The volume shutterflow-key-broker-state (compose project "shutterflow", apps/shutterflow/compose.yml)
 # holds the broker's purge ledger: closed accounts and their grace periods. Nothing else keeps it; it
 # cannot be rebuilt from git or 1Password (docs/object-storage.md). It is read through a one-shot alpine
-# container, read-only, so the running broker is neither stopped nor touched.
+# container, read-only, so the running broker is neither stopped nor touched. The run refuses a
+# ledger that is missing or not JSON: an archive without it would pass every other check.
 #
 # Required env vars (from 1Password via .env.tpl):
 #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
@@ -54,6 +55,8 @@ docker run --rm \
   -v "${WORK}/out:/out" \
   -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
   alpine:3 sh -euc '
+    apk add --no-cache -q jq >/dev/null
+    jq -e . /data/purges.json > /dev/null || { echo "purges.json is missing or not JSON" >&2; exit 1; }
     tar -C /data -czf /out/state.tar.gz .
     chown "${HOST_UID}:${HOST_GID}" /out/state.tar.gz
   '
