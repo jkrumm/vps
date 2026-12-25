@@ -49,20 +49,30 @@ setup() {
   ensure_user_cpu_weight
 }
 
+# Process ids of the user and of its subordinate ids. Filtered here: the range as a pkill argument is
+# longer than one argument may be.
+step_pids() {
+  ps -eo pid=,uid= | awk -v uid="$1" -v lo="${SUBID_RANGE%-*}" -v hi="${SUBID_RANGE#*-}" \
+    '$2 == uid || ($2 >= lo && $2 <= hi) { print $1 }'
+}
+
 # The user's processes end before its network rule goes: no moment in which one runs without it.
 remove() {
   if id "${STEP_USER}" >/dev/null 2>&1; then
-    local uid ids
+    local uid pids
     uid="$(id -u "${STEP_USER}")"
-    ids="${uid},$(seq -s, "${SUBID_RANGE%-*}" "${SUBID_RANGE#*-}")"
     loginctl disable-linger "${STEP_USER}"
     systemctl stop "user@${uid}.service"
-    pkill -KILL -U "${ids}" || [[ $? -eq 1 ]] || die "could not signal ${STEP_USER}'s processes"
     for _ in $(seq 1 30); do
-      pgrep -U "${ids}" >/dev/null || break
+      pids="$(step_pids "${uid}")"
+      [[ -n "${pids}" ]] || break
+      # One that ended since the listing makes kill fail; the next listing is the verdict.
+      # shellcheck disable=SC2086
+      kill -KILL ${pids} || true
       sleep 1
     done
-    ! pgrep -U "${ids}" >/dev/null || die "${STEP_USER} still runs processes; its network rule stays"
+    pids="$(step_pids "${uid}")"
+    [[ -z "${pids}" ]] || die "${STEP_USER} still runs processes (${pids//$'\n'/ }); its network rule stays"
     # userdel also drops the subordinate id ranges.
     userdel -r "${STEP_USER}"
     echo "  ✓ ${STEP_USER} and ${STEP_HOME} removed"
