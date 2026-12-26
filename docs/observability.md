@@ -645,6 +645,9 @@ The older hand-written alerts (email-gateway ops, shutterflow ops, VPS edge/erro
 Not covered: `agw`, `agw-gateway`, `opencode` (tooling; their error spans carry no HTTP status and
 sit at 5–6 % steady state), the error logs of `linewatch-app` and `agw-audio` (both on the mini, which `VPS error logs` no
 longer counts), and `traefik` (the `VPS edge` alerts).
+The `Edge p95 latency` tile and its alert leave out `cdn.shutterflow.app`: its requests are image renders, and one
+visitor opening an uncached gallery holds the p95 at 3 to 8 s. A slow render alone no longer alerts. A 5xx that
+imgproxy answers still does (`shutterflow imgproxy 5xx >= 3 (15m)`, both legs).
 
 Alerts themselves are code too: the same `hyperdx-export`/`hyperdx-apply`
 targets also cover `observability/alerts/*.json`, using the REST v2 `/alerts`
