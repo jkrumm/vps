@@ -42,7 +42,7 @@ description: Documentation maintenance — sync compose files against README/AGE
 
 Run to get full variable list:
 ```bash
-grep -h '\${' compose*.yml scripts/*.sh | grep -oE '\$\{[A-Z_]+\}' | sort -u
+grep -h '\${' compose*.yml apps/*/compose.yml scripts/*.sh | grep -oE '\$\{[A-Z_]+\}' | sort -u
 ```
 
 ### Network Documentation

@@ -413,9 +413,8 @@ The browser SDK needs the ingestion key in its bundle (`VITE_HYPERDX_API_KEY`
 for Vite, etc.). This is **public-by-design** — same pattern as Sentry DSN,
 Datadog client token, PostHog public key.
 
-The key lives at `op://vps/argo/HYPERDX_API_KEY_PROD` and is fanned out to every
-GitHub repo via dotfiles' `make github-config` (single source of truth, rotation
-= update 1P + re-run + redeploy consumers).
+The key lives at `op://vps/argo/HYPERDX_API_KEY_PROD`, in 1Password only: it is not copied to the GitHub
+repos. A build on the mini reads it from there, as argo's `scripts/deploy.sh` does (`secrets-run read`).
 
 ## Adding a new service that exports OTLP
 
@@ -445,8 +444,9 @@ No auth wiring, no secrets.
    - "traefik.http.routers.<app>-otel-traces.service=clickstack-otel@docker"
    - (same four for /v1/logs)
    ```
-2. In your build, pull the public ingestion key from `${{ secrets.HYPERDX_API_KEY_PROD }}`
-   and pass to the bundler (e.g. `--build-arg VITE_HYPERDX_API_KEY=...`)
+2. In your build on the mini, read the public ingestion key from 1Password
+   (`secrets-run read op://vps/argo/HYPERDX_API_KEY_PROD`) and pass it to the bundler (e.g.
+   `VITE_HYPERDX_API_KEY=...`), as argo's `scripts/deploy.sh` does
 3. SDK init: point `url` at `window.location.origin` (same-origin, no CORS preflight)
 
 ### Cross-host (homelab → VPS)

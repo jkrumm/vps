@@ -193,6 +193,26 @@ rsync -rt homelab:/mnt/hdd/backups/vps-mini-postgres/factory-files/ ~/.software-
 
 ## Postgres major-version upgrade
 
-Same restore mechanism: `make backup`, bump the image tag in
-`compose.infra.yml`, then restore into the new container via the gated
-`scripts/restore-pg.sh` (or `pg_upgrade` in place). Always test on a copy first.
+A new major cannot read the old data directory (`PGDATA`, `pgdata/` in the volume `vps_postgres-data`), so
+this is a dump and restore in a maintenance window. Test it on a copy first. A plain `make deploy` of a
+bumped image would start the new server on the old folder: follow this order.
+
+1. Stop every app that uses Postgres. On the VPS: `make backup` (still the old version) and note the dump's
+   file name.
+2. Stop the server and move the old folder aside, where it stays as the way back:
+
+   ```bash
+   make infra-down
+   docker run --rm -v vps_postgres-data:/data alpine mv /data/pgdata /data/pgdata.old
+   ```
+
+3. Move the version pins together: `image: postgres:18` in `compose.infra.yml`, both `postgres:18` in
+   `scripts/backup-pg.sh`, the one in `scripts/restore-pg.sh` and the table in `README.md`. The mini's dev
+   server (`postgresql@18`: dotfiles, `Makefile`, `scripts/lib-pg-dev.sh`, `scripts/pg-fresh-build.sh`,
+   `scripts/telemetry-lint.py`) follows, so it can read the new dumps. Push, then on the VPS `git pull` and
+   `make infra-up`: the new server starts on an empty folder.
+4. Restore as in "Restore prod" above, steps a to c, with the dump from step 1. Then `make pg-restart`,
+   check, and start the apps.
+
+Way back: `make infra-down`, delete the new `pgdata`, rename `pgdata.old` to `pgdata`, revert the pins,
+`make infra-up`. Delete `pgdata.old` only once the new version is verified.

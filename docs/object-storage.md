@@ -34,6 +34,5 @@ The `key-broker-state/` archive is the shutterflow key broker's purge ledger (`s
 - **`rollhook-data`** holds the SQLite DB, and job logs: deploy history only (images live in the host's Docker). Rebuildable by re-running each app's CI.
 - **Postgres roles/globals** are not in the dump; `make pg-apply` recreates them from `config/postgres/cluster.yaml` (DR order: apply → restore → apply, `docs/disaster-recovery.md`).
 
-HomeLab backup scripts write their own `backups/homelab/<service>/` prefix
-using the same `AWS_*` credentials (`common` vault) — not enumerated here
-since none exist yet.
+HomeLab writes under `backups/homelab/` with the same credentials (`common` vault): its restic
+repository is `backups/homelab/restic` (HomeLab's `docs/backups.md`, not enumerated here).

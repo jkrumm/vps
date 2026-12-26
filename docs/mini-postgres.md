@@ -129,10 +129,8 @@ To prove a restore without touching the live server at all, point it at a scratc
 | 2026-11-14 | `20261114T103340Z` of the bare server, pulled from `homelab:/mnt/hdd/backups/vps-mini-postgres` layout (probe directory, deleted afterwards) | scratch cluster, PostgreSQL 18.7 | pass: `postgres` 0 tables / 0 rows, `weatherorb_accounts_test` 15 / 4, `weatherorb_dbos` 13 / 383 989, `weatherorb` 43 / 38 631 246 — every row count and relation-kind count equal to `counts.tsv`; fetch 16 min, restore+count 5 min |
 
 This record predates the cutover (the backup was taken while the bare server held weatherorb only).
-Every nightly run repeats the drill on its own backup; the first nightly after the cutover is the
-proof for the full database set — check `~/Library/Logs/vps-pg-backup.log` for
-`DRILL PASS: ... 7 database(s)` (`shared`, `agent_workflows`, `weatherorb`, `weatherorb_dbos`, `athena`,
-`postgres`, `spike_s1`).
+Every nightly run repeats the drill on its own backup, and the full database set has passed it:
+`DRILL PASS` on 2026-11-15, 9 databases (`~/Library/Logs/vps-pg-backup.log`).
 
 ### Lock-table sizing
 

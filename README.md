@@ -101,9 +101,9 @@ RollHook-managed images are named `rollhook.jkrumm.com/<name>`: a `docker push` 
 | photo-gallery | nginx:alpine | Static Astro photo gallery — content rsynced from laptop via photo-flow CLI | auto |
 | imgproxy | ghcr.io/imgproxy/imgproxy:v4 | Image CDN — on-the-fly resize/convert over a private B2 bucket. See [docs/image-cdn.md](docs/image-cdn.md) | auto (v4.x) |
 | shutterflow-share | `rollhook.jkrumm.com/shutterflow-share` | Shutterflow share server (accounts, albums, share links) at `shutterflow.app` | RollHook |
-| shutterflow-imgproxy | ghcr.io/imgproxy/imgproxy:v4.0.20 | Shutterflow's **signed** derivative CDN at `cdn.shutterflow.app` over `shutterflow/prod/derivatives/` | **manual only** (exact pin, Watchtower off) |
+| shutterflow-imgproxy | ghcr.io/imgproxy/imgproxy:v4.0.20 | Shutterflow's **signed** derivative CDN at `cdn.shutterflow.app`; reads the masters under `shutterflow/prod/masters/` | **manual only** (exact pin, Watchtower off) |
 | weatherorb-site | nginx:alpine | The one static page at weatherorb.com (`apps/weatherorb/site`) | auto |
-| email-gateway | `.../email-gateway` | Bun + Resend — FPP contact-form + analytics + SY Serendipity charter-request emails | RollHook |
+| email-gateway | `.../email-gateway` | Bun + SES — FPP contact-form + analytics + SY Serendipity charter-request emails | RollHook |
 | basalt-ui-draw | `.../basalt-ui-draw` | Hosted Draw API behind the draw.basalt-ui.com Worker — Postgres schema `basalt_ui_draw`, scenes under `draw/prod/` | RollHook |
 | basalt-ui-marketing | `.../basalt-ui-marketing` | basalt-ui.com marketing/docs site (Astro) | RollHook |
 | fpp-server, fpp-analytics, fpp-analytics-updater | `.../fpp-*` | Free Planning Poker backend + analytics — see FPP MariaDB exception | RollHook |
@@ -125,13 +125,8 @@ RollHook-managed images are named `rollhook.jkrumm.com/<name>`: a `docker push` 
 
 ## Provisioning a Fresh Server
 
-One-time bring-up: `scripts/setup.sh` (user, SSH hardening, UFW, Docker,
-networks, cron) → Tailscale (`--ssh`, note the IP, never rebind sshd to it) →
-1Password CLI service-account token → verify secrets (below) → `make
-networking-up` → `make fpp-cert-sync` → `make infra-up` → `make pg-apply` (from the mini), then `make pg-restart` → `make monitoring-up` → `make up` →
-`make fpp-mariadb-setup` → Cloudflare tunnel ingress + DNS via the
-`/cloudflare` skill. Full narrated walkthrough, one step at a time, with the
-reasoning behind each: [docs/provisioning.md](docs/provisioning.md).
+One-time bring-up: `scripts/setup.sh` as root, then the checklist in
+[docs/deployment-order.md](docs/deployment-order.md).
 
 ---
 
@@ -207,6 +202,9 @@ walkthrough + provisioning + verification: [docs/image-cdn.md](docs/image-cdn.md
 
 All in `op://vps/shutterflow/*` via `apps/shutterflow/.env.tpl` (`make shutterflow-env`); only
 `SHUTTERFLOW_DB_PASSWORD` is also in the root `.env.tpl`.
+The template also holds the CDN's B2 key from its own item, `op://vps/shutterflow-imgproxy` (`B2_KEY_ID`,
+`B2_APP_KEY`): readFiles only on `shutterflow/prod/masters/`, passed to shutterflow-imgproxy alone. The share
+server holds no masters key.
 
 | Variable | Value | How to get |
 |-|-|-|
@@ -385,7 +383,7 @@ The Mac mini's Postgres is one Homebrew server (declared in dotfiles, not in `co
 a maintained instance with its own backup, restore drill and health probe:
 [docs/mini-postgres.md](docs/mini-postgres.md).
 
-**Postgres major upgrade (e.g., 18 → 19):** Dump with current version, update image tag in `compose.infra.yml`, restore into new container via the gated `scripts/restore-pg.sh` (see `docs/disaster-recovery.md`). Always backup first.
+**Postgres major upgrade (e.g., 18 → 19):** a dump and restore with the old data folder moved aside, not an image bump: `docs/disaster-recovery.md` → Postgres major-version upgrade.
 
 ---
 

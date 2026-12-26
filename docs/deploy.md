@@ -21,6 +21,8 @@ fails the deploy and keeps the baseline: deploy with `APP=`, or remove
 | `traefik/traefik.yml` | `traefik-conf` | `make traefik-recreate` (bind-mounted, `up -d` would keep the old config) |
 | `clickstack/**` | `clickstack-conf` | `make clickstack-recreate` |
 | `cron/*` (not `*.env.tpl`) | `cron` | `make cron-install` (to `/etc/cron.d`) |
+| `agent/config/**` | `host-agent-conf` | `make host-agent-recreate` |
+| `agent/**` (the rest) | `monitoring` | `monitoring-up` |
 | `observability/**` | `hyperdx` | hint only: run `make hyperdx-apply ENV=prod` — deploy never applies dashboards/alerts |
 
 Traefik watches `traefik/live/` (gitignored), never the checkout: a `git pull` alone changes no routing. `traefik-sync` replaces each file by rename, because git unlinks before it writes and Traefik would reload without the file's middlewares. `cron/*.env.tpl` needs `make cron-env-seed`. Infra tokens have no probe: `make verify` skips them, and when the last deploy recorded no app it probes every known app.

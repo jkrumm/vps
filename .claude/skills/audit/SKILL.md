@@ -50,9 +50,9 @@ ssh vps "docker system df"
 **Expected running containers:**
 - Networking: `cloudflared`, `traefik`, `socket-proxy`, `socket-proxy-rollhook`, `rollhook`
 - Infra: `postgres`, `redis`
-- FPP (`apps/fpp/compose.yml`): `mariadb`, `fpp-server`, `fpp-analytics`, `fpp-analytics-updater`
+- FPP (`apps/fpp/compose.yml`): `mariadb`, `fpp-server`, `fpp-analytics`, `fpp-analytics-updater`, `fpp-api`
 - Monitoring: `clickstack`, `host-agent`, `host-probe`, `dozzle`, `watchtower`, `socket-proxy-watchtower`, `socket-proxy-monitoring`, `umami`
-- Apps (RollHook-managed, auto-suffixed dynamic names — match by label, not name): `basalt-ui-marketing`, `email-gateway`, `imgproxy`, `shutterflow-share`, `shutterflow-imgproxy`, `weatherorb-site`, `photo-gallery`
+- Apps (RollHook-managed, auto-suffixed dynamic names — match by label, not name): `basalt-ui-marketing`, `email-gateway`, `imgproxy`, `shutterflow-share`, `shutterflow-imgproxy`, `shutterflow-imgproxy-small`, `shutterflow-key-broker`, `basalt-ui-draw`, `weatherorb-site`, `photo-gallery`
 
 ```bash
 ssh vps "docker ps --format '{{.Label \"com.docker.compose.service\"}}' | sort"

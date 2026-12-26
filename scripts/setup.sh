@@ -131,7 +131,7 @@ ClientAliveInterval 300
 ClientAliveCountMax 2
 # No ListenAddress on purpose — see scripts/setup.sh section 3.
 EOF
-log "SSH config written. Apply with: systemctl restart sshd (keep this session open, verify a second one over Tailscale first)"
+log "SSH config written. Apply with: systemctl restart ssh (keep this session open, verify a second one over Tailscale first)"
 
 # =============================================================================
 # 4. Kernel hardening (sysctl)
@@ -302,27 +302,7 @@ else
 fi
 
 # =============================================================================
-# 9. Private registry login (rollhook.jkrumm.com — RollHook's built-in registry)
-# Stores credentials in ~/.docker/config.json — Docker Compose picks them up
-# automatically when pulling images from rollhook.jkrumm.com.
-# The registry password is a RollHook push-scope token, minted by hand with
-# `docker exec rollhook rollhook token create --scope push` and stored in 1Password.
-# The username is the hardcoded internal user, "rollhook". A fresh server has no
-# token until RollHook runs, so a first run may skip this step.
-# Requires: OP_SERVICE_ACCOUNT_TOKEN set with access to the vps vault.
-# =============================================================================
-if op read "op://vps/rollhook/PUSH_TOKEN" &>/dev/null; then
-  log "Logging into private registry (rollhook.jkrumm.com)..."
-  su - "${DEPLOY_USER}" -c \
-    "op read 'op://vps/rollhook/PUSH_TOKEN' \
-     | docker login rollhook.jkrumm.com -u rollhook --password-stdin"
-else
-  warn "op://vps/rollhook/PUSH_TOKEN not accessible — skipping private registry login."
-  warn "Ensure OP_SERVICE_ACCOUNT_TOKEN is set and has access to the vps vault."
-fi
-
-# =============================================================================
-# 10. Create Docker external networks
+# 9. Create Docker external networks
 # =============================================================================
 log "Creating Docker networks..."
 for network in proxy postgres-net valkey-net monitoring-net mariadb-net; do
@@ -335,7 +315,7 @@ for network in proxy postgres-net valkey-net monitoring-net mariadb-net; do
 done
 
 # =============================================================================
-# 11. Set up repo directory + acme.json
+# 10. Set up repo directory + acme.json
 # =============================================================================
 # Ensure repo dir exists and is owned by deploy user
 mkdir -p "${REPO_DIR}/traefik"
@@ -367,20 +347,19 @@ if [[ -f /etc/vps/op.env ]]; then
 fi
 
 # =============================================================================
-# 12. Install cron jobs (Postgres backup, Postgres liveness, MariaDB backup,
-# MariaDB cert sync, daily Docker image/build-cache prune,
-# root-disk alert)
+# 11. Journal size cap (config/journald-vps.conf; `make journald-install` re-applies it)
 # =============================================================================
-log "Installing cron jobs..."
-for cronfile in pg-backup pg-health email-gateway-backup draw-objects-backup key-broker-state-backup fpp-mariadb-backup fpp-cert-sync docker-prune disk-watch; do
-  cp "${REPO_DIR}/cron/${cronfile}" "/etc/cron.d/${cronfile}"
-  chmod 644 "/etc/cron.d/${cronfile}"
-  chown root:root "/etc/cron.d/${cronfile}"
-done
-
-# Journal size cap (config/journald-vps.conf; `make journald-install` re-applies it).
 install -D -o root -g root -m 644 "${REPO_DIR}/config/journald-vps.conf" /etc/systemd/journald.conf.d/vps.conf
 systemctl restart systemd-journald
+
+# =============================================================================
+# 12. Install cron jobs: every file in cron/ but the env templates, as `make cron-install` does
+# =============================================================================
+log "Installing cron jobs..."
+for f in "${REPO_DIR}"/cron/*; do
+  case "$f" in *.env.tpl) continue ;; esac
+  install -o root -g root -m 644 "$f" "/etc/cron.d/${f##*/}"
+done
 
 # =============================================================================
 # 13. fail2ban for MariaDB (auth failures via journald → DOCKER-USER chain)
@@ -405,28 +384,10 @@ chown -R "${DEPLOY_USER}:${DEPLOY_USER}" "${REPO_DIR}/apps/fpp"
 # =============================================================================
 log ""
 log "============================================================"
-log " Setup complete! Next steps:"
+log " Setup complete! Next: docs/deployment-order.md, from step 1."
 log "============================================================"
-log " 1. Connect Tailscale:    tailscale up  (already done if you see a TS IP)"
-log " 2. Apply SSH hardening:  systemctl restart sshd   (sshd stays on all interfaces;"
-log "                          UFW admits only tailscale0 — verify: ufw status verbose)"
-log " 3. Set 1Password SA:     Create /etc/vps/op.env (read by cron) containing the single line"
-log "                            OP_SERVICE_ACCOUNT_TOKEN=<token from 1Password>"
-log "                          then: chown ${DEPLOY_USER}:${DEPLOY_USER} /etc/vps/op.env && chmod 600 /etc/vps/op.env"
-log "                          Also add it to /home/${DEPLOY_USER}/.bashrc for interactive use, then"
-log "                          source ~/.bashrc && op vault list (verify access)"
-log " 4. Cloudflare Tunnel:    Token already in 1Password (vps/cloudflare-tunnel)"
-log " 5. UFW status:            ufw status verbose"
-log "                          Note: Docker bypasses UFW for published ports — TCP 33306 (MariaDB)"
-log "                          becomes reachable on the public IP as soon as 'make fpp-up' runs."
-log "                          fail2ban handles auth-failure bans via the DOCKER-USER chain."
-log " 6. Start networking:     make networking-up   (issues *.\${DOMAIN} cert via DNS-01)"
-log " 7. Sync TLS cert:        make fpp-cert-sync   (extracts wildcard cert for MariaDB)"
-log " 8. Start infra:          make infra-up   (Postgres must be up before pg-apply)"
-log " 9. Provision DBs:        make pg-apply (from the mini), then make pg-restart on the server"
-log "10. Start monitoring:     make monitoring-up   (Umami needs its pg-apply role and schema)"
-log "11. Start all stacks:     make up   (idempotent: networking → infra → monitoring → fpp)"
-log "12. MariaDB:              make fpp-mariadb-setup"
-log "13. DNS A record:         db.free-planning-poker.com → VPS public IP (DNS-only / grey cloud)"
-log "14. Seed cron env:        make cron-env-seed   (pg-health and disk-watch crons stay broken until this runs)"
+log " Its step 4 creates /etc/vps/op.env (read by cron) with the single line"
+log "   OP_SERVICE_ACCOUNT_TOKEN=<token from 1Password>"
+log " then: chown ${DEPLOY_USER}:${DEPLOY_USER} /etc/vps/op.env && chmod 600 /etc/vps/op.env"
+log " Also export it in /home/${DEPLOY_USER}/.bashrc, then: source ~/.bashrc && op vault list"
 log "============================================================"

@@ -293,8 +293,8 @@ tunnel config change needed.
 A 2000×2000 smoke-test object is **already staged** at
 `img/misc/cdn-smoke-test.jpg` (uploaded with the admin key while provisioning,
 since `images-write` did not exist yet). `rs:fit:800` against it should return
-800×800. Re-run step 1 with the real write key once it exists, to confirm that
-key works too.
+800×800. Run step 1 with the `images-write` key (`op://common/b2-images-write`)
+to confirm that key works too.
 
 ```bash
 # 1. upload a test image with the WRITE key

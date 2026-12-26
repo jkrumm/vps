@@ -1,8 +1,9 @@
 # Edge Cache — Cloudflare cache rules for static RollHook sites
 
 The reusable pattern for putting a static Astro (or any static-output) site
-behind Cloudflare's edge cache, deployed on purge. First adopter: `jkrumm-com` (retired 2026-12-09: the site is a Cloudflare Worker now). `basalt-ui-marketing` is on the
-list to adopt this next — it has no Cache Rule or purge-on-deploy yet.
+behind Cloudflare's edge cache, deployed on purge. First adopter: `jkrumm-com` (retired 2026-12-09: the site is a Cloudflare Worker now). `basalt-ui-marketing` sends these
+headers and its deploy (`basalt-ui`'s `deploy.yml`) already purges `basalt-ui.com`; whether the zone's Cache
+Rule exists has not been checked.
 
 This is a caching pattern for **whole-page HTML sites**, distinct from
 `docs/image-cdn.md`, which covers imgproxy's derivative-image caching
