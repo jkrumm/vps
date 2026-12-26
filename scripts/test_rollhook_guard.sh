@@ -51,6 +51,11 @@ for status in running queued; do
   [ ! -e "$root/up.log" ] || fail "$status job: recreated"
 done
 
+# A failed poll after a job was seen must not let the up through.
+reset; job basalt-ui-marketing running "$past" > "$root/jobs.1"; echo 'not json' > "$root/jobs.2"
+up || fail "failed poll: refused"
+[ "$(cat "$root/n")" -ge 3 ] || fail "failed poll: stopped waiting"
+
 reset; job email-gateway running "$past" > "$root/jobs"
 ROLLHOOK_WAIT_S=0 up || fail "other app's job: refused"
 

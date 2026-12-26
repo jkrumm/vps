@@ -51,15 +51,21 @@ if [ "$mode" = after ]; then
 fi
 
 deadline=$((SECONDS + limit))
-announced=""
+seen=""
 while :; do
-  found=$(blocking) || { warn "query failed"; exit 0; }
-  [ -z "$found" ] && exit 0
+  if found=$(blocking); then
+    [ -z "$found" ] && exit 0
+    [ -n "$seen" ] || echo "  waiting for RollHook: $found" >&2
+    seen=$found
+  else
+    # A job already seen is still running until a later poll says otherwise.
+    [ -n "$seen" ] || { warn "query failed"; exit 0; }
+    found=$seen
+  fi
   if [ "$SECONDS" -ge "$deadline" ]; then
     echo "✗ refusing: RollHook is still deploying after ${limit} s, nothing was recreated:" >&2
     echo "$found" >&2
     exit 1
   fi
-  [ -n "$announced" ] || { echo "  waiting for RollHook: $found" >&2; announced=1; }
   sleep "$poll"
 done
