@@ -27,6 +27,10 @@ fails the deploy and keeps the baseline: deploy with `APP=`, or remove
 
 Traefik watches `traefik/live/` (gitignored), never the checkout: a `git pull` alone changes no routing. `traefik-sync` replaces each file by rename, because git unlinks before it writes and Traefik would reload without the file's middlewares. `cron/*.env.tpl` needs `make cron-env-seed`. Infra tokens have no probe: `make verify` skips them, and when the last deploy recorded no app it probes every known app.
 
+## RollHook apps: the job guard
+
+Every RollHook app's `<app>-up` calls `scripts/rollhook-guard.sh`: `wait` before the image pin (waits for that app's queued and running jobs, refuses after 300 s, `ROLLHOOK_WAIT_S`) and `after` behind the `up` (fails when a job overlapped it). RollHook has no lock a caller could hold, so a job that starts after `wait` is reported, not prevented. A RollHook that cannot be asked never blocks; the target warns.
+
 ## make verify and make version
 
 `make verify APP=<name>` probes one app and exits non-zero if it is not live and

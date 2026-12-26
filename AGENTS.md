@@ -76,7 +76,7 @@ make check
 
 It runs:
 
-The `_check-*` parts run side by side (`scripts/run-parallel.sh`): each part's output is printed whole, every part runs to its end, and a failure ends with `FAILED: <parts>`. A new check goes into a part and writes neither into the tree nor to a fixed path.
+A new check goes into a `_check-*` part: they run side by side, so it writes neither into the tree nor to a fixed path.
 
 1. `scripts/lint-compose.py` parses every `compose.*.yml` and `apps/*/compose.yml` with PyYAML
    (no Docker, no interpolation, so `op://` references stay as written) and enforces the
@@ -102,7 +102,7 @@ make deploy APP=<name>      # on the VPS, ENV=prod
 
 Off the VPS (no `/etc/vps`, e.g. on the mini), `make deploy` / `make verify` / `make rollhook-update` forward there: `ssh vps` → `git pull --ff-only` → `ENV=prod make <target>`, where `.deploy-sha` / `.deploy-apps` live. `make logs` runs its `docker` calls over `ssh vps` with no pull.
 
-`make deploy APP=<name>` runs that app's `<name>-up` target, which recreates it from `apps/<name>/compose.yml` **pinning the currently running image** (one Makefile helper, `PIN_SH` / `pin_all SVC:VAR …`, for every RollHook app), so a config change never rolls an app back to a stale `:latest`. A service with no container yet starts from `:latest`; a container whose image cannot be read fails the target. `weatherorb` is plain nginx over `apps/weatherorb/site`: the target recreates it. An app in the Makefile's `FIRST_DEPLOY_PENDING` has no image yet: its `-up` and `verify` skip it until RollHook's first deploy, after which drop it from that list.
+`make deploy APP=<name>` runs that app's `<name>-up` target, which recreates it from `apps/<name>/compose.yml` **pinning the currently running image** (one Makefile helper, `PIN_SH` / `pin_all SVC:VAR …`, for every RollHook app), so a config change never rolls an app back to a stale `:latest`. A new one also calls `scripts/rollhook-guard.sh` around pin and `up`. A service with no container yet starts from `:latest`; a container whose image cannot be read fails the target. `weatherorb` is plain nginx over `apps/weatherorb/site`: the target recreates it. An app in the Makefile's `FIRST_DEPLOY_PENDING` has no image yet: its `-up` and `verify` skip it until RollHook's first deploy, after which drop it from that list.
 
 With no `APP`, `make deploy` deploys what changed since the last deployed SHA (`.deploy-sha`, gitignored; the first run seeds `HEAD` and deploys nothing) and records the apps in `.deploy-apps`. The path-to-action map is in `docs/deploy.md`. Bind-mounted config (`traefik/traefik.yml`, `clickstack/*`) needs a recreate, which the map covers. Traefik watches `traefik/live/`, not the checkout: `traefik/dynamic/` reaches it only through `make traefik-sync` (every `make deploy` and `networking-up` runs it), never through `git pull` alone; `observability/**` only prints a hint, so run `make hyperdx-apply ENV=prod` yourself.
 
