@@ -83,7 +83,9 @@ one (`scripts/lib-rootless-user.sh` builds both) and shared with neither them no
 | Code | `scripts/setup-step-user.sh`, `make step-user-{setup,remove}` |
 
 In a bind mount, a file belongs to `steps` outside only when the container writes it as `0:0`, which
-under rootless Docker is the user itself. Another `--user` maps to a subordinate id.
+under rootless Docker is the user itself. Another `--user` maps to a subordinate id. PostgreSQL's
+`initdb` refuses `0:0` (root inside the container), so no `--user` both writes the step folder and
+starts a cluster. Nothing sends steps here yet, and nothing may until that is settled.
 
 ## Why the VPS
 
