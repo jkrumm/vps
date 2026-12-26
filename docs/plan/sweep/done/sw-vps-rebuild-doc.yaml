@@ -1,7 +1,9 @@
 title: "One checklist rebuilds the server, and setup.sh no longer stops half way"
 kind: chore
 prio: 10
-after: [sw-vps-boot-bind, sw-vps-verify-truth]
+after: [ sw-vps-boot-bind, sw-vps-verify-truth ]
+issue: 11628
+outcome: done
 facts:
   why: |-
     - The checklist AGENTS.md names leaves out the network tag and the setting that keeps source addresses (docs/deployment-order.md:8); without it the read-only telemetry user is refused. Only the second walkthrough has both (docs/provisioning.md:24).
