@@ -29,7 +29,7 @@ Traefik watches `traefik/live/` (gitignored), never the checkout: a `git pull` a
 
 ## RollHook apps: the job guard
 
-Every RollHook app's `<app>-up` calls `scripts/rollhook-guard.sh`: `wait` before the image pin (waits for that app's queued and running jobs, refuses after 300 s, `ROLLHOOK_WAIT_S`) and `after` behind the `up` (fails when a job overlapped it). RollHook has no lock a caller could hold, so a job that starts after `wait` is reported, not prevented. A RollHook that cannot be asked never blocks; the target warns.
+Every RollHook app's `<app>-up` calls `scripts/rollhook-guard.sh`: `wait` before the image pin (waits for that app's queued and running jobs, refuses after 300 s, `ROLLHOOK_WAIT_S`) and `after` behind the `up` (fails when a job overlapped it). RollHook has no lock a caller could hold, so a job that starts after `wait` is reported, not prevented. A RollHook that cannot be asked never blocks, the target warns; once `wait` has seen a job, a failed poll counts as still running until the limit refuses.
 
 ## make verify and make version
 

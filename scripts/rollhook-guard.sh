@@ -4,7 +4,8 @@
 #   rollhook-guard.sh wait  <service>...          before the image pin: waits, then refuses
 #   rollhook-guard.sh after <since> <service>...  after the up: fails when a job overlapped it
 # RollHook has no lock a caller could hold, so a job that starts after `wait` is only reported.
-# A RollHook that cannot be asked never blocks: the up goes on with a warning.
+# A RollHook that cannot be asked never blocks: the up goes on with a warning. Once `wait` has seen
+# a job, a failed poll counts as still running, up to the limit.
 set -u
 
 mode=${1:-}
