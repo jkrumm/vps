@@ -55,15 +55,23 @@ journal size cap, every cron file and the MariaDB fail2ban jail. Re-running it l
 9. `make monitoring-up` → Umami needs its Postgres role and schema from pg-apply.
 10. `mkdir -p /home/jkrumm/photo-gallery-dist` and put at least an `index.html` in it (the content is
     rsynced from the laptop by the `photo-flow` CLI), so the photo-gallery healthcheck passes.
-11. `make up` → idempotent re-run of the full stack: networking, infra, monitoring, fpp, email-gateway,
+11. Give RollHook its first images: a `docker push` to it loads an image into this host's Docker, nothing
+    pulls one, and a fresh server has none.
+    - Mint the push token on the server
+      (`docker exec rollhook rollhook token create --scope push --name vps-push`) and store it in
+      `op://vps/rollhook/PUSH_TOKEN`; an old token died with the old server.
+    - On the VPS: `make fpp-env email-gateway-env` (RollHook's deploys do not go through `op run`).
+    - On the machine that builds: `docker login rollhook.<DOMAIN> -u rollhook` with that token, then build
+      and `docker push` `:latest` of `email-gateway`, `fpp-server`, `fpp-analytics` and
+      `fpp-analytics-updater` (the compose headers and the app repos' CI say what to build).
+12. `make up` → idempotent re-run of the full stack: networking, infra, monitoring, fpp, email-gateway,
     photo-gallery, imgproxy. weatherorb, shutterflow, basalt-ui-marketing and basalt-ui-draw are not in it:
-    `make weatherorb-up`; materialise each of the others' `.env` (`<app>-env`), push its first `:latest`
-    image (its compose header, or its repo's CI, says what to build), then `make <app>-up`. `make ps` shows
-    what runs.
-12. `make fpp-mariadb-setup` → provision the MariaDB fpp user and grants.
-13. `make cron-env-seed` → materialise `/etc/vps/*.env` for the cron jobs from 1Password
+    `make weatherorb-up`; `make shutterflow-env` and `make basalt-ui-draw-env` (basalt-ui-marketing has no
+    secrets), push each app's first image as in step 11, then `make <app>-up`. `make ps` shows what runs.
+13. `make fpp-mariadb-setup` → provision the MariaDB fpp user and grants.
+14. `make cron-env-seed` → materialise `/etc/vps/*.env` for the cron jobs from 1Password
     (`make cron-install` re-installs `cron/*` into `/etc/cron.d` later).
-14. Cloudflare tunnel ingress and DNS, with the `/cloudflare` skill (it calls the API through
+15. Cloudflare tunnel ingress and DNS, with the `/cloudflare` skill (it calls the API through
     `ssh vps "op run --env-file=.env.tpl --"`, so the token never leaves 1Password):
     - Wildcard ingress `*.DOMAIN → https://traefik:443`, once. It only matches hosts whose DNS already
       points at this tunnel; other subdomains on other tunnels are unaffected.
@@ -72,7 +80,7 @@ journal size cap, every cron file and the MariaDB fail2ban jail. Re-running it l
     - One DNS record per app subdomain (CNAME → tunnel).
     - DNS-only A record `db.free-planning-poker.com` → VPS public IP (grey cloud, **not** proxied:
       Cloudflare cannot proxy MySQL).
-15. `sudo reboot` → the kernel is updated and all containers come back by themselves.
+16. `sudo reboot` → the kernel is updated and all containers come back by themselves.
 
 **Note:** the provider has no panel firewall. UFW (deny inbound, allow `tailscale0`) is enough for
 everything except MariaDB. **Docker bypasses UFW for published ports**, so TCP 33306 is publicly reachable
