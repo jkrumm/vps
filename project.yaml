@@ -15,6 +15,10 @@ hygiene:
   holds:
     - { name: mariadb, version: "13", reason: "13.x is a rolling non-LTS line and mariadb-upgrade makes a downgrade unsupported; v1 retires at the Postgres cutover. A real bump goes 11.4 -> 11.8 -> 12.3 (apps/fpp/compose.yml)" }
     - { name: postgres, version: "19", reason: "a major bump is a dump and restore through the gated scripts/restore-pg.sh in a maintenance window (compose.infra.yml)" }
+  # Single findings the repo keeps as they are (hygiene.waive): the pass neither files nor reopens these keys.
+  waive:
+    - { key: "deps", reason: "mariadb and postgres are held on purpose (hygiene.holds above, apps/fpp/compose.yml, compose.infra.yml): 13 is a rolling non-LTS line and a downgrade is unsupported; the next mariadb bump is 11.8 then 12.3" }
+    - { key: "probe:telemetry-lint:error-class.traefik", reason: "Traefik marks each ReverseProxy span with a 4xx as an error: the 404s are scanners on unrouted hosts and the 401s are unauthenticated requests, both answered as designed (3846 and 1151 of 5015 error spans in 24 h); the 504s stay visible in the probe output" }
 ship:
   - { via: push }
 signals:
