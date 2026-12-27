@@ -25,6 +25,7 @@ check compose.networking.yml networking
 check compose.infra.yml infra
 check compose.monitoring.yml monitoring
 check README.md ""
+check apps/fpp/.rollhook.lock ""
 
 [ "$fail" -eq 0 ] && echo "OK: deploy mapping"
 exit "$fail"

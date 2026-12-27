@@ -27,9 +27,9 @@ fails the deploy and keeps the baseline: deploy with `APP=`, or remove
 
 Traefik watches `traefik/live/` (gitignored), never the checkout: a `git pull` alone changes no routing. `traefik-sync` replaces each file by rename, because git unlinks before it writes and Traefik would reload without the file's middlewares. `cron/*.env.tpl` needs `make cron-env-seed`. Infra tokens have no probe: `make verify` skips them, and when the last deploy recorded no app it probes every known app.
 
-## RollHook apps: the job guard
+## RollHook apps: the stack lock
 
-Every RollHook app's `<app>-up` calls `scripts/rollhook-guard.sh`: `wait` before the image pin (waits for that app's queued and running jobs, refuses after 300 s, `ROLLHOOK_WAIT_S`) and `after` behind the `up` (fails when a job overlapped it). RollHook has no lock a caller could hold, so a job that starts after `wait` is reported, not prevented. A RollHook that cannot be asked never blocks, the target warns; once `wait` has seen a job, a failed poll counts as still running until the limit refuses.
+Every RollHook rollout holds an exclusive `flock` on `.rollhook.lock` beside the stack's compose file, from before it lists containers until its cleanup is done. Every RollHook app's `<app>-up` holds the same lock across the image pin and the `up`: it waits for a running rollout (refuses after 300 s, `ROLLHOOK_WAIT_S`), and a deploy that arrives meanwhile waits for it and then runs, or fails with `timeout` if its job deadline passes first. The files are committed, one per stack directory; RollHook (uid 999) only reads them, and without the file it locks nothing, so the target refuses. The lock is per stack, not per service, and other deploys queue behind a waiting one. A changed lock file deploys nothing.
 
 ## make verify and make version
 

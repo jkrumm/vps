@@ -62,10 +62,16 @@ PIN_SH = pin_resolve() { svc=$$1; var=$$2; \
 	echo "  pinning $$svc → $$img" >&2; printf '%s=%s\n' "$$var" "$$img"; }; \
 	pin_all() { out=""; for pair in "$$@"; do p=$$(pin_resolve "$${pair%%:*}" "$${pair\#\#*:}") || return 1; out="$$out $$p"; done; echo "$$out"; }
 
-# Every <app>-up of a RollHook app waits for that app's running jobs before it reads the pin, and
-# fails when one overlapped the up (scripts/rollhook-guard.sh).
-ROLLHOOK_GUARD := ./scripts/rollhook-guard.sh
-SINCE_NOW = date -u +%Y-%m-%dT%H:%M:%SZ
+# RollHook holds an exclusive flock on <stack dir>/.rollhook.lock during every rollout of that stack,
+# so every <app>-up of a RollHook app holds it across pin and up: `rollhook_lock <stack dir>`, then
+# `exec 8<&-` when more follows. A deploy that arrives meanwhile waits and then runs. The up gets
+# `8<&-`: a process it leaves behind (op's daemon) must not keep the lock. No lock file = refuse.
+ROLLHOOK_WAIT_S ?= 300
+ROLLHOOK_LOCK = rollhook_lock() { f=$$1/.rollhook.lock; \
+	[ -r "$$f" ] || { echo "  ✗ refusing: $$f is missing or unreadable, RollHook would not wait for this up" >&2; return 1; }; \
+	exec 8<"$$f"; flock -n 8 && return 0; echo "  waiting for the RollHook rollout that holds $$f" >&2; \
+	flock -w $(ROLLHOOK_WAIT_S) 8 && return 0; \
+	echo "  ✗ refusing: $$f is still held after $(ROLLHOOK_WAIT_S) s, nothing was recreated" >&2; return 1; }
 
 .DEFAULT_GOAL := help
 
@@ -205,12 +211,12 @@ endif
 fpp-up: require-prod
 	@if [ -e $(V1_FROZEN_MARKER) ]; then echo "  · v1 is frozen: mariadb and fpp-server left as they are"; \
 	else set -x; $(OP_RUN) docker compose -f apps/fpp/compose.yml up -d mariadb; fi
-	@$(PIN_SH); \
+	@$(PIN_SH); $(ROLLHOOK_LOCK); \
 	for SVC in $(if $(wildcard $(V1_FROZEN_MARKER)),,fpp-server) fpp-analytics fpp-analytics-updater; do \
-	  $(ROLLHOOK_GUARD) wait $$SVC || exit 1; since=$$($(SINCE_NOW)); \
+	  rollhook_lock apps/fpp || exit 1; \
 	  PINS=$$(pin_all $$SVC:IMAGE_TAG) || exit 1; \
-	  $(OP_RUN) env $$PINS docker compose -f apps/fpp/compose.yml up -d --no-deps $$SVC || exit 1; \
-	  $(ROLLHOOK_GUARD) after $$since $$SVC || exit 1; \
+	  $(OP_RUN) env $$PINS docker compose -f apps/fpp/compose.yml up -d --no-deps $$SVC 8<&- || exit 1; \
+	  exec 8<&-; \
 	done
 	@$(MAKE) --no-print-directory fpp-api-up
 ## fpp-api (the v9 beta host) — pins the running image like the three above. Its first image comes
@@ -219,13 +225,12 @@ fpp-up: require-prod
 ## fail before that image exists. Re-run it once the image is there (a container then keeps RollHook
 ## able to authorize that repo's deploys).
 fpp-api-up: require-prod
-	@$(ROLLHOOK_GUARD) wait fpp-api || exit 1; since=$$($(SINCE_NOW)); \
+	@$(ROLLHOOK_LOCK); rollhook_lock apps/fpp || exit 1; \
 	$(PIN_SH); PINS=$$(pin_all fpp-api:IMAGE_TAG) || exit 1; \
 	if [ -z "$$(echo $$PINS)" ] && ! docker image inspect rollhook.jkrumm.com/fpp-api:latest >/dev/null 2>&1; then \
 	  echo "  · fpp-api: no container and no image yet — skipped (first image: free-planning-poker v9-next-deploy; then make fpp-api-up)"; exit 0; \
 	fi; \
-	$(OP_RUN) env $$PINS docker compose -f apps/fpp/compose.yml up -d --no-deps fpp-api || exit 1; \
-	$(ROLLHOOK_GUARD) after $$since fpp-api
+	$(OP_RUN) env $$PINS docker compose -f apps/fpp/compose.yml up -d --no-deps fpp-api 8<&-
 # `down` and an image upgrade recreate the mariadb container, which drops the freeze's option file.
 fpp-not-frozen:
 	@[ ! -e $(V1_FROZEN_MARKER) ] || { echo "refusing: v1 is frozen ($(V1_FROZEN_MARKER)). make fpp-v1-thaw CONFIRM=yes first"; exit 1; }
@@ -297,10 +302,9 @@ fpp-shell:
 ## The service is recreated pinned to the image its running container uses (IMAGE_TAG) — a bare
 ## `up -d` would pull the nonexistent :latest. No container yet = genesis start from :latest.
 email-gateway-up: require-prod
-	@$(ROLLHOOK_GUARD) wait email-gateway || exit 1; since=$$($(SINCE_NOW)); \
+	@$(ROLLHOOK_LOCK); rollhook_lock apps/email-gateway || exit 1; \
 	$(PIN_SH); PINS=$$(pin_all email-gateway:IMAGE_TAG) || exit 1; \
-	$(OP_RUN) env $$PINS docker compose -f apps/email-gateway/compose.yml up -d || exit 1; \
-	$(ROLLHOOK_GUARD) after $$since email-gateway
+	$(OP_RUN) env $$PINS docker compose -f apps/email-gateway/compose.yml up -d 8<&-
 email-gateway-down: require-prod ; $(OP_RUN) docker compose -f apps/email-gateway/compose.yml down
 ## Materialize apps/email-gateway/.env from .env.tpl (via `op inject`). Required so
 ## RollHook's `docker compose up --scale` — which doesn't go through `op run` —
@@ -315,12 +319,11 @@ email-gateway-env: require-prod
 ## Pinned like email-gateway-up. With no container and no image of it on the host there is nothing to
 ## start: RollHook's first deploy (push to jkrumm/basalt-ui-draw) creates the container.
 basalt-ui-draw-up: require-prod
-	@$(ROLLHOOK_GUARD) wait basalt-ui-draw || exit 1; since=$$($(SINCE_NOW)); \
+	@$(ROLLHOOK_LOCK); rollhook_lock apps/basalt-ui-draw || exit 1; \
 	$(PIN_SH); PINS=$$(pin_all basalt-ui-draw:IMAGE_TAG) || exit 1; \
 	if [ -z "$$(echo $$PINS)" ] && [ -z "$$(docker image ls -q --filter 'reference=*/basalt-ui-draw:latest')" ]; then \
 	  echo "  · basalt-ui-draw: no image yet, RollHook's first deploy starts it"; \
-	else $(OP_RUN) env $$PINS docker compose -f apps/basalt-ui-draw/compose.yml --env-file apps/basalt-ui-draw/.env up -d || exit 1; \
-	  $(ROLLHOOK_GUARD) after $$since basalt-ui-draw; fi
+	else $(OP_RUN) env $$PINS docker compose -f apps/basalt-ui-draw/compose.yml --env-file apps/basalt-ui-draw/.env up -d 8<&-; fi
 basalt-ui-draw-down: require-prod ; $(OP_RUN) docker compose -f apps/basalt-ui-draw/compose.yml --env-file apps/basalt-ui-draw/.env down
 ## Materialize apps/basalt-ui-draw/.env from .env.tpl (via `op inject`) plus the `proxy` network
 ## CIDR as BASALT_UI_DRAW_TRUSTED_PROXIES. 0640 owner:ROLLHOOK_GID, gitignored. Re-run after rotating
@@ -343,12 +346,11 @@ SHUTTERFLOW_LOCK := /tmp/shutterflow-deploy.lock
 shutterflow-up: require-prod
 	@mkdir -p /home/jkrumm/shutterflow-releases && chmod 755 /home/jkrumm/shutterflow-releases
 	@exec 9>$(SHUTTERFLOW_LOCK); flock 9 || exit 1; \
-	$(ROLLHOOK_GUARD) wait shutterflow-share || exit 1; since=$$($(SINCE_NOW)); \
+	$(ROLLHOOK_LOCK); rollhook_lock apps/shutterflow || exit 1; \
 	$(PIN_SH); PINS=$$(pin_all shutterflow-share:SHUTTERFLOW_SHARE_IMAGE shutterflow-key-broker:SHUTTERFLOW_KEY_BROKER_IMAGE) || exit 1; \
 	case "$$PINS" in *SHUTTERFLOW_KEY_BROKER_IMAGE=*) profile="--profile key-broker" ;; \
 	  *) profile=""; echo "  · no key broker container — create it with make shutterflow-key-broker-deploy" ;; esac; \
-	$(OP_RUN) env $$PINS docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env $$profile up -d || exit 1; \
-	$(ROLLHOOK_GUARD) after $$since shutterflow-share
+	$(OP_RUN) env $$PINS docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env $$profile up -d 8<&-
 shutterflow-down: require-prod ; $(OP_RUN) docker compose -f apps/shutterflow/compose.yml --env-file apps/shutterflow/.env --profile key-broker down
 
 ## Materialize apps/shutterflow/.env from .env.tpl (via `op inject`) plus the `proxy` network
@@ -446,10 +448,9 @@ edge-cache-apply: require-prod
 ## Stateless, no DB, no .env — the image bakes the built site; RollHook injects IMAGE_TAG.
 ## RollHook deploys on pushes to jkrumm/basalt-ui:master touching apps/marketing/**.
 basalt-ui-marketing-up:   require-prod
-	@$(ROLLHOOK_GUARD) wait basalt-ui-marketing || exit 1; since=$$($(SINCE_NOW)); \
+	@$(ROLLHOOK_LOCK); rollhook_lock apps/basalt-ui-marketing || exit 1; \
 	$(PIN_SH); PINS=$$(pin_all basalt-ui-marketing:IMAGE_TAG) || exit 1; \
-	$(OP_RUN) env $$PINS docker compose -f apps/basalt-ui-marketing/compose.yml up -d || exit 1; \
-	$(ROLLHOOK_GUARD) after $$since basalt-ui-marketing
+	$(OP_RUN) env $$PINS docker compose -f apps/basalt-ui-marketing/compose.yml up -d 8<&-
 basalt-ui-marketing-down: require-prod ; $(OP_RUN) docker compose -f apps/basalt-ui-marketing/compose.yml down
 ## The VPS's Postgres is declared in config/postgres/cluster.yaml and converged by the dotfiles
 ## tool over an ssh forward, so these run on the mini or the MacBook (not on the VPS) in either ENV.
@@ -814,7 +815,7 @@ _check-deploy:
 	@bash scripts/test_traefik_sync.sh
 	@bash scripts/test_exp_sweep.sh
 	@bash scripts/test_key_broker_deploy.sh
-	@bash scripts/test_rollhook_guard.sh
+	@bash scripts/test_rollhook_lock.sh
 
 _check-disk:
 	@bash scripts/test_prune_images.sh

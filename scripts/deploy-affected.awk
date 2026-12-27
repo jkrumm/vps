@@ -1,6 +1,7 @@
 # Maps changed paths (stdin, one per line) to the `make deploy` targets they affect.
 # Used by DEPLOY_AFFECTED in the Makefile and by scripts/test_deploy_affected.sh.
 BEGIN { FS = "/" }
+/(^|\/)\.rollhook\.lock$/ { next }
 /^apps\/fpp\/fail2ban\// { print "fail2ban"; next }
 /^apps\// { print $2; next }
 /^compose\.networking\.yml$/ { print "networking"; next }

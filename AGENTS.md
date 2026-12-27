@@ -55,6 +55,7 @@ RollHook (port 7700, behind Traefik, public at `rollhook.<DOMAIN>` via Cloudflar
 
 A RollHook-managed app has:
 
+- an empty, committed `.rollhook.lock` beside its `compose.yml`: a rollout holds it, and so does `make <app>-up`
 - no `ports:` — Docker DNS routes traffic, `ports` blocks scaling to 2 instances
 - no `container_name:` — a fixed name prevents the second instance during rollout
 - a `healthcheck:` — the rollout waits for healthy before removing the old container; `start_interval: 1s`, or it waits a whole `interval` for the first probe
@@ -102,7 +103,7 @@ make deploy APP=<name>      # on the VPS, ENV=prod
 
 Off the VPS (no `/etc/vps`, e.g. on the mini), `make deploy` / `make verify` / `make rollhook-update` forward there: `ssh vps` → `git pull --ff-only` → `ENV=prod make <target>`, where `.deploy-sha` / `.deploy-apps` live. `make logs` runs its `docker` calls over `ssh vps` with no pull.
 
-`make deploy APP=<name>` runs that app's `<name>-up` target, which recreates it from `apps/<name>/compose.yml` **pinning the currently running image** (one Makefile helper, `PIN_SH` / `pin_all SVC:VAR …`, for every RollHook app), so a config change never rolls an app back to a stale `:latest`. A new one also calls `scripts/rollhook-guard.sh` around pin and `up`. A service with no container yet starts from `:latest`; a container whose image cannot be read fails the target. `weatherorb` is plain nginx over `apps/weatherorb/site`: the target recreates it. An app in the Makefile's `FIRST_DEPLOY_PENDING` has no image yet: its `-up` and `verify` skip it until RollHook's first deploy, after which drop it from that list.
+`make deploy APP=<name>` runs that app's `<name>-up` target, which recreates it from `apps/<name>/compose.yml` **pinning the currently running image** (one Makefile helper, `PIN_SH` / `pin_all SVC:VAR …`, for every RollHook app), so a config change never rolls an app back to a stale `:latest`. A new one also commits an empty `.rollhook.lock` beside its compose file and holds it across pin and `up` (`ROLLHOOK_LOCK`; `docs/deploy.md` → RollHook apps: the stack lock). A service with no container yet starts from `:latest`; a container whose image cannot be read fails the target. `weatherorb` is plain nginx over `apps/weatherorb/site`: the target recreates it. An app in the Makefile's `FIRST_DEPLOY_PENDING` has no image yet: its `-up` and `verify` skip it until RollHook's first deploy, after which drop it from that list.
 
 With no `APP`, `make deploy` deploys what changed since the last deployed SHA (`.deploy-sha`, gitignored; the first run seeds `HEAD` and deploys nothing) and records the apps in `.deploy-apps`. The path-to-action map is in `docs/deploy.md`. Bind-mounted config (`traefik/traefik.yml`, `clickstack/*`) needs a recreate, which the map covers. Traefik watches `traefik/live/`, not the checkout: `traefik/dynamic/` reaches it only through `make traefik-sync` (every `make deploy` and `networking-up` runs it), never through `git pull` alone; `observability/**` only prints a hint, so run `make hyperdx-apply ENV=prod` yourself.
 
