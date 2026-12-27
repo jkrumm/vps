@@ -58,6 +58,8 @@ case "$2" in
 esac
 STUB
 printf '#!/usr/bin/env bash\nexit 0\n' > "$bin/apk"
+# The container's chown runs here too; macOS has it in /usr/sbin, which the hygiene probe's PATH lacks.
+cp "$bin/apk" "$bin/chown"
 # A dump is whole when it ends in "end"; dropdb and createdb record that they ran.
 cat > "$bin/pg_restore" <<'STUB'
 #!/usr/bin/env bash

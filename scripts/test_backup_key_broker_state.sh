@@ -58,6 +58,8 @@ script=${script//\/out/$to}
 exec sh -euc "$script"
 STUB
 printf '#!/usr/bin/env bash\nexit 0\n' > "$bin/apk"
+# The container's chown runs here too; macOS has it in /usr/sbin, which the hygiene probe's PATH lacks.
+cp "$bin/apk" "$bin/chown"
 chmod +x "$bin"/*
 
 export ROOT="$root" S3="$s3" VOLS="$vols" PATH="$bin:$PATH"
