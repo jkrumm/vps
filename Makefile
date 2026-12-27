@@ -292,7 +292,7 @@ fpp-beta-refresh: require-prod
 fpp-shell:
 	$(OP_RUN_ENV) sh -c 'MYSQL_PWD="$$MARIADB_ROOT_PASSWORD" docker exec -it -e MYSQL_PWD mariadb mariadb -u root "$$MARIADB_DB"'
 
-## email-gateway stack (Bun + Resend, RollHook-managed) — apps/email-gateway/compose.yml
+## email-gateway stack (Bun + SES, RollHook-managed) — apps/email-gateway/compose.yml
 ## SQLite in /var/lib/email-gateway. RollHook deploys on push to jkrumm/email-gateway:master.
 ## The service is recreated pinned to the image its running container uses (IMAGE_TAG) — a bare
 ## `up -d` would pull the nonexistent :latest. No container yet = genesis start from :latest.

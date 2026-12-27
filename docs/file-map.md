@@ -9,7 +9,7 @@ apps/weatherorb/compose.yml        weatherorb-site — nginx:alpine serving `sit
 apps/weatherorb/site/index.html   the page: the name and "WeatherOrb is being rebuilt."
 apps/basalt-ui-marketing/compose.yml  basalt-ui.com marketing site (Astro docs) — managed by RollHook
 apps/basalt-ui-draw/compose.yml  basalt-ui-draw: the hosted Draw API, Postgres schema `basalt_ui_draw` and bucket prefix `draw/prod/`, own `.env` (`make basalt-ui-draw-env`). RollHook-managed.
-apps/email-gateway/compose.yml  email-gateway (Bun + Resend) — sends FPP contact-form + daily-analytics + SY Serendipity charter-request emails. RollHook-managed.
+apps/email-gateway/compose.yml  email-gateway (Bun + SES) — sends FPP contact-form + daily-analytics + SY Serendipity charter-request emails. RollHook-managed.
 apps/imgproxy/compose.yml     imgproxy — image CDN (resize/convert) over a private B2 bucket, served at img.DOMAIN
 apps/shutterflow/compose.yml  shutterflow-share (shutterflow.app) + signed shutterflow-imgproxy (cdn.shutterflow.app) — RollHook-managed; source repo is private, first image pushed by hand from the source (see its compose header). Plus the `/releases` update-feed mount (`RELEASES_DIR`) on shutterflow-share, and shutterflow-key-broker (internal only, own env file key-broker.env, deployed stop-then-start by `make shutterflow-key-broker-deploy TAG=<sha> SRC_DIR=<dir>` via apps/shutterflow/scripts/key-broker-deploy.sh; behind the `key-broker` compose profile, so RollHook's share rollout never touches it; `make shutterflow-up` keeps the running image and skips a broker that has no container)
 apps/photo-gallery/compose.yml  photo-gallery — static Astro gallery served by nginx from /home/jkrumm/photo-gallery-dist (rsynced from laptop via photo-flow CLI)
