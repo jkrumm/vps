@@ -632,7 +632,7 @@ Tiles live on `Apps — Errors` (`observability/dashboards/apps-errors.json`), e
 | `shutterflow imgproxy 5xx >= 3 (15m)` | shutterflow | shutterflow-imgproxy(-small) HTTP 5xx |
 | `shutterflow-share server errors >= 3 (15m)` | shutterflow | shutterflow-share 5xx or error spans |
 | `email-gateway errors >= 3 (15m)` | email-gateway | email-gateway error spans |
-| `rollhook error logs >= 1 (15m)` | rollhook | rollhook error logs |
+| `rollhook error logs >= 1 (15m)` | rollhook | rollhook error logs, one alert per app and failure kind (line tile grouped by `deploy.service` and `deploy.failure.kind`) |
 | `software-factory error logs >= 20 (15m)` | software-factory | software-factory error logs |
 | `software-factory server errors >= 5 (1h)` | software-factory | server spans with status `Error` (a timed-out read answers 503 and logs only a warning); internal spans are not counted |
 | `argo-api TickTick 5xx >= 2 (1h)` | argo | argo-api server spans of `GET /ticktick/*` answered 5xx (tile `TickTick reads 5xx (count, 1h alert)` on `Argo API`); 2 or more in an hour, the hourly maximum being 2 in 2026-12-14 to 22 |
@@ -1029,7 +1029,7 @@ SHA-tagged image, pushes, and rolling-restarts the containers.
 
 ## RollHook deploy telemetry
 
-Each deploy is one trace: the request that created the job (`POST /deploy`, or the manifest PUT that carries the image) holds `load image` and the job span `deploy <app>`, whose steps are `discover`, `validate`, `image`, `rollout` (`scale up`, `wait healthy`, `drain`) and `prune`. The per-job `Deploy:` log record sits inside that span. Dashboard `RollHook` (`observability/dashboards/rollhook.json`). Alert `rollhook silent < 1 sample (15m)` watches the `rollhook.queue.depth` gauge, which exports once a minute while RollHook runs. `rollhook error logs >= 1 (15m)` counts only failed deploy records (`deploy.status = failed`); the other error lines (daemon unreachable, a failed image load) are not paged.
+Each deploy is one trace: the request that created the job (`POST /deploy`, or the manifest PUT that carries the image) holds `load image` and the job span `deploy <app>`, whose steps are `discover`, `validate`, `image`, `rollout` (`scale up`, `wait healthy`, `drain`) and `prune`. The per-job `Deploy:` log record sits inside that span. Dashboard `RollHook` (`observability/dashboards/rollhook.json`). Alert `rollhook silent < 1 sample (15m)` watches the `rollhook.queue.depth` gauge, which exports once a minute while RollHook runs. `rollhook error logs >= 1 (15m)` counts only failed deploy records (`deploy.status = failed`), grouped by `deploy.service` and `deploy.failure.kind` (tile `rollhook error logs (count)` on `Apps — Errors`, a line tile): each app and failure kind fires as its own alert, its group in the body as `Group: "<expression>:<app> <kind>"` and in the subject as `<name> [<app> <kind>]`. The other error lines (daemon unreachable, a failed image load) are not paged.
 
 ## References
 
