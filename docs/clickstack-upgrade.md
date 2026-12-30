@@ -33,12 +33,21 @@ and webhook tokens: it stays in the home directory (mode 700). The stop runs
 starts. `docker logs clickstack` names a process that was given up on after 25 s: the snapshot is then only a
 crash-consistent image, as with a container created before that script.
 
+The same day, copy it to the mini and delete it on the VPS: the disk budget holds no room for it (`docs/disk.md`).
+On the mini:
+
+```bash
+S=<UTC>; mkdir -p -m 700 ~/clickstack-wayback && scp -rp "vps:clickstack-snapshots/$S" ~/clickstack-wayback/
+(cd ~/clickstack-wayback/$S && shasum -a 256 -c SHA256SUMS) && ssh vps "rm -rf clickstack-snapshots/$S"
+```
+
+Keep the copy until the bump has held, then delete it: it holds prod's users and tokens.
+
 ## Rehearsal (mini, `~/SourceRoot/vps`, `ENV=dev`)
 
 ```bash
 make clickstack-down
-S=<UTC>; mkdir -p -m 700 ~/clickstack-snapshots && scp -rp "vps:clickstack-snapshots/$S" ~/clickstack-snapshots/
-make clickstack-rehearse-restore SNAPSHOT=$HOME/clickstack-snapshots/$S
+make clickstack-rehearse-restore SNAPSHOT=$HOME/clickstack-wayback/<UTC>
 CLICKSTACK_TAG=<target> make clickstack-up
 until docker inspect clickstack --format '{{.State.Health.Status}}' | grep -qx healthy; do sleep 5; done
 ```
@@ -71,7 +80,7 @@ Afterwards put dev back and delete the copies of prod data:
 ```bash
 make clickstack-down
 make clickstack-rehearse-restore SNAPSHOT=$HOME/clickstack-dev-backup/<first UTC>
-rm -rf ~/clickstack-dev-backup ~/clickstack-snapshots
+rm -rf ~/clickstack-dev-backup          # ~/clickstack-wayback stays until the bump has held
 docker volume rm -f vps_clickstack-db-staged   # only exists if a restore was killed; holds unmuted prod data
 ```
 
@@ -88,7 +97,9 @@ and fails if the container does not get healthy. Then look for orphaned system-l
 ## Way back
 
 Human-only, no make target (as for the databases): it overwrites production, and everything since the snapshot is
-lost. Revert the bump commit and push first, then on the VPS:
+lost. Revert the bump commit and push first. Copy the snapshot back from the mini
+(`ssh vps "mkdir -p -m 700 clickstack-snapshots" && scp -rp ~/clickstack-wayback/<UTC> vps:clickstack-snapshots/`),
+then on the VPS:
 
 ```bash
 cd ~/vps

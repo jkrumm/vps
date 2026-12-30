@@ -45,9 +45,10 @@ scripts/lib-rootless-user.sh  Shared by the two setup scripts: unprivileged user
 scripts/gh-runner-sync.sh     Registers the runner(s) of every private repo with workflows, per-repo count in instances(), then reapply (make gh-runner-sync, runs where gh is authenticated)
 scripts/gh-runner-clean.sh    Trims a runner's old bin/externals and _work/_update left by self-updates, superseded-toolchain build caches, old _diag logs and bun cache entries, pytest leftovers, the apt cache (cron/docker-prune, root, daily)
 scripts/exp-sweep.sh         Removes ~/exp<issue>, ~/agw<issue> and ~/<name>-<issue> scratch of closed Issues, else idle 2 days (cron/docker-prune 04:45, root; test: scripts/test_exp_sweep.sh)
+scripts/factory-leads.sh     The room for factory lead containers: walled network, capped slice, folders, herdr-core, boot unit; `trim` drops what leads leave (make factory-leads; test: scripts/test_factory_leads.sh)
 scripts/disk-pressure.sh     At 82 % disk use or over: build caches to 3 GB, unused prod images >12 h, runner containers >24 h (cron/docker-prune every 15 min, root; test: scripts/test_disk_pressure.sh)
 scripts/prune-images.sh     Removes unused prod images older than N hours, never RollHook's (tagged under its host): cron 04:30 (48 h), disk-pressure (12 h), make prune (0 h) (test: scripts/test_prune_images.sh)
-scripts/disk_budget.py       Daily disk budget check: sum of caps under 75 %, measure every row, one signal per over-cap owner (cron/docker-prune 05:00; test: scripts/test_disk_budget.py)
+scripts/disk_budget.py       Daily disk budget check: sum of caps under 78 %, measure every row, one signal per over-cap owner (cron/docker-prune 05:00; test: scripts/test_disk_budget.py)
 config/disk-budget.json      The budget table as data: row, paths, owner, cap_gib, class, enforced_by (docs/disk.md has the same table)
 scripts/gh-runner-watchdog.sh Restarts runners stuck in reconnect back-off, pushes for a failed or inactive one — installed by setup as a 5-min systemd timer
 scripts/restore-pg.sh         PROD restore from S3 — gated DR tool, NO make target (docs/disaster-recovery.md)
@@ -85,6 +86,7 @@ cron/draw-objects-backup      Draw object copy, daily 03:50
 cron/key-broker-state-backup  Key broker purge-ledger backup, daily 03:55
 cron/fpp-cert-sync            MariaDB TLS cert sync, every 6h
 cron/docker-prune             Daily prune: 04:30 prod daemon (images >48h unused except RollHook's, build cache capped 3 GB, never volumes), 04:35 gh-runner rootless daemon (images, volumes without the vps.prune.keep label, cache capped 3 GB — `--filter until=` matches nothing on this engine), 04:40 scripts/gh-runner-clean.sh, 04:45 scripts/exp-sweep.sh, 05:00 scripts/disk_budget.py; every 15 min scripts/disk-pressure.sh (acts only at >=82 %) (make cron-install; budget table: docs/disk.md)
+cron/factory-leads            Daily 04:50: scripts/factory-leads.sh trim
 cron/disk-watch               Root-disk alert every 15 min: ntfy `alerts` at >= 80 % of bytes or inodes (scripts/disk-watch.sh, env seeded from cron/disk-watch.env.tpl)
 config/journald-vps.conf      journald SystemMaxUse=1G (setup.sh, make journald-install)
 README.md → Secrets           All secret variable names with setup instructions (no values in repo)

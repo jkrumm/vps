@@ -20,6 +20,8 @@ check agent/Dockerfile monitoring
 check agent/manifest.yaml monitoring
 check agent/patch-exporter.sh monitoring
 check cron/pg-backup cron
+check scripts/factory-leads.sh factory-leads
+check scripts/test_factory_leads.sh ""
 check cron/x.env.tpl ""
 check compose.networking.yml networking
 check compose.infra.yml infra

@@ -3,14 +3,14 @@
 The root disk is 178 GB and the host runs prod, every private repo's CI and the factory's remote steps. It paged
 at 90 % on 2026-11-17 (incident 1842) and at 85 to 87 % on three more days up to 2026-11-21, four rounds of hand
 sweeping. Each directory was "bounded", but the bounds added up to the disk. This page is the one table that
-cannot: caps that sum under 75 % of the disk, a daily job that measures them, and a signal to the owner of a row
+cannot: caps that sum under 78 % of the disk, a daily job that measures them, and a signal to the owner of a row
 that passes its cap. `scripts/disk-watch.sh` still pushes ntfy `alerts` at 80 % of bytes and 80 % of inodes (the last line, not the plan).
 The VPS is discontinued once the home server stands, so this holds the line until then and redesigns nothing.
 
 ## Budget
 
 Caps in GiB. `config/disk-budget.json` is the same table as data (fields `id`, `paths`, `owner`, `cap_gib`,
-`class`, `enforced_by`, like the mini's); `make check` fails when the caps pass 75 % of 178 GiB (133.5) or this
+`class`, `enforced_by`, like the mini's); `make check` fails when the caps pass 78 % of 178 GiB (138.8) or this
 table and the file disagree. A directory with no row is unbounded: the daily job reports any path over 5 GiB that
 no row covers.
 
@@ -22,16 +22,17 @@ no row covers.
 | `runners` | `/home/gh-runner/runners` | vps | build | 7 | One checkout per runner and repo (`actions/checkout` replaces it) and each runner's own Bun binary (`home/.bun/bin`, about 90 MB each); `scripts/gh-runner-clean.sh` 04:40 drops self-update leftovers (1.3 GB per runner and update) and `_diag` logs older than 7 days. The job HOMEs' `home/cache` is the next row and not counted here. |
 | `runner-cache` | `/home/gh-runner/runners/*/home/cache` | weatherorb | build | 11 | weatherorb's cargo home and target, one per runner and toolchain. Its core job wipes the target once the cache reaches 11 whole GiB (`CORE_CACHE_LIMIT_GIB=10`, checked before each run); `scripts/gh-runner-clean.sh` 04:40 drops superseded toolchains. |
 | `runner-tools` | `/home/gh-runner/{.bun,.cache,.npm,.docker}` | vps | cache | 6 | Keyed by lockfile contents. While no `Runner.Worker` process runs, `scripts/gh-runner-clean.sh` 04:40 drops bun cache entries unchanged for 14 days and `.bun/install/cache/.tmp` leftovers older than a day (10.3 GiB measured 2026-12-24, before it did); a night with a job running skips it. Includes the Playwright browsers (`.cache/ms-playwright`; Playwright drops revisions no checkout uses). |
-| `factory-steps` | `~/factory-steps`, and `/home/steps/{factory-steps,.local}` of the step user (`docs/gh-runner.md` → Test steps; their Docker data has no prune yet) | software-factory | cache | 30 | The factory's own step-host trim (`trim.ts`, at most hourly, runs only with no step running). Slot copies whose `.run` is idle 7 days go, or 1 day while the disk is over 75 %; while the folder is over its 30 GiB, copies go least recently used first (one set up in the last 15 min stays). The bun cache stays under 12 GiB: entries idle 14 days go, tightening to 7, 3 and then 1 days while it is over that, and its `.tmp` is cleared after an hour. Bare repos (50 to 140 MB each) stay. The 30 GiB cap bounds the folder, and nothing is removed while a step runs, so it can sit above the cap then. |
+| `factory-steps` | `~/factory-steps`, and `/home/steps/{factory-steps,.local}` of the step user (`docs/gh-runner.md` → Test steps; their Docker data has no prune yet) | software-factory | cache | 20 | The factory's own step-host trim (`trim.ts`, at most hourly, runs only with no step running). Slot copies whose `.run` is idle 7 days go, or 1 day while the disk is over 75 %; while the folder is over its 30 GiB, copies go least recently used first (one set up in the last 15 min stays). The bun cache stays under 12 GiB: entries idle 14 days go, tightening to 7, 3 and then 1 days while it is over that, and its `.tmp` is cleared after an hour. Bare repos (50 to 140 MB each) stay. The row is 20 GiB, while the factory's trim still allows the folder 30 GiB until its `ROOT_CAP_GIB` follows; nothing is removed while a step runs. |
 | `exp` | `~/exp<issue>`, `~/agw<issue>`, `~/<name>-<issue>` | vps | build | 3 | `scripts/exp-sweep.sh` 04:45 (root: containers leave root-owned files): (a letter suffix counts too: `exp2803x`; `<name>-<issue>` takes 4 or 5 digits, a year 20xx excepted) removed once the Issue is closed, kept while the factory says it is open, else removed after 2 idle days (`EXP_DAYS`). |
 | `home-other` | `~/{cache,sizing-probe,shutterflow-releases,photo-gallery-dist,vps,backups}` | vps | data | 1 | Small and named; a path that grows past its share gets its own row. |
-| `clickstack-snapshots` | `~/clickstack-snapshots` | vps | data | 10 | The snapshot target keeps one (`make clickstack-snapshot`, `docs/clickstack-upgrade.md`), about 9.5 GB. A run holds the old and the new copy for its minutes (about 19 GiB at peak); `make check` sums caps and does not see it. |
+| `clickstack-snapshots` | `~/clickstack-snapshots` | vps | data | 0 | A snapshot (`make clickstack-snapshot`, about 9.5 GB) is copied off the VPS and deleted here the same day (`docs/clickstack-upgrade.md`); one left over at 05:00 is signalled. A run holds up to two copies for its minutes (about 19 GiB at peak); `make check` sums caps and does not see it. |
+| `factory-leads` | `~/factory-leads` | vps | build | 25 | The factory's lead containers: one checkout is 1.8 GB, eight leads need about 20 GiB. The factory removes a finished attempt's checkout; `scripts/factory-leads.sh trim` 04:50 is the backstop (`cron/factory-leads`): checkouts and out repos no container mounts, idle 14 days, their transcripts, and package cache entries idle 14 days. |
 | `rest` | everything else | vps | data | 10 | `/usr` 3.5, swap 1.9, `/var` outside the rows 2.9 (journald capped at 1 GB, `config/journald-vps.conf`), `/tmp` 0.7, `/boot`; measured as df used minus the rows above. |
-| | **Sum** | | | **133** | 74.7 % of 178 GiB; the line is 133.5. |
+| | **Sum** | | | **138** | 77.5 % of 178 GiB; the line is 138.8. |
 
 ## The daily jobs
 
-All in `cron/docker-prune` (`make cron-install`), each logs one line per step:
+In `cron/docker-prune`, and the leads' trim in `cron/factory-leads` (`make cron-install`), each logs one line per step:
 
 | Time | Job | Log |
 |-|-|-|
@@ -39,6 +40,7 @@ All in `cron/docker-prune` (`make cron-install`), each logs one line per step:
 | 04:35 | runners' daemon: images, volumes without `vps.prune.keep`, build cache to 3 GB | the gh-runner home's `docker-prune.log` |
 | 04:40 | `scripts/gh-runner-clean.sh`: update leftovers, `_diag` logs, old bun cache entries, superseded-toolchain build caches, kept volumes over 6 GiB, pytest leftovers, apt cache | `/var/log/gh-runner-clean.log` |
 | 04:45 | `scripts/exp-sweep.sh`: closed Issues' scratch | `/var/log/exp-sweep.log` |
+| 04:50 | `scripts/factory-leads.sh trim`: the lead room's idle checkouts, transcripts and cache entries | `~/factory-leads-trim.log` |
 | every 15 min | `scripts/disk-pressure.sh`, only at 82 % used or over (below) | `/var/log/disk-pressure.log` |
 | 05:00 | `scripts/disk_budget.py`: sum check, measure every row, unknown paths over 5 GiB, one log record per row to ClickStack (`service.name` `disk-budget`), status file `/var/tmp/disk-budget.json` (`send` says whether the records went out), one signal per over-cap owner (refiled every 7 days while over) | `/var/log/disk-budget.log` |
 

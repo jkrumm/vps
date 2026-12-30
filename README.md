@@ -344,6 +344,7 @@ Five daily backups, all go to the same `jkrumm` B2 bucket under `backups/vps/`. 
 | `/etc/cron.d/key-broker-state-backup` | 03:55 | `scripts/backup-key-broker-state.sh` (tar of the `shutterflow-key-broker-state` volume: the broker's purge ledger) | `backups/vps/key-broker-state/` | `UPTIME_KUMA_KEY_BROKER_STATE_BACKUP_PUSH_URL` (unset: the run is not monitored) |
 | `/etc/cron.d/pg-health` | every minute | `scripts/health-pg.sh` | n/a (liveness) | `UPTIME_KUMA_POSTGRES_PUSH_URL` |
 | `/etc/cron.d/docker-prune` | daily 04:30 / 04:35 / 04:40 / 04:45 / 05:00, plus every 15 min | `scripts/prune-images.sh --older-than 48` (unused images, RollHook's kept) + `builder prune -af --max-used-space 3GB` (prod, never volumes); the runners' daemon pruned with a 3 GB cache cap; `scripts/gh-runner-clean.sh`; `scripts/exp-sweep.sh`; `scripts/disk_budget.py`; `scripts/disk-pressure.sh` (acts only at ≥ 82 % disk use) — budget table in `docs/disk.md` | n/a (hygiene) | — |
+| `/etc/cron.d/factory-leads` | daily 04:50 | `scripts/factory-leads.sh trim` — the lead room's checkouts no container mounts and package cache entries, idle 14 days | n/a (hygiene) | — |
 | `/etc/cron.d/disk-watch` | every 15 min | `scripts/disk-watch.sh` — ntfy `alerts` at >= 80 % of `/` bytes or inodes (env `/etc/vps/disk-watch.env`, `make cron-env-seed`) | n/a (alert) | — |
 
 Manual triggers: `make backup` (Postgres), `make fpp-backup` (MariaDB). Pg and MariaDB dumps are verified before the Kuma ping. A push is tried three times (`scripts/lib-backup.sh`); restore steps: `docs/disaster-recovery.md`.

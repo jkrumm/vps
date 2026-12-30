@@ -15,6 +15,7 @@ fails the deploy and keeps the baseline: deploy with `APP=`, or remove
 | Changed path | Token | Action |
 |-|-|-|
 | `apps/<name>/**` | app | `deploy APP=<name>` |
+| `scripts/factory-leads.sh` | `factory-leads` | `make factory-leads` (the lead room: walls, slice, folders, boot unit's copy) |
 | `apps/fpp/fail2ban/**` | `fail2ban` | `make fail2ban-install` (install filter + jail, reload) |
 | `compose.networking.yml` / `compose.infra.yml` / `compose.monitoring.yml` | stack | `networking-up` / `infra-up` / `monitoring-up` |
 | `traefik/dynamic/**` | `traefik-dynamic` | `make traefik-sync` (run first by every `make deploy`; hot reload, no restart) |

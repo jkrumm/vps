@@ -75,7 +75,7 @@ ROLLHOOK_LOCK = rollhook_lock() { f=$$1/.rollhook.lock; \
 
 .DEFAULT_GOAL := help
 
-.PHONY: help require-prod require-dev weatherorb-up weatherorb-down gh-runner-setup gh-runner-remove gh-runner-reapply gh-runner-sync step-user-setup step-user-remove \
+.PHONY: help require-prod require-dev weatherorb-up weatherorb-down gh-runner-setup gh-runner-remove gh-runner-reapply gh-runner-sync step-user-setup step-user-remove factory-leads \
         up down networking-up networking-down infra-up infra-down infra-upgrade monitoring-up monitoring-down \
         rollhook-update \
         fpp-up fpp-api-up fpp-down fpp-mariadb-setup fpp-cert-sync fpp-env \
@@ -89,7 +89,7 @@ ROLLHOOK_LOCK = rollhook_lock() { f=$$1/.rollhook.lock; \
         shutterflow-up shutterflow-down shutterflow-env shutterflow-key-broker-image shutterflow-key-broker-deploy \
         pg-plan pg-apply pg-fresh-build pg-ro-grants pg-restart pg-address dev-db-passwords dev-mariadb-reset cron-env-seed ps backup restore-local pg-sync-schema dev-pg-backup dev-pg-restore-drill dev-pg-health dev-pg-launchd dev-pg-launchd-remove gh-actions-launchd gh-actions-launchd-remove gh-actions-telemetry-run firewall shell-postgres db-counts prune \
         hyperdx-agent-setup hyperdx-dev-bootstrap hyperdx-webhook-setup hyperdx-export hyperdx-apply hyperdx-delete dev-mariadb-up dev-mariadb-down dev-redis-up dev-redis-down clickstack-up clickstack-mounts-check clickstack-down clickstack-restart clickstack-upgrade clickstack-snapshot clickstack-rehearse-restore host-agent-recreate \
-        check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
+        check _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup _check-leads gen-standard gen-standard-check telemetry-lint findings deploy verify version logs _deploy-affected sql-postgres \
         traefik-sync traefik-recreate clickstack-recreate cron-install fail2ban-install journald-install
 
 ## Show this help (default). Adapts to ENV — dims targets not available in the current env.
@@ -773,7 +773,7 @@ PY_YAML := $(if $(shell python3 -I -c 'import yaml' 2>/dev/null && echo y),pytho
 
 ## Local validation: compose YAML + invariants + shell syntax — no server, no Docker, no secrets.
 # The parts run side by side (scripts/run-parallel.sh), so none may write into the tree or to a fixed path.
-CHECK_PARTS = _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup
+CHECK_PARTS = _check-shell _check-compose _check-standard _check-hyperdx _check-gh-actions _check-registry _check-deploy _check-disk _check-backup _check-leads
 check:
 	@MAKE="$(MAKE)" bash scripts/run-parallel.sh $(CHECK_PARTS)
 	@echo "OK: local validation passed"
@@ -816,6 +816,9 @@ _check-deploy:
 	@bash scripts/test_exp_sweep.sh
 	@bash scripts/test_key_broker_deploy.sh
 	@bash scripts/test_rollhook_lock.sh
+
+_check-leads:
+	@bash scripts/test_factory_leads.sh
 
 _check-disk:
 	@bash scripts/test_prune_images.sh
@@ -917,6 +920,10 @@ cron-install: require-prod
 	  echo "  ✓ /etc/cron.d/$${f#cron/}"; \
 	done
 
+## The room for factory lead containers: walled network, capped slice, folders, herdr-core, boot unit. Idempotent.
+factory-leads: require-prod
+	sudo ./scripts/factory-leads.sh setup
+
 ## Apply the journal size cap (config/journald-vps.conf) and trim the journal to it. Idempotent.
 journald-install: require-prod
 	sudo install -D -o root -g root -m 644 config/journald-vps.conf /etc/systemd/journald.conf.d/vps.conf
@@ -943,6 +950,7 @@ _deploy-affected:
 	    host-agent-conf) $(MAKE) --no-print-directory host-agent-recreate || exit 1 ;; \
 	    cron) $(MAKE) --no-print-directory cron-install || exit 1 ;; \
 	    fail2ban) $(MAKE) --no-print-directory fail2ban-install || exit 1 ;; \
+	    factory-leads) $(MAKE) --no-print-directory factory-leads || exit 1 ;; \
 	    hyperdx) echo "  · observability/ changed — run 'make hyperdx-apply ENV=prod' (dashboards/alerts are not applied by deploy)" ;; \
 	    *) case " $(KNOWN_APPS) " in *" $$a "*) ;; *) echo "  · skip $$a (no longer in this repo)"; continue ;; esac; \
 	       $(MAKE) --no-print-directory deploy APP=$$a || exit 1 ;; \

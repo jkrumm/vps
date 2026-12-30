@@ -80,7 +80,9 @@ journal size cap, every cron file and the MariaDB fail2ban jail. Re-running it l
     - One DNS record per app subdomain (CNAME → tunnel).
     - DNS-only A record `db.free-planning-poker.com` → VPS public IP (grey cloud, **not** proxied:
       Cloudflare cannot proxy MySQL).
-16. `sudo reboot` → the kernel is updated and all containers come back by themselves.
+16. `make factory-leads` → the room for the factory's lead containers: its walled network, capped slice,
+    folders, herdr-core and the boot unit that restores the walls.
+17. `sudo reboot` → the kernel is updated and all containers come back by themselves.
 
 **Note:** the provider has no panel firewall. UFW (deny inbound, allow `tailscale0`) is enough for
 everything except MariaDB. **Docker bypasses UFW for published ports**, so TCP 33306 is publicly reachable

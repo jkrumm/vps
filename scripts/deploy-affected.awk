@@ -14,3 +14,4 @@ BEGIN { FS = "/" }
 /^agent\// { print "monitoring"; next }
 /^observability\// { print "hyperdx"; next }
 /^cron\// && !/\.env\.tpl$/ { print "cron"; next }
+/^scripts\/factory-leads\.sh$/ { print "factory-leads"; next }

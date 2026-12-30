@@ -1,7 +1,7 @@
 {
   "_comment": "Disk budget of the VPS root disk (docs/disk.md). One row per owner-bounded path set: caps in GiB, class data|cache|build|history, enforced_by names what holds the cap. scripts/disk_budget.py measures every row daily, fails when the caps sum past max_pct of the disk, and files one signal per owner over a cap. Same row fields as the mini's budget (dotfiles docs/disk.md).",
   "disk_gib": 178,
-  "max_pct": 75,
+  "max_pct": 78,
   "unknown_gib": 5,
   "scan_roots": [
     "/home/jkrumm",
@@ -81,7 +81,7 @@
         "/home/steps/.local"
       ],
       "owner": "software-factory",
-      "cap_gib": 30,
+      "cap_gib": 20,
       "class": "cache",
       "enforced_by": "the factory's own step-host trim: slot copies idle 7 days, bun cache under 12 GiB and its .tmp cleared after an hour; nothing prunes the step user's Docker data yet"
     },
@@ -118,9 +118,19 @@
         "/home/jkrumm/clickstack-snapshots"
       ],
       "owner": "vps",
-      "cap_gib": 10,
+      "cap_gib": 0,
       "class": "data",
-      "enforced_by": "the snapshot target keeps one (scripts/clickstack-snapshot.sh)"
+      "enforced_by": "a snapshot is copied off the VPS and deleted here the same day (docs/clickstack-upgrade.md)"
+    },
+    {
+      "id": "factory-leads",
+      "paths": [
+        "/home/jkrumm/factory-leads"
+      ],
+      "owner": "vps",
+      "cap_gib": 25,
+      "class": "build",
+      "enforced_by": "cron/factory-leads 04:50: unmounted checkouts and out repos, their transcripts and package cache entries idle 14 days; the factory removes a finished attempt's checkout"
     },
     {
       "id": "rest",

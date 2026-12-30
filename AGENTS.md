@@ -11,7 +11,7 @@ Read the one that matches the work before you change it:
 - Anything under `apps/fpp/` (MariaDB, fpp-server, analytics, the open TCP 33306): Read `apps/fpp/AGENTS.md` first; an Edit or a shell command there does not load it.
 - Which Makefile target does what: `docs/make-targets.md`.
 - Networks, socket proxies, Traefik routing, tunnel ingress: `docs/networks.md`.
-- Cloudflared, Traefik, Valkey, Watchtower, ClickStack, Umami, imgproxy, gh runners, photo-gallery: `docs/service-notes.md`.
+- Cloudflared, Traefik, Valkey, Watchtower, ClickStack, Umami, imgproxy, gh runners, photo-gallery, the factory lead room (`factory-leads`): `docs/service-notes.md`.
 - A ClickStack version bump (snapshot, rehearsal, way back): `docs/clickstack-upgrade.md`.
 - Postgres apps, roles, limits, statistics or restart: `docs/postgres-schema-model.md`.
 - GitHub Actions telemetry (mini LaunchAgent → ClickStack, CI dashboard): `docs/observability.md` → CI telemetry.

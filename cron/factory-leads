@@ -1,0 +1,8 @@
+# What factory lead containers leave behind (scripts/factory-leads.sh trim): checkouts and out repos no
+# container mounts, idle 14 days, their transcripts, and package cache entries idle 14 days. Removing
+# a finished attempt's checkout promptly is the factory's job; this is the backstop.
+# Install: make cron-install
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+50 4 * * * jkrumm /home/jkrumm/vps/scripts/factory-leads.sh trim >> /home/jkrumm/factory-leads-trim.log 2>&1
