@@ -110,9 +110,10 @@ not by the size. The verify drill restores from the **staged copy** (the upload 
 and ~3 min for `agent_workflows` (14 000 tables).
 
 Expected nightly with everything in the bare server (weatherorb + `agent_workflows` + `shared` +
-`athena` + `spike_s1`): dump ~7 min, upload ~10 min, drill ~10 min, ~30 min against `jobrun
---timeout 3600`. A run that approaches 45 min is the signal to look at the link, not to raise the
-timeout. Retention is 14 backups: ~17 GB at 1.2 GB each, on a 14 TB HomeLab disk that is 34 % used;
+`athena` + `spike_s1`): dump ~7 min, upload ~10 min, drill ~10 min, ~30 min. By
+December 2026 `shared` held 34 million rows and a run on a loaded host took 58.5 min (29 December: upload
+5 min, drill 21 min), so the deadline is `jobrun --timeout 7200`. A run over 90 min is the signal to look at
+what grew: the log has a time for each database's dump and restore. Retention is 14 backups: ~17 GB at 1.2 GB each, on a 14 TB HomeLab disk that is 34 % used;
 restic covers the path from there. The snapshot holder keeps one `REPEATABLE READ` transaction open
 per database for the duration of its dump (~3 min for `weatherorb`), which holds back vacuum cleanup
 of that database for that long.

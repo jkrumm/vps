@@ -13,7 +13,7 @@
     <string>com.jkrumm.vps-pg-backup</string>
     <string>--owner</string><string>vps</string>
     <string>--every</string><string>86400</string>
-    <string>--timeout</string><string>3600</string>
+    <string>--timeout</string><string>7200</string>
     <string>--</string>
     <string>__VPS_DIR__/scripts/backup-pg-dev.sh</string>
   </array>
