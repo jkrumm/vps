@@ -191,7 +191,27 @@ rsync -rt --exclude=/agent-memory homelab:/mnt/hdd/backups/vps-mini-postgres/fac
 rsync -rt homelab:/mnt/hdd/backups/vps-mini-postgres/factory-files/agent-memory/ ~/.claude/projects/
 ```
 
-3. Start the factory and open one Report.
+3. Keep a restored factory drained, with its loops off, until you have moved its Issue numbers on and closed the Issues that shipped after the dump, so nothing acts on stale data. The newest dump may be a day old, so you may have a day's Issues to cancel. Started on it with loops on, the factory would act at once, revive leads that no longer exist, start shipped Issues and reuse numbers already on GitHub (about 376 in 22 hours).
+
+   a. Add four lines to the factory's env file, `~/.config/factory/env` (mode `0600`). The first line turns off every loop without a setting of its own; the other three stop the GitHub, launchd and heal pollers:
+
+   ```
+   FACTORY_TICK_MS=0
+   FACTORY_GITHUB_POLL=off
+   FACTORY_LAUNCHD_POLL=off
+   FACTORY_SETTLE_POLL=off
+   ```
+
+   b. Run two statements against the restored database with `psql -h /tmp -d shared`. The first, in the block below, drains every project's queue. The second moves the Issue-number sequence on by a fixed 2,000. The jump is not the highest number on GitHub: push-shipped repos keep no branch there, and gaps are allowed. The drain only stops new starts, so the loops stay off too.
+
+   ```sql
+   INSERT INTO factory.capacity_queue_states (project,state,set_at,set_by,reason) VALUES ('','drain',now(),'owner','restored from a dump') ON CONFLICT (project) DO UPDATE SET state='drain', set_at=now(), set_by='owner', reason=EXCLUDED.reason, until=NULL, paused=false;
+   SELECT setval('factory.issue_numbers', (SELECT last_value FROM factory.issue_numbers) + 2000);
+   ```
+
+   c. Start the factory and open one Report. Run `factory issue list --state open --limit 500` and compare it with what merged after the dump, using `gh pr list --state merged` for pull-request repos and `git log --since` on `origin/HEAD` for push repos. Close each shipped Issue with `factory issue cancel <id> --shipped-elsewhere true --reason "merged before the restore"`.
+
+   d. Remove the four env lines, restart the factory, check `factory issue list` once more, then lift the drain with `factory queue set run`.
 
 ## Postgres major-version upgrade
 
