@@ -18,8 +18,9 @@
 #                      dump exactly and the restore drill compares equality, no
 #                      matter what writes concurrently.
 #   SHA256SUMS         verified on the HomeLab after upload
-# Beside these directories lies factory-files/, the software factory's blobs and
-# marks, grown by the last step (backup-factory-files.sh) and never pruned.
+# Beside these directories lies factory-files/, the software factory's blobs,
+# marks, pictures, thread files and the agents' memory, grown by the last step
+# (backup-factory-files.sh) and never pruned.
 # Uploaded to <name>.incomplete and renamed only after the checksum passes, so
 # "newest backup" can never be a half-written one.
 #

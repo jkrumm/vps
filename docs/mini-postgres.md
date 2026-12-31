@@ -75,12 +75,15 @@ database mid-migration produced an archive with a valid checksum and a broken `C
 definition); only the restore showed it. A failed verify fails the job, which `jobs-grade` reports.
 
 The last step of a run, after upload, drill and retention, copies the software factory's files
-(`scripts/backup-factory-files.sh`): `blobs/` and `marks/` of its data directory
+(`scripts/backup-factory-files.sh`): `blobs/`, `marks/`, `pictures/` and `thread-files/` of its data directory
 (`PG_DEV_BACKUP_FILES_SRC`, default `~/.software-factory/data`) into `factory-files/` beside the dated
 directories (mode 700, new and changed files only, never pruned). It reads the names in
 `factory.artifact_revisions` first and fails the run, naming the count, if one is not in the copy. The
 standalone drill opens one of those files; the backup's own verify step skips that, as it runs before
-the copy. Restoring: `docs/disaster-recovery.md`.
+the copy. Then the agents' memory: `agent-memory/<project>/memory/` for each Claude Code project folder on the
+mini whose name ends in `-SourceRoot`, or contains `-SourceRoot-` or `-software-factory-data-members-`
+(`PG_DEV_BACKUP_MEMORY_SRC`, default `~/.claude/projects`). Nothing else of a project folder is copied; the chats'
+working folders (`threads/`) and the transcripts stay on the mini. Restoring: `docs/disaster-recovery.md`.
 
 No credential is involved: Homebrew's `pg_dump` runs over the server's unix socket as the OS user and
 the upload is keyless Tailscale SSH, tried up to five times (2 min apart) from the staged copy, so a HomeLab that drops off the tailnet for a few minutes costs a transfer, not the night's dump.

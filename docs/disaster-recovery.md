@@ -183,10 +183,12 @@ them first with `make dev-pg-restore-drill`. After a lost disk, with the factory
 1. Restore the roles and databases from the newest `<UTC timestamp>/` (`globals.sql`, `<db>.dump`
    with `pg_restore`).
 2. Copy the factory's files back. The database holds only their names, so without this step every
-   Spec, Report, Concept and Decision opens empty:
+   Spec, Report, Concept and Decision opens empty. The agents' memory goes back to the Claude Code
+   projects folder, one `<project>/memory/` per project:
 
 ```bash
-rsync -rt homelab:/mnt/hdd/backups/vps-mini-postgres/factory-files/ ~/.software-factory/data/
+rsync -rt --exclude=/agent-memory homelab:/mnt/hdd/backups/vps-mini-postgres/factory-files/ ~/.software-factory/data/
+rsync -rt homelab:/mnt/hdd/backups/vps-mini-postgres/factory-files/agent-memory/ ~/.claude/projects/
 ```
 
 3. Start the factory and open one Report.
