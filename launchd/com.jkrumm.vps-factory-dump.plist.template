@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.jkrumm.vps-factory-dump</string>
+  <!-- The software factory's schema, every four hours by day, to the HomeLab:
+       scripts/backup-factory-schema.sh. Rendered and loaded by `make dev-pg-launchd`
+       (docs/mini-postgres.md). The night gap is covered by the 03:15 backup. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/.local/bin/jobrun</string>
+    <string>com.jkrumm.vps-factory-dump</string>
+    <string>--owner</string><string>vps</string>
+    <string>--every</string><string>14400</string>
+    <string>--timeout</string><string>1800</string>
+    <string>--</string>
+    <string>__VPS_DIR__/scripts/backup-factory-schema.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>__HOME__/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Hour</key><integer>11</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Hour</key><integer>15</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Hour</key><integer>23</integer><key>Minute</key><integer>15</integer></dict>
+  </array>
+  <key>RunAtLoad</key><false/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/vps-factory-dump.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/vps-factory-dump.log</string>
+</dict>
+</plist>

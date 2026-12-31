@@ -622,23 +622,28 @@ dev-pg-restore-drill: require-dev
 dev-pg-health: require-dev
 	./scripts/health-pg-dev.sh
 
-## Dev (mini) — install the nightly backup LaunchAgent from THIS checkout (run from the
-## main checkout, not a worktree: the plist hard-codes the path). Idempotent.
+## Dev (mini) — install the two backup LaunchAgents (nightly backup, the factory's daytime dump)
+## from THIS checkout (main checkout, not a worktree: the plists hard-code the path). Idempotent.
+PG_DEV_AGENTS := vps-pg-backup vps-factory-dump
 dev-pg-launchd: require-dev
 	@[ "$$(git rev-parse --path-format=absolute --git-dir)" = "$$(git rev-parse --path-format=absolute --git-common-dir)" ] \
 		|| { echo "refusing: run from the main vps checkout, not a linked worktree ($(CURDIR))"; exit 1; }
 	@mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/Library/Logs"
-	@sed -e 's#__HOME__#$(HOME)#g' -e 's#__VPS_DIR__#$(CURDIR)#g' launchd/com.jkrumm.vps-pg-backup.plist.template \
-		> "$(HOME)/Library/LaunchAgents/com.jkrumm.vps-pg-backup.plist"
-	@plutil -lint "$(HOME)/Library/LaunchAgents/com.jkrumm.vps-pg-backup.plist" >/dev/null
-	@launchctl bootout gui/$$(id -u)/com.jkrumm.vps-pg-backup 2>/dev/null || true
-	@launchctl bootstrap gui/$$(id -u) "$(HOME)/Library/LaunchAgents/com.jkrumm.vps-pg-backup.plist"
-	@echo "  ✓ com.jkrumm.vps-pg-backup loaded — daily 03:15, log ~/Library/Logs/vps-pg-backup.log"
+	@set -e; for job in $(PG_DEV_AGENTS); do \
+		plist="$(HOME)/Library/LaunchAgents/com.jkrumm.$$job.plist"; \
+		sed -e 's#__HOME__#$(HOME)#g' -e 's#__VPS_DIR__#$(CURDIR)#g' launchd/com.jkrumm.$$job.plist.template > "$$plist"; \
+		plutil -lint "$$plist" >/dev/null; \
+		launchctl bootout gui/$$(id -u)/com.jkrumm.$$job 2>/dev/null || true; \
+		launchctl bootstrap gui/$$(id -u) "$$plist"; \
+		echo "  ✓ com.jkrumm.$$job loaded — log ~/Library/Logs/$$job.log"; \
+	done
 
 dev-pg-launchd-remove: require-dev
-	@launchctl bootout gui/$$(id -u)/com.jkrumm.vps-pg-backup 2>/dev/null || true
-	@rm -f "$(HOME)/Library/LaunchAgents/com.jkrumm.vps-pg-backup.plist" "$(HOME)/.local/state/jobs/com.jkrumm.vps-pg-backup.json"
-	@echo "  ✓ com.jkrumm.vps-pg-backup removed (plist and jobrun record)"
+	@for job in $(PG_DEV_AGENTS); do \
+		launchctl bootout gui/$$(id -u)/com.jkrumm.$$job 2>/dev/null || true; \
+		rm -f "$(HOME)/Library/LaunchAgents/com.jkrumm.$$job.plist" "$(HOME)/.local/state/jobs/com.jkrumm.$$job.json"; \
+		echo "  ✓ com.jkrumm.$$job removed (plist and jobrun record)"; \
+	done
 
 ## Dev (mini) — install the GitHub Actions telemetry LaunchAgent (one poll tick a minute → ClickStack)
 ## from THIS checkout (main checkout, not a worktree: the plist hard-codes the path). Idempotent.
@@ -828,6 +833,7 @@ _check-disk:
 	@bash scripts/test_clickstack_snapshot.sh
 	@bash scripts/test_clickstack_stop.sh
 	@bash scripts/test_backup_factory_files.sh
+	@bash scripts/test_backup_factory_schema.sh
 	@python3 -I -W ignore -m unittest discover -s scripts -p 'test_disk_budget.py'
 
 ## Write the dashboard and three alerts of every registry entry marked `standard:` into observability/

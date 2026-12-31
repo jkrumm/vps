@@ -5,4 +5,6 @@ services:
   # Nightly Postgres backup of the mini's dev database (scripts/backup-pg-dev.sh) through jobrun at 03:15, the LaunchAgent in
   # launchd/com.jkrumm.vps-pg-backup.plist.template. This file owns the row; the dotfiles host registry does not declare it.
   - { name: vps-pg-backup, repo: vps, kind: launchd, tier: core, label: com.jkrumm.vps-pg-backup, memory_mib: 50 }
+  # The software factory's schema, every four hours by day (scripts/backup-factory-schema.sh) through jobrun.
+  - { name: vps-factory-dump, repo: vps, kind: launchd, tier: core, label: com.jkrumm.vps-factory-dump, memory_mib: 50 }
   - { name: vps-gh-actions-telemetry, repo: vps, kind: launchd, tier: core, label: com.jkrumm.vps-gh-actions-telemetry, memory_mib: 60, note: "Interval job: GitHub Actions runs and jobs of every jkrumm repo into ClickStack (docs/observability.md -> CI telemetry); core because the CI dashboard and its queue-time view go stale without it." }

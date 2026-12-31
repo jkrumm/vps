@@ -25,6 +25,7 @@ its own `postgres` container.
 |-|-|
 | Roles, databases (`agent_workflows`, `shared`, …), schemas, grants, settings | dotfiles `config/postgres/cluster.yaml`, `make -C ~/SourceRoot/dotfiles pg-apply` |
 | Nightly backup | `launchd/com.jkrumm.vps-pg-backup.plist.template` → `scripts/backup-pg-dev.sh` (`make dev-pg-backup`) |
+| Factory's daytime dump | `launchd/com.jkrumm.vps-factory-dump.plist.template` → `scripts/backup-factory-schema.sh` |
 | Restore drill | `make dev-pg-restore-drill` → `scripts/restore-drill-pg-dev.sh` |
 | Prod data per schema | `make pg-sync-schema SCHEMA=<app>` → `scripts/sync-pg-schema-from-vps.sh` |
 | Prod DR drill (S3 → local) | `make restore-local` → `scripts/restore-pg-local.sh` |
@@ -94,6 +95,23 @@ name + database count) via `dotfiles/scripts/lib/kuma-push.sh`. The push URL is 
 file `~/.config/uptime-kuma/pg-backup-push-url`, deliberately not from the secrets cache (same rule as
 the devhost and drift heartbeats). Without the file the script logs one line and skips the push; a
 failing push never fails the backup. The `jobrun` record stays the primary failure signal.
+
+### The factory's daytime dump
+
+One backup a night would cost a disk lost in the evening the day's Issues, decisions and plans. So
+`com.jkrumm.vps-factory-dump` runs `scripts/backup-factory-schema.sh` at 07:15, 11:15, 15:15, 19:15
+and 23:15 (installed by the same `make dev-pg-launchd`, recorded by `jobrun`): schema `factory` of
+database `shared` without the rows of `factory.test_results`, about 11 of its 12 GB and needed by
+nobody after a loss. One file per run, `factory-4h/<UTC timestamp>.dump` under `PG_DEV_BACKUP_DEST`,
+checked with `pg_restore --list`, uploaded as `.partial` and renamed only when its sha256 matches;
+the newest 12 are kept. It has a folder of its own because the nightly retention, the restore drill
+and the offsite check match timestamp names directly under the destination. `jobrun` calls it overdue
+after 12 h, so the 8 h gap at night is quiet. The factory's files are copied by the nightly run only.
+
+Measured 31 December 2026 on a loaded host (load 40):
+`pg_dump -d shared -n factory --exclude-table-data=factory.test_results --format=custom --compress=6`
+took **98 s** and wrote **185 MB**. Restoring that file into an empty database took under 100 s. A run
+over 10 minutes or a file over 500 MB is the signal to look at what grew.
 
 `counts.tsv` is the drill's reference: exact `COUNT(*)` per table plus counts of
 tables/indexes/sequences/views (so an empty database is verifiable too), taken **inside the snapshot

@@ -191,7 +191,22 @@ rsync -rt --exclude=/agent-memory homelab:/mnt/hdd/backups/vps-mini-postgres/fac
 rsync -rt homelab:/mnt/hdd/backups/vps-mini-postgres/factory-files/agent-memory/ ~/.claude/projects/
 ```
 
-3. Keep a restored factory drained, with its loops off, until you have moved its Issue numbers on and closed the Issues that shipped after the dump, so nothing acts on stale data. The newest dump may be a day old, so you may have a day's Issues to cancel. Started on it with loops on, the factory would act at once, revive leads that no longer exist, start shipped Issues and reuse numbers already on GitHub (about 376 in 22 hours).
+3. Take the factory's newest daytime dump when it is newer than the nightly folder of step 1
+   (`docs/mini-postgres.md` → The factory's daytime dump). It replaces schema `factory` only and leaves
+   `factory.test_results` empty, which is fine. Files the factory wrote after the nightly copy are not on
+   the HomeLab, so those documents open empty.
+
+```bash
+ssh homelab 'ls /mnt/hdd/backups/vps-mini-postgres/factory-4h/*.dump | tail -n 1'
+scp homelab:/mnt/hdd/backups/vps-mini-postgres/factory-4h/<UTC timestamp>.dump /tmp/factory.dump
+pg=/opt/homebrew/opt/postgresql@18/bin
+$pg/pg_restore --list /tmp/factory.dump >/dev/null &&
+  $pg/psql -h /tmp -d shared -v ON_ERROR_STOP=1 -c 'DROP SCHEMA factory CASCADE' &&
+  $pg/pg_restore -h /tmp -d shared --exit-on-error /tmp/factory.dump
+rm /tmp/factory.dump
+```
+
+4. Keep a restored factory drained, with its loops off, until you have moved its Issue numbers on and closed the Issues that shipped after the dump, so nothing acts on stale data. The newest dump may be some hours old (up to 8 at night; a day without a daytime dump), so you may have Issues to cancel. Started on it with loops on, the factory would act at once, revive leads that no longer exist, start shipped Issues and reuse numbers already on GitHub (about 376 in 22 hours).
 
    a. Add four lines to the factory's env file, `~/.config/factory/env` (mode `0600`). The first line turns off every loop without a setting of its own; the other three stop the GitHub, launchd and heal pollers:
 

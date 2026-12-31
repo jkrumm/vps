@@ -82,7 +82,7 @@ make firewall            # show UFW status and rules
 make dev-pg-backup           # globals + every database + row-count manifest → HomeLab, checksum-verified; nightly via LaunchAgent; the Homebrew server over the socket /tmp:5432
 make dev-pg-restore-drill    # newest backup → scratch DBs → exact counts vs the source at backup time → scratch dropped; non-zero on mismatch
 make dev-pg-health           # readiness probe (one line, exit 0/1) for the devhost heartbeat
-make dev-pg-launchd          # install the 03:15 backup LaunchAgent (from the main checkout, not a worktree)
+make dev-pg-launchd          # install the 03:15 backup and the factory's daytime dump LaunchAgents (from the main checkout, not a worktree)
 make gh-actions-launchd      # install the GitHub Actions telemetry LaunchAgent (every 60 s → ClickStack; main checkout, not a worktree); gh-actions-launchd-remove, gh-actions-telemetry-run (one tick)
 make factory-leads       # prod — the lead containers' network walls, capped slice, folders, herdr-core and boot unit (what `make deploy` runs)
 make journald-install    # prod — journal size cap (config/journald-vps.conf) + vacuum
