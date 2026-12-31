@@ -180,8 +180,27 @@ Not production: the dev host's backups on the HomeLab (`PG_DEV_BACKUP_DEST`, def
 `homelab:/mnt/hdd/backups/vps-mini-postgres`), described in `docs/mini-postgres.md` → Backup. Check
 them first with `make dev-pg-restore-drill`. After a lost disk, with the factory's server not running:
 
-1. Restore the roles and databases from the newest `<UTC timestamp>/` (`globals.sql`, `<db>.dump`
-   with `pg_restore`).
+1. Restore roles and databases from `globals.sql` and `<db>.dump` in the newest `<UTC timestamp>/`
+   folder, before `pg-apply` creates the database. If the HomeLab's copy is gone or wrong, take the files
+   from the offsite copy, which the HomeLab's backup container reads. Its newest snapshot is up to a day old.
+
+```bash
+umask 077 && mkdir /tmp/restore && cd /tmp/restore
+ssh homelab 'docker exec restic-backup restic snapshots --no-lock --latest 1'   # the snapshot ID
+dir=/sources/hermes-backup/vps-mini-postgres
+ssh homelab "docker exec restic-backup restic ls --no-lock <snapshot> $dir"     # the newest folder
+for f in SHA256SUMS globals.sql shared.dump; do
+  ssh homelab "docker exec restic-backup restic dump --no-lock <snapshot> $dir/<UTC timestamp>/$f" > "$f"
+done
+grep -E ' [ *](globals\.sql|shared\.dump)$' SHA256SUMS | shasum -a 256 -c -
+```
+
+   Then, per database (`shared` holds the factory):
+
+```bash
+psql -X -h /tmp -d postgres -f globals.sql    # one expected error: your own superuser role exists
+pg_restore -h /tmp -d postgres -C --exit-on-error -j 4 shared.dump   # -C keeps the database's grants
+```
 2. Copy the factory's files back. The database holds only their names, so without this step every
    Spec, Report, Concept and Decision opens empty. The agents' memory goes back to the Claude Code
    projects folder, one `<project>/memory/` per project:
@@ -217,14 +236,14 @@ rm /tmp/factory.dump
    FACTORY_SETTLE_POLL=off
    ```
 
-   b. Run two statements against the restored database with `psql -h /tmp -d shared`. The first, in the block below, drains every project's queue. The second moves the Issue-number sequence on by a fixed 2,000. The jump is not the highest number on GitHub: push-shipped repos keep no branch there, and gaps are allowed. The drain only stops new starts, so the loops stay off too.
+   b. Run two statements against the restored database with `psql -h /tmp -d shared`. The first, in the block below, drains every project's queue. The second moves the Issue-number sequence on by a fixed 2,000. The jump is not the highest number on GitHub: push-shipped repos keep no branch there, and gaps are allowed. The drain only stops new starts, so the loops stay off too. Projects still read `run` afterwards: the whole queue's drain (`queue.global` in `factory capacity get`) wins over them.
 
    ```sql
    INSERT INTO factory.capacity_queue_states (project,state,set_at,set_by,reason) VALUES ('','drain',now(),'owner','restored from a dump') ON CONFLICT (project) DO UPDATE SET state='drain', set_at=now(), set_by='owner', reason=EXCLUDED.reason, until=NULL, paused=false;
    SELECT setval('factory.issue_numbers', (SELECT last_value FROM factory.issue_numbers) + 2000);
    ```
 
-   c. Start the factory and open one Report. Run `factory issue list --state open --limit 500` and compare it with what merged after the dump, using `gh pr list --state merged` for pull-request repos and `git log --since` on `origin/HEAD` for push repos. Close each shipped Issue with `factory issue cancel <id> --shipped-elsewhere true --reason "merged before the restore"`.
+   c. Start the factory (a checkout newer than the dump applies its migrations on start) and open one Report. Run `factory issue list --state open --limit 500` and compare it with what merged after the dump, using `gh pr list --state merged` for pull-request repos and `git log --since` on `origin/HEAD` for push repos. Close each shipped Issue with `factory issue cancel <id> --shipped-elsewhere true --reason "merged before the restore"`.
 
    d. Remove the four env lines, restart the factory, check `factory issue list` once more, then lift the drain with `factory queue set run`.
 

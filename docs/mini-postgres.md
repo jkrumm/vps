@@ -149,8 +149,9 @@ To prove a restore without touching the live server at all, point it at a scratc
 | Date | Backup | Where restored | Result |
 |-|-|-|-|
 | 2026-11-14 | `20261114T103340Z` of the bare server, pulled from `homelab:/mnt/hdd/backups/vps-mini-postgres` layout (probe directory, deleted afterwards) | scratch cluster, PostgreSQL 18.7 | pass: `postgres` 0 tables / 0 rows, `weatherorb_accounts_test` 15 / 4, `weatherorb_dbos` 13 / 383 989, `weatherorb` 43 / 38 631 246 — every row count and relation-kind count equal to `counts.tsv`; fetch 16 min, restore+count 5 min |
+| 2026-12-31 | `20261231T021500Z`, `shared` only, fetched from the offsite copy (restic snapshot of 2026-12-31) | scratch cluster, PostgreSQL 18.7; a copy of the factory on it, outbound network denied, loops off | pass: all 251 row and relation counts equal `counts.tsv`; fetch+checksums 3.6 min, initdb+roles under 0.1, restore 11.4 (`-j 4`), counting 0.5, the two SQL statements under 0.1, copy to `/health` 0.3; the queue and one Issue read. Not rehearsed: the factory's files, the other databases, loops on |
 
-This record predates the cutover (the backup was taken while the bare server held weatherorb only).
+The first row predates the cutover (the backup was taken while the bare server held weatherorb only).
 Every nightly run repeats the drill on its own backup, and the full database set has passed it:
 `DRILL PASS` on 2026-11-15, 9 databases (`~/Library/Logs/vps-pg-backup.log`).
 
