@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 command -v rsync >/dev/null 2>&1 || { echo "✗ test needs rsync" >&2; exit 1; }
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
 bin="$root/bin"; src="$root/src"; dest="$root/dest"; mem="$root/memory"; memdir="$mem"
-mkdir -p "$bin" "$src/blobs/aa" "$src/marks/.work" "$src/pictures" "$src/thread-files" "$dest" \
+mkdir -p "$bin" "$src/blobs/aa" "$src/marks/.work" "$src/pictures" "$src/thread-files" "$src/plan-store/app.git" "$dest" \
   "$mem/-Users-x-SourceRoot-vps/memory" "$mem/-Users-x-software-factory-data-members-a/memory" \
   "$mem/-Users-x-other/memory" "$mem/-Users-x/memory"
 
@@ -26,6 +26,7 @@ chmod +x "$bin"/*
 echo 1 > "$src/blobs/aa/one"; echo 2 > "$src/blobs/aa/two"
 echo m > "$src/marks/shot.png"; echo w > "$src/marks/.work/tmp"; echo p > "$src/blobs/aa/x.partial"
 echo p > "$src/pictures/photo.png"; echo c > "$src/thread-files/chat.json"
+echo ref > "$src/plan-store/app.git/HEAD"
 echo m > "$mem/-Users-x-SourceRoot-vps/memory/MEMORY.md"
 echo n > "$mem/-Users-x-software-factory-data-members-a/memory/note.md"
 echo o > "$mem/-Users-x-other/memory/other.md"
@@ -45,6 +46,7 @@ check test ! -e "$copy/marks/.work"
 check test ! -e "$copy/blobs/aa/x.partial"
 check test -f "$copy/pictures/photo.png"
 check test -f "$copy/thread-files/chat.json"
+check test -f "$copy/plan-store/app.git/HEAD"
 check test -f "$copy/agent-memory/-Users-x-SourceRoot-vps/memory/MEMORY.md"
 check test -f "$copy/agent-memory/-Users-x-software-factory-data-members-a/memory/note.md"
 check test ! -e "$copy/agent-memory/-Users-x-other"
@@ -59,6 +61,12 @@ mkdir -p "$memdir/-Users-x/memory"
 check run "$dest"
 check grep -q 'no matching folder' "$root/out"
 memdir="$mem"
+
+mkdir "$root/fresh"                  # no plan-store folder at the source: the copy still passes
+mv "$src/plan-store" "$root/plan-store.away"
+check run "$root/fresh"
+check test ! -e "$root/fresh/factory-files/plan-store"
+mv "$root/plan-store.away" "$src/plan-store"
 
 rm "$src/blobs/aa/two"
 check run "$dest"                      # gone at the source: the copy keeps it

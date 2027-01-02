@@ -76,7 +76,7 @@ database mid-migration produced an archive with a valid checksum and a broken `C
 definition); only the restore showed it. A failed verify fails the job, which `jobs-grade` reports.
 
 The last step of a run, after upload, drill and retention, copies the software factory's files
-(`scripts/backup-factory-files.sh`): `blobs/`, `marks/`, `pictures/` and `thread-files/` of its data directory
+(`scripts/backup-factory-files.sh`): `blobs/`, `marks/`, `pictures/`, `thread-files/` and `plan-store/` of its data directory
 (`PG_DEV_BACKUP_FILES_SRC`, default `~/.software-factory/data`) into `factory-files/` beside the dated
 directories (mode 700, new and changed files only, never pruned). It reads the names in
 `factory.artifact_revisions` first and fails the run, naming the count, if one is not in the copy. The

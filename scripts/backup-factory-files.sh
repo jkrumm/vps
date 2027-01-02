@@ -11,8 +11,9 @@
 #
 # 1. Reads every name from factory.artifact_revisions (database shared). Names
 #    BEFORE the copy: the factory writes rows all night.
-# 2. Copies blobs/ and marks/ (not marks/.work, not *.partial), and pictures/
-#    and thread-files/ where they exist, into <dest>/factory-files (mode 700).
+# 2. Copies blobs/ and marks/ (not marks/.work, not *.partial), pictures/,
+#    thread-files/ and plan-store/ (the plan stores: bare git repos, the only copy
+#    of work repos' plans) where they exist, into <dest>/factory-files (mode 700).
 #    One growing folder, not one per night: new and changed files only, nothing
 #    is ever deleted there.
 # 3. Copies the agents' memory: <memory>/<project>/memory/ of each Claude Code
@@ -55,7 +56,7 @@ TOTAL=$(printf '%s\n' "${NAMES}" | wc -l | tr -d ' ')
 
 [[ -d "${SRC}/blobs" ]] || { echo "ERROR: no blobs folder in ${SRC} (PG_DEV_BACKUP_FILES_SRC)"; exit 1; }
 FOLDERS=("${SRC}/blobs")
-for folder in marks pictures thread-files; do
+for folder in marks pictures thread-files plan-store; do
   [[ ! -d "${SRC}/${folder}" ]] || FOLDERS+=("${SRC}/${folder}")
 done
 

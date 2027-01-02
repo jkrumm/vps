@@ -202,7 +202,7 @@ psql -X -h /tmp -d postgres -f globals.sql    # one expected error: your own sup
 pg_restore -h /tmp -d postgres -C --exit-on-error -j 4 shared.dump   # -C keeps the database's grants
 ```
 2. Copy the factory's files back. The database holds only their names, so without this step every
-   Spec, Report, Concept and Decision opens empty. The agents' memory goes back to the Claude Code
+   Spec, Report, Concept and Decision opens empty, and the factory's plan stores (`plan-store/`) come back only with this copy. The agents' memory goes back to the Claude Code
    projects folder, one `<project>/memory/` per project:
 
 ```bash
