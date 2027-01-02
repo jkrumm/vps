@@ -21,6 +21,8 @@ hygiene:
     - { key: "probe:telemetry-lint:error-class.traefik", reason: "Traefik marks each ReverseProxy span with a 4xx as an error: the 404s are scanners on unrouted hosts and the 401s are unauthenticated requests, both answered as designed (3846 and 1151 of 5015 error spans in 24 h); the 504s stay visible in the probe output" }
 ship:
   - { via: push }
+shipping:
+  noCadence: "The deploy is the only real test and touches production, so each change goes live alone."
 signals:
   github:
     author: jkrumm
